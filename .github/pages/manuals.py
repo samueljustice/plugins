@@ -404,7 +404,7 @@ THEMES = {
     # A tester manual built with --single from the private body-language repository (its MANUAL.md).
     "body-language": {
         "fonts": ["Fraunces:opsz,wght@9..144,400;9..144,600", INTER],
-        "strap": "Sammy J / Dialogue movement",
+        "strap": "Sweet Justice Sound / Dialogue movement",
         "vars": "--bg:#0d241e; --panel:#12302a; --ink:#efe9da; --dim:#b4bfb2; --line:#24453c; --a1:#cdae70; --a2:#ec6a45; --a3:#cdae70; --a4:#ec6a45; --link:#cdae70;"
                 " --display:'Fraunces', Georgia, serif; --body:'Inter', system-ui, sans-serif; --mono:ui-monospace, Menlo, Consolas, monospace; --radius:6px; --size:17px;",
         "css": """
