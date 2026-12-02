@@ -12,6 +12,11 @@
 #                               that repository in a sixth field; the signed zip goes to its release there,
 #                               and that repository's aax-installer.yml is started to rebuild the installer
 #
+# The bundle field of a plugins.txt line can name several bundles, separated by ";", for a release with more
+# than one AAX plug-in (Mix Checker: Mix Checker Offline and Mix Checker Live). Each is signed and checked, and
+# the one zip holds them all side by side. The product name given to PACE is the bundle's name, unless the
+# entry says otherwise as "<bundle>=<product name>" (to keep the name a plug-in was first signed under).
+#
 # For each release it takes the unsigned AAX its build uploaded as an artifact ("<Name>-Windows-AAX-unsigned"),
 # signs it, checks the signature and uploads "<Name>-<version>-Windows-AAX.zip" to the release. There's no
 # notarisation on Windows, so the release's "AAX signing" run finishes as soon as the zip is there.
@@ -192,7 +197,11 @@ try {
     if (-not $line) { Write-Host "== $($t.Tag): not in bundle/plugins.txt"; $skipped += "$($t.Tag): unknown plug-in"; continue }
     $fields = $line.Split('|')
     $name = $fields[2]
-    $bundle = $fields[3]
+    # "A;B=Product": the bundles, each with the product name PACE signs it under (its own name by default).
+    $bundles = @($fields[3].Split(';') | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object {
+      $parts = $_.Split('=', 2)
+      [pscustomobject]@{ Name = $parts[0].Trim(); Product = $(if ($parts.Count -gt 1 -and $parts[1].Trim()) { $parts[1].Trim() } else { $parts[0].Trim() }) }
+    })
     $own = Get-OwnRepo $line
     $tRepo = if ($own) { $own } else { $repo }
     Write-Host "== $name $($t.Version) ($($t.Tag))$(if ($own) { " in $own" })"
@@ -227,30 +236,33 @@ try {
     $zip = Get-ChildItem (Join-Path $dir 'dl') -Filter *.zip | Select-Object -First 1
     if (-not $zip) { Write-Host "   $artifact has no zip in it"; exit 1 }
     Expand-Archive -Path $zip.FullName -DestinationPath $dir -Force
-    $plugin = Join-Path $dir "$bundle.aaxplugin"
-    $binary = Join-Path $plugin "Contents\x64\$bundle.aaxplugin"
-    if (-not (Test-Path $binary)) { Write-Host "   $bundle.aaxplugin\Contents\x64\$bundle.aaxplugin not in $artifact"; exit 1 }
+    foreach ($b in $bundles) {
+      $bundle = $b.Name
+      $plugin = Join-Path $dir "$bundle.aaxplugin"
+      $binary = Join-Path $plugin "Contents\x64\$bundle.aaxplugin"
+      if (-not (Test-Path $binary)) { Write-Host "   $bundle.aaxplugin\Contents\x64\$bundle.aaxplugin not in $artifact"; exit 1 }
 
-    # Sign the outer folder; wraptool finds and signs Contents\x64\<bundle>.aaxplugin itself.
-    Write-Host "   signing with PACE (account $($pace.account))"
-    $r = Invoke-Tool -Exe $wraptool -ArgList @('sign', '--allowsigningservice', '--account', $pace.account,
-           '--customernumber', $pace.customerNumber, '--customername', $pace.customerName,
-           '--productname', $bundle, '--signid', $pace.signId, '--in', $plugin)
-    $log = ($r.Out + $r.Err).Trim()
-    if ($r.ExitCode -ne 0) {
-      Write-Host $log
-      Write-Host '   wraptool failed. The iLok may not be in this PC: plug it in here, then run sign-aax again.'
-      exit 1
-    }
+      # Sign the outer folder; wraptool finds and signs Contents\x64\<bundle>.aaxplugin itself.
+      Write-Host "   signing $bundle with PACE (account $($pace.account), product $($b.Product))"
+      $r = Invoke-Tool -Exe $wraptool -ArgList @('sign', '--allowsigningservice', '--account', $pace.account,
+             '--customernumber', $pace.customerNumber, '--customername', $pace.customerName,
+             '--productname', $b.Product, '--signid', $pace.signId, '--in', $plugin)
+      $log = ($r.Out + $r.Err).Trim()
+      if ($r.ExitCode -ne 0) {
+        Write-Host $log
+        Write-Host '   wraptool failed. The iLok may not be in this PC: plug it in here, then run sign-aax again.'
+        exit 1
+      }
 
-    # PACE's check (Windows only accepts the inner DLL), then that Windows sees our certificate's signature.
-    # A self-signed certificate isn't trusted by Windows, so only the signer is checked, not the trust.
-    $v = Invoke-Tool -Exe $wraptool -ArgList @('verify', '--in', $binary)
-    $verify = ($v.Out + $v.Err).Trim()
-    if ($verify -notmatch 'The binary was signed') { Write-Host $verify; Write-Host "   PACE signature didn't verify"; exit 1 }
-    $auth = Get-AuthenticodeSignature $binary
-    if (-not $auth.SignerCertificate -or $auth.SignerCertificate.Thumbprint -ne $pace.signId) {
-      Write-Host "   the DLL isn't Authenticode-signed with certificate $($pace.signId) ($($auth.StatusMessage))"; exit 1
+      # PACE's check (Windows only accepts the inner DLL), then that Windows sees our certificate's signature.
+      # A self-signed certificate isn't trusted by Windows, so only the signer is checked, not the trust.
+      $v = Invoke-Tool -Exe $wraptool -ArgList @('verify', '--in', $binary)
+      $verify = ($v.Out + $v.Err).Trim()
+      if ($verify -notmatch 'The binary was signed') { Write-Host $verify; Write-Host "   PACE signature of $bundle didn't verify"; exit 1 }
+      $auth = Get-AuthenticodeSignature $binary
+      if (-not $auth.SignerCertificate -or $auth.SignerCertificate.Thumbprint -ne $pace.signId) {
+        Write-Host "   $bundle's DLL isn't Authenticode-signed with certificate $($pace.signId) ($($auth.StatusMessage))"; exit 1
+      }
     }
 
     # tar.exe (not Compress-Archive) so hidden files such as desktop.ini are kept.
@@ -259,8 +271,9 @@ try {
     New-Item -ItemType Directory -Force $dest | Out-Null
     $zipPath = Join-Path $dest $final
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-    $z = Invoke-Tool -Exe 'tar.exe' -ArgList @('-a', '-c', '-f', $zipPath, '-C', $dir, "$bundle.aaxplugin")
-    if ($z.ExitCode -ne 0) { Write-Host $z.Err; Write-Host "   couldn't zip $bundle.aaxplugin"; exit 1 }
+    $inZip = @($bundles | ForEach-Object { "$($_.Name).aaxplugin" })
+    $z = Invoke-Tool -Exe 'tar.exe' -ArgList (@('-a', '-c', '-f', $zipPath, '-C', $dir) + $inZip)
+    if ($z.ExitCode -ne 0) { Write-Host $z.Err; Write-Host "   couldn't zip $($inZip -join ', ')"; exit 1 }
 
     if ($localOnly) {
       Write-Host "   signed: $zipPath (not uploaded)"
