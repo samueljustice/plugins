@@ -8,7 +8,9 @@
     Lookahead index: 0 Off, 1 5 ms, 2 10 ms, 3 20 ms. Link index: 0 Linked, 1 Grouped, 2 Unlinked.
     Detection index: 0 Fast, 1 Steady.
     Modules: Woof, Tub, Fog, Bark; then Snap. Every factory preset leaves each range's timing
-    locked to Attack and Release (the parameters' defaults).
+    locked to Attack and Release and its amount locked to Depth, Focus and Max Cut, the two upper
+    ranges off and their edges where they start (the parameters' defaults: a parameter a preset
+    does not name is put back to its default when the preset is loaded).
 
     A factory preset that is renamed keeps its old name in PresetManager::restoreState()'s list,
     so that a session saved on it still comes back on it. */

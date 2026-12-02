@@ -244,6 +244,101 @@ bool DetectionSelector::keyPressed (const juce::KeyPress& key)
 }
 
 //==============================================================================
+ViewSwitch::ViewSwitch (const Theme::Fonts& f) : fonts (f)
+{
+    setTitle ("View");
+    setWantsKeyboardFocus (true);
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    // It lies over the pond, which is drawn again at every refresh: kept as a picture, it costs a copy.
+    setBufferedToImage (true);
+}
+
+void ViewSwitch::setView (int view)
+{
+    view = juce::jlimit (0, 1, view);
+    if (view != shown)
+    {
+        shown = view;
+        repaint();
+    }
+}
+
+int ViewSwitch::segmentAt (juce::Point<float> at) const noexcept
+{
+    const auto r = Toy::body (getLocalBounds());
+    return r.contains (at) ? (at.x < r.getCentreX() ? 0 : 1) : -1;
+}
+
+void ViewSwitch::paint (juce::Graphics& g)
+{
+    const auto r = Toy::body (getLocalBounds());
+    const float corner = r.getHeight() * 0.5f, w = r.getWidth() * 0.5f;
+    g.setColour (toy::paper);
+    g.fillRoundedRectangle (r, corner);
+    {
+        juce::Path clip;
+        clip.addRoundedRectangle (r, corner);
+        juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (clip);
+        for (int s = 0; s < 2; ++s)
+            if (s == shown || s == hotSegment)
+            {
+                g.setColour (s == shown ? toy::sunYellow : toy::sunYellow.withAlpha (0.28f));
+                g.fillRect (juce::Rectangle<float> (r.getX() + w * (float) s, r.getY(), w, r.getHeight()));
+            }
+    }
+    g.setColour (toy::ink);
+    g.fillRect (juce::Rectangle<float> (r.getCentreX() - toy::outline * 0.5f, r.getY(), toy::outline, r.getHeight()));
+    g.drawRoundedRectangle (r, corner, toy::outline);
+
+    g.setFont (fonts.value (10.0f));
+    for (int s = 0; s < 2; ++s)
+    {
+        g.setColour (toy::ink.withAlpha (s == shown ? 1.0f : 0.7f));
+        g.drawFittedText (ViewChoice::names[s], juce::Rectangle<float> (r.getX() + w * (float) s, r.getY(), w, r.getHeight()).toNearestInt().reduced (4, 0),
+                          juce::Justification::centred, 1, 0.8f);
+    }
+    if (auto* look = dynamic_cast<DeHonkLookAndFeel*> (&getLookAndFeel()))
+        look->drawFocus (g, *this, r, 100.0f);
+}
+
+void ViewSwitch::mouseMove (const juce::MouseEvent& e)
+{
+    const int now = segmentAt (e.position);
+    if (now != hotSegment)
+    {
+        hotSegment = now;
+        repaint();
+    }
+}
+
+void ViewSwitch::mouseExit (const juce::MouseEvent&)
+{
+    if (hotSegment >= 0)
+    {
+        hotSegment = -1;
+        repaint();
+    }
+}
+
+void ViewSwitch::mouseUp (const juce::MouseEvent& e)
+{
+    const int segment = segmentAt (e.position);
+    if (segment >= 0 && segment != shown && ! e.mods.isPopupMenu() && onChoose != nullptr)
+        onChoose (segment);
+}
+
+bool ViewSwitch::keyPressed (const juce::KeyPress& key)
+{
+    const int next = key == juce::KeyPress::leftKey ? 0 : key == juce::KeyPress::rightKey ? 1
+                   : key == juce::KeyPress::spaceKey || key == juce::KeyPress::returnKey ? 1 - shown : shown;
+    if (next == shown || onChoose == nullptr)
+        return key == juce::KeyPress::leftKey || key == juce::KeyPress::rightKey;
+    onChoose (next);
+    return true;
+}
+
+//==============================================================================
 AttackKnobAttachment::AttackKnobAttachment (juce::RangedAudioParameter& speed, juce::Slider& knob)
     : slider (knob),
       attachment (speed, [this] (float value)
@@ -325,16 +420,19 @@ DeHonkAudioProcessorEditor::DeHonkAudioProcessorEditor (DeHonkAudioProcessor& p)
     // Main knobs
     setUpKnob (thresholdKnob, thresholdCaption, "Threshold", ParamIDs::threshold,
                "De-Honk acts only while the mix is louder than this. It is fully off below it and fully on 6 dB above. "
-               "At Always (the bottom of the range) it acts at any level. It can also be dragged in the band view: "
-               "the grip on the level bar at the left, or its line across the bands.");
+               "At Always (the bottom of the range) it acts at any level. It can also be dragged in the picture: "
+               "the grip on the level bar at the left (and, in the band view, its line across the bands).");
     setUpKnob (depthKnob, depthCaption, "Depth", ParamIDs::depth,
-               "How much of the detected excess is removed. No cut goes deeper than Max Cut. At 0 nothing is cut.");
+               "How much of the detected excess is removed. No cut goes deeper than Max Cut. At 0 nothing is cut. "
+               "A range whose amount is unlocked uses its own depth.");
     setUpKnob (maxCutKnob, maxCutCaption, "Max Cut", ParamIDs::maxCut,
-               "The deepest any one cut may go, whatever Depth is set to. Two cuts side by side never add up to more. "
-               "It is the dashed line across the top of the band view, which can be dragged too.");
+               "The deepest any one cut may go, whatever Depth is set to. Neighbouring cuts can overlap slightly. "
+               "It is the dashed line across the band view and the graph, which can be dragged too. "
+               "The line steps where a range has a limit of its own: a range whose amount is unlocked uses its own max cut, "
+               "the two upper ranges stop at two thirds of this while locked, and under 58 Hz no cut goes deeper than 3 dB.");
     setUpKnob (sharpnessKnob, sharpnessCaption, "Focus", ParamIDs::sharpness,
                "Focus: how narrow a build-up has to be to count. Broad responds to a whole bump; Narrow responds only to "
-               "single ringing resonances. The cuts themselves are narrow either way.");
+               "single ringing resonances. The cuts themselves are narrow either way. A range whose amount is unlocked uses its own focus.");
     setUpKnob (speedKnob, speedCaption, "Attack", ParamIDs::speed,
                "Attack: how quickly a cut goes in once a build-up has been found, from 5 to 40 ms. "
                "Turn it down for a faster attack, up for a slower one. Release sets how a cut lets go. "
@@ -369,52 +467,44 @@ DeHonkAudioProcessorEditor::DeHonkAudioProcessorEditor (DeHonkAudioProcessor& p)
     // The band view: fed from the display's clock, and where the edges, the Threshold and Max Cut
     // are dragged. Each drag is one gesture on its parameter.
     addAndMakeVisible (bandView);
-    display.onTick = [this] (const dehonk::scene::BandViewState& state, double seconds) { bandView.update (state, seconds); };
     // The view is told of new values with every picture of the pond, so the two move together.
-    bandView.onHandleDragStarted = [this] (int h)
+    display.onTick = [this] (const dehonk::scene::BandViewState& state, double seconds)
     {
-        if (auto* param = handleParam (h))
-            param->beginChangeGesture();
-    };
-    bandView.onHandleDragEnded = [this] (int h)
-    {
-        if (auto* param = handleParam (h))
-            param->endChangeGesture();
-    };
-    bandView.onHandleReset = [this] (int h)
-    {
-        if (auto* param = handleParam (h))
+        if (shownView == ViewChoice::graph)
         {
-            param->beginChangeGesture();
-            param->setValueNotifyingHost (param->getDefaultValue());
-            param->endChangeGesture();
+            // The graph says when it is still moving (its spectrum covers more than the frames
+            // do), so that the clock keeps its full rate for as long as there is something to show.
+            graphView.update (state, seconds);
+            if (graphView.isMoving())
+                display.keepAwake();
         }
+        else
+            bandView.update (state, seconds);
     };
-    bandView.onHandleDragged = [this] (int h, float value)
-    {
-        auto* param = handleParam (h);
-        if (param == nullptr)
-            return;
-        if (h < dehonk::kNumEdges)
-        {
-            // Inside its own range, and never within a tenth of its neighbours.
-            const auto used = display.edgesAsUsed();
-            float lo = dehonk::kEdgeMinHz[h], hi = dehonk::kEdgeMaxHz[h];
-            if (h > 0)                       lo = juce::jmax (lo, used[(size_t) h - 1] * ParamRanges::minEdgeRatio);
-            if (h + 1 < dehonk::kNumEdges)   hi = juce::jmin (hi, used[(size_t) h + 1] / ParamRanges::minEdgeRatio);
-            if (hi <= lo)
-                return;
-            value = juce::jlimit (lo, hi, value);
-        }
-        param->setValueNotifyingHost (param->convertTo0to1 (value));
-    };
+    wireHandles (bandView);
 
-    // The shelf of range tabs. Selecting one puts the pond and the band view on that range alone.
+    // The graph: the other view, in place of the pond and the band view. It is fed from the same
+    // clock while it is the one on show, takes the mix going in from the processor for its
+    // spectrum, and its handles are the band view's.
+    addChildComponent (graphView);
+    wireHandles (graphView);
+    graphView.readInput = [this] (float* dest, int numSamples) { return deHonk.readInputTail (dest, numSamples); };
+    graphView.sampleRate = [this] { return deHonk.getSampleRate(); };
+    graphView.onRangeClicked = [this] (int range) { graphRangeClicked (range); };
+
+    viewSwitch.setTooltip ("The picture: the pond with the band view under it, or a graph of the mix, the cut being applied and what it takes out, "
+                           "from 20 Hz to 20 kHz. The choice is kept with the session, and a new De-Honk opens with the one chosen last.");
+    viewSwitch.onChoose = [this] (int view) { chooseView (static_cast<ViewChoice::View> (view)); };
+    viewSwitch.setComponentID ("view");
+    addAndMakeVisible (viewSwitch);
+
+    // The shelf of range tabs. Selecting one puts the pond, the band view and the graph on that range alone.
     addAndMakeVisible (shelf);
     shelf.onSelectionChanged = [this] (int range)
     {
         display.setFocusModule (range);
         bandView.setFocus (range);
+        graphView.setFocus (range);
     };
 
     display.onFrame = [this] (const dehonk::DisplayFrame& frame) { showFrame (frame); };
@@ -426,7 +516,9 @@ DeHonkAudioProcessorEditor::DeHonkAudioProcessorEditor (DeHonkAudioProcessor& p)
     soloButton.setClickingTogglesState (true);
     soloButton.setTooltip ("Delta: plays only what is being removed (the difference between in and out), like a solo of the cuts. "
                            "If it sounds only ugly, the settings are right. "
-                           "If you hear wanted bass or body in it, lower Depth or switch off the lowest range. Not saved with the session.");
+                           "If you hear wanted bass or body in it, lower Depth or switch off the lowest range. "
+                           "In the graph, while Delta is on, click a range to hear only what that range removes; "
+                           "click it again, or the graph outside the ranges, for all of it. Not saved with the session.");
     soloButton.onClick = [this] { setSoloHonk (soloButton.getToggleState()); };
     soloButton.setComponentID ("delta");
     addAndMakeVisible (soloButton);
@@ -494,6 +586,7 @@ DeHonkAudioProcessorEditor::DeHonkAudioProcessorEditor (DeHonkAudioProcessor& p)
     // The focus ring shows only while the keyboard is being used to get about.
     addMouseListener (this, true);
 
+    applyView (deHonk.getView());
     updatePresetBar();
     timerCallback();
     startTimerHz (30);
@@ -608,12 +701,15 @@ void DeHonkAudioProcessorEditor::showFrame (const dehonk::DisplayFrame& frame)
     // The tabs' lamps: a range is cutting from half a decibel, and has stopped under a quarter.
     // Snap's cuts are over in milliseconds, so its lamp stays lit for a moment after each.
     auto now = cutting;
-    for (int m = 0; m < dehonk::kNumModules; ++m)
-        now[(size_t) m] = frame.moduleCutDb[m] > (cutting[(size_t) m] ? 0.25f : 0.5f);
+    for (int r = 0; r < dehonk::kNumRanges; ++r)
+    {
+        const float cut = r < dehonk::kNumModules ? frame.moduleCutDb[r] : frame.upperCutDb[r - dehonk::kNumModules];
+        now[(size_t) r] = cut > (cutting[(size_t) r] ? 0.25f : 0.5f);
+    }
     const double ms = juce::Time::getMillisecondCounterHiRes();
     if (frame.snapCutDb > 0.5f)
         snapLitUntilMs = ms + 300.0;
-    now[dehonk::kNumModules] = ms < snapLitUntilMs;
+    now[(size_t) RangeShelf::snapTab] = ms < snapLitUntilMs;
     if (now != cutting)
     {
         cutting = now;
@@ -757,6 +853,10 @@ void DeHonkAudioProcessorEditor::timerCallback()
 
     // The dialogue amount is greyed while Dialogue is off (its lamp still shows the key arriving).
     dialogueBar.setEnabled (dialogueSwitch.getToggleState());
+
+    // The processor is the truth for the view as well (a restored session brings its own).
+    if (deHonk.getView() != shownView)
+        applyView (deHonk.getView());
 
     shelf.refresh();
     updatePresetBar();
@@ -939,12 +1039,91 @@ void DeHonkAudioProcessorEditor::deletePreset()
 }
 
 //==============================================================================
+void DeHonkAudioProcessorEditor::chooseView (ViewChoice::View view)
+{
+    deHonk.setView (view);
+    applyView (view);
+}
+
+void DeHonkAudioProcessorEditor::graphRangeClicked (int range)
+{
+    // While Delta is on, a click on a range in the graph plays only what that range removes; a
+    // click on the same range again, or on the graph outside the ranges, plays all of it. With
+    // Delta off a click selects the range, as its tab does. (range is -1 outside the ranges.)
+    if (deHonk.isSoloHonk())
+        deHonk.setSoloRange (range == deHonk.getSoloRange() ? (int) dehonk::kSoloAll : range);
+    else
+        shelf.select (range == shelf.selection() ? -1 : range);
+}
+
+void DeHonkAudioProcessorEditor::applyView (ViewChoice::View view)
+{
+    // Only the view on show is drawn: with the graph up the pond's drawing thread is stopped and
+    // the band view is not told of anything; with the pond up the graph is not.
+    shownView = view;
+    const bool pond = view == ViewChoice::pond;
+    if (pond)
+        deHonk.setSoloRange (dehonk::kSoloAll);     // one range's Delta is chosen, and shown, in the graph only
+    tooltip.hideNow();
+    display.setPictureShown (pond);
+    display.setVisible (pond);
+    bandView.setVisible (pond);
+    graphView.setVisible (! pond);
+    viewSwitch.setView (view);
+    viewSwitch.toFront (false);
+    if (overlay != nullptr)
+        overlay->toFront (false);
+    resized();
+}
+
+void DeHonkAudioProcessorEditor::wireHandles (dehonk::scene::HandleView& view)
+{
+    // Each drag is one gesture on its parameter.
+    view.onHandleDragStarted = [this] (int h)
+    {
+        if (auto* param = handleParam (h))
+            param->beginChangeGesture();
+    };
+    view.onHandleDragEnded = [this] (int h)
+    {
+        if (auto* param = handleParam (h))
+            param->endChangeGesture();
+    };
+    view.onHandleReset = [this] (int h)
+    {
+        if (auto* param = handleParam (h))
+        {
+            param->beginChangeGesture();
+            param->setValueNotifyingHost (param->getDefaultValue());
+            param->endChangeGesture();
+        }
+    };
+    view.onHandleDragged = [this] (int h, float value)
+    {
+        auto* param = handleParam (h);
+        if (param == nullptr)
+            return;
+        if (h < ParamIDs::numAllEdges)
+        {
+            // Inside its own range, and never within a tenth of its neighbours.
+            const auto used = display.edgesAsUsed();
+            float lo = ParamRanges::edgeMinHz (h), hi = ParamRanges::edgeMaxHz (h);
+            if (h > 0)                         lo = juce::jmax (lo, used[(size_t) h - 1] * ParamRanges::minEdgeRatio);
+            if (h + 1 < ParamIDs::numAllEdges) hi = juce::jmin (hi, used[(size_t) h + 1] / ParamRanges::minEdgeRatio);
+            if (hi <= lo)
+                return;
+            value = juce::jlimit (lo, hi, value);
+        }
+        param->setValueNotifyingHost (param->convertTo0to1 (value));
+    };
+}
+
 juce::RangedAudioParameter* DeHonkAudioProcessorEditor::handleParam (int h) const
 {
-    using View = dehonk::scene::BandView;
+    using View = dehonk::scene::HandleView;
     auto& apvts = deHonk.getParameters();
-    if (h >= 0 && h < dehonk::kNumEdges)
-        return apvts.getParameter (ParamIDs::edges[h]);
+    if (h >= 0 && h < ParamIDs::numAllEdges)
+        return apvts.getParameter (ParamIDs::allEdges[h]);
     if (h == View::thresholdHandle)
         return apvts.getParameter (ParamIDs::threshold);
     if (h == View::maxCutHandle)
@@ -1015,6 +1194,13 @@ void DeHonkAudioProcessorEditor::resized()
     }
     bandView.setBounds (band);
     shelf.setBounds (shelfArea);
+    // The graph fills what the pond's card and the band view take between them; the switch lies
+    // over the top right-hand corner of whichever is on show, in the same place for both.
+    {
+        const int cardTop = display.getY() + display.pictureBounds().getY() - 1;
+        graphView.setBounds (band.withTop (cardTop));
+        viewSwitch.setBounds (band.getRight() - 10 - ViewSwitch::width, cardTop + 8, ViewSwitch::width, ViewSwitch::height);
+    }
     // The pond's frequency axis is laid over the band view's plot, so that each tree and post
     // stands over its handle.
     {

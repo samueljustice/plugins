@@ -10,12 +10,18 @@ namespace dehonk
 {
 
 inline constexpr int kMaxChannels = 12;          // up to 7.1.4
-inline constexpr int kMaxBands = 80;            // analysis bands (73 are used)
+inline constexpr int kMaxBands = 112;           // analysis bands (105 are used)
 inline constexpr int kBandsPerOctave = 12;
-// The bands sit on equal-tempered semitones (A = 440 Hz): band 0 is E1, band 72 is E7. A notch is
+// The bands sit on equal-tempered semitones (A = 440 Hz): band 0 is E0, band 104 is C9. A notch is
 // then always on a note or, between two bands, between two notes, which the key measurement uses.
-inline constexpr float kAnalysisLowHz = 41.2034f;  // centre of band 0
-inline constexpr float kAnalysisHighHz = 2637.02f;
+// Bands kLegacyFirstBand to kLegacyFirstBand + kLegacyNumBands - 1 (E1 to E7) are the 73 the core
+// has always had and are always analysed. The twelve below them are analysed only while Woof is on
+// with its lower edge under kEdgeMinHz[0], and the ones above E7 only while an upper range is on:
+// a band that is not being analysed reads -120 dB in DisplayFrame::levelDb.
+inline constexpr float kAnalysisLowHz = 20.6017f;  // centre of band 0
+inline constexpr float kAnalysisHighHz = 8372.02f;
+inline constexpr int kLegacyFirstBand = 12;
+inline constexpr int kLegacyNumBands = 73;
 inline constexpr float kMaxLookaheadMs = 20.0f;
 
 /** The problem areas. Each is a module that can be switched on or off. Neighbouring modules
@@ -25,6 +31,23 @@ inline constexpr int kNumEdges = kNumModules + 1;
 inline constexpr float kDefaultEdgesHz[kNumEdges] = { 60.0f, 110.0f, 200.0f, 400.0f, 1500.0f };
 inline constexpr float kEdgeMinHz[kNumEdges]      = { 45.0f,  90.0f, 160.0f, 300.0f,  800.0f };
 inline constexpr float kEdgeMaxHz[kNumEdges]      = { 80.0f, 150.0f, 280.0f, 600.0f, 2200.0f };
+// The lowest edge (Woof's lower one) may go further down than kEdgeMinHz[0], to here. From
+// kEdgeMinHz[0] up the core is as it always was; under it, the bands down to this are analysed and
+// cut as well (see Tuning::lowBell*).
+inline constexpr float kEdgeLowestHz = 20.0f;
+
+/** The upper ranges: two more, above Bark, each a module like the four. Upper range u spans from
+    its lower edge (Params::edgeHz[kNumEdges - 1] for the first, upperEdgeHz[u - 1] after that) to
+    Params::upperEdgeHz[u]. A range is one of the four modules or an upper range: range r is module
+    r for r < kNumModules, and upper range r - kNumModules above that. */
+inline constexpr int kNumUpper = 2;
+inline constexpr int kNumRanges = kNumModules + kNumUpper;
+inline constexpr int kUpperA = kNumModules, kUpperB = kNumModules + 1;   // as ranges
+inline constexpr float kDefaultUpperEdgesHz[kNumUpper] = { 3000.0f, 6000.0f };
+inline constexpr float kUpperEdgeMinHz[kNumUpper]      = { 2500.0f, 4500.0f };
+inline constexpr float kUpperEdgeMaxHz[kNumUpper]      = { 4000.0f, 7000.0f };
+/** Params::soloRange: every range together, or Snap on its own (the ranges are 0 to kNumRanges - 1). */
+inline constexpr int kSoloAll = -1, kSoloSnap = kNumRanges;
 
 /** Where a channel sits, for layouts of more than two channels. Used for two things only: an LFE
     channel is passed through untouched (delayed like the rest, never analysed or filtered), and
@@ -101,7 +124,8 @@ struct Params
                                  //          else. See DisplayFrame::guard.
     bool moduleOn[kNumModules] = { false, true, true, false };   // Woof, Tub, Fog, Bark
     float edgeHz[kNumEdges] = { 60.0f, 110.0f, 200.0f, 400.0f, 1500.0f };   // module m spans edgeHz[m]..edgeHz[m+1];
-                                 //          each within kEdgeMinHz..kEdgeMaxHz
+                                 //          each within kEdgeMinHz..kEdgeMaxHz, but that the first may go
+                                 //          down to kEdgeLowestHz
     bool snapOn = false;        // the Click module: takes the edge off sharp pops around 2.5 kHz
     bool keyOn = false;          // the threshold listens to the sidechain's level in place of the track's own.
                                  //          Has an effect only in blocks processed with a key (processWithKey).
@@ -121,16 +145,36 @@ struct Params
                                  //          linked, its group when grouped): 1 = entirely, 0 = not at all,
                                  //          which is the same as unlinked. No control reaches anything but 1;
                                  //          it is kept for the proof that the rest has not changed.
-    // Each range's own timing. Locked (the default), a range follows Speed and Release like the
-    // rest. Unlocked, its notches go in over its own attack and let go over its own release. Snap
-    // has its own fixed timing either way.
-    bool rangeTimingLocked[kNumModules] = { true, true, true, true };
-    float rangeAttackMs[kNumModules] = { 14.0f, 14.0f, 14.0f, 14.0f };          // 2..100 ms
-    float rangeReleaseMs[kNumModules] = { 400.0f, 400.0f, 400.0f, 400.0f };     // 50..1500 ms
+    bool upperOn[kNumUpper] = { false, false };   // the two upper ranges
+    float upperEdgeHz[kNumUpper] = { 3000.0f, 6000.0f };   // their upper edges, each within kUpperEdgeMinHz..kUpperEdgeMaxHz
+                                 //          (the first one's lower edge is edgeHz[kNumEdges - 1])
+    // Each range's own timing, by range (the four modules, then the upper ranges). Locked, a range
+    // follows Speed and Release like the rest. Unlocked, its notches go in over its own attack and
+    // let go over its own release. Snap has its own fixed timing either way. In an upper range
+    // the attack (Speed's, or its own) also sets how long a notch takes to be earned: see
+    // Tuning::upperPersistSeconds.
+    bool rangeTimingLocked[kNumRanges] = { true, true, true, true, true, true };
+    float rangeAttackMs[kNumRanges] = { 14.0f, 14.0f, 14.0f, 14.0f, 14.0f, 14.0f };          // 2..100 ms
+    float rangeReleaseMs[kNumRanges] = { 400.0f, 400.0f, 400.0f, 400.0f, 400.0f, 400.0f };     // 50..1500 ms
+    // Each range's own amount, behind a lock of its own. Locked, a range follows Depth, Focus
+    // (sharpness) and Max Cut. Unlocked, it uses its own three.
+    // Every range comes locked, the upper ranges too: Depth at 0 then means no cut anywhere. A
+    // locked upper range goes no deeper than Tuning::upperMaxCutScale times Max Cut (4 dB at the
+    // default 6); unlocked, its own Max Cut is taken as it is, and its default is that 4 dB, so
+    // that unlocking a range changes nothing until a value is moved.
+    bool rangeAmountLocked[kNumRanges] = { true, true, true, true, true, true };
+    float rangeDepth[kNumRanges] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };                 // 0..1
+    float rangeSharpness[kNumRanges] = { 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f };             // 0..1
+    float rangeMaxCutDb[kNumRanges] = { 6.0f, 6.0f, 6.0f, 6.0f, 4.0f, 4.0f };              // 3..12 dB
     float lookaheadMs = 0.0f;    // 0, 5, 10 or 20. Sets latencySamples().
     float mix = 1.0f;            // 0..1
     float trimDb = 0.0f;         // -12..+12
     bool soloHonk = false;       // output = what is being removed (an LFE is silent). Diff and Bypass win over it.
+    int soloRange = kSoloAll;    // while soloHonk is on: kSoloAll, or one range (0 to kNumRanges - 1), or kSoloSnap.
+                                 //          The output is then only what that range removes: the input less the
+                                 //          input with that range's cuts alone, in time, at the level it has.
+                                 //          Changing it cross-fades over Tuning::soloFadeMs; after reset() what is
+                                 //          asked for plays from the first sample. No effect without soloHonk.
     bool diff = false;           // output = untreated signal, latency-matched, analysis keeps running,
                                  //          turned down to the loudness of the treated signal (see
                                  //          DisplayFrame::diffOffsetDb) so that louder does not win. Switching
@@ -249,6 +293,66 @@ struct Tuning
                                        //     (3 dB at the default Depth; never more than 3/4 of Max Cut)
     float depthFloor = 0.0f;           // a chosen notch is at least this share of its slow average deep
                                        //     (0.7 without handOver, whatever this is)
+    // The low extension (Woof's lower edge under kEdgeMinHz[0]). Below the lowest bell the core
+    // has always had (58.3 Hz) a bell of the same Q would ring for longer and longer: there the Q
+    // falls with the frequency, so that every bell is as wide in Hz, and rings as long, as the one
+    // at 58.3 Hz, down to lowBellMinQ. The bands that are analysed are as wide in Hz as the one at
+    // 58.3 Hz too, so they settle as fast, and a notch there goes in more slowly by the same factor.
+    // A band is in Woof down there only if its bell lies as far inside the edge as a bell of the
+    // usual width on the edge would (with the edge at 20 Hz the lowest bell is at 23.1 Hz).
+    // Under 58.3 Hz detection is always as Detection::steady has it (steadySmoothMs, steadyRiseMs,
+    // steadyFallMs, without the floor test): sub-bass has to stay for about a second to be taken
+    // for build-up. And the impact guard works band by band there: a notch is eased off while what
+    // is in its band stands guardOverStartDb to guardOverFullDb over what has been standing in it.
+    // While the low bands are in use their bank has first been run for 0.3 s, and they start from
+    // what it reads then.
+    float lowBellMinQ = 2.5f;
+    float lowAttackMaxScale = 3.0f;    // ... but by no more than this
+    // A sub hit is seen sooner over the whole of the bottom than in one narrow band: the level of
+    // 20 to 80 Hz, followed over subGuardMs, is set against where it was 50 to 250 ms back (as the
+    // impact guard does it), and while it stands guardOverStartDb to guardOverFullDb over that
+    // every notch under 80 Hz (the low bands' and Woof's lowest six) is eased off, until the
+    // level is back or guardHoldMs after its loudest moment. See DisplayFrame::lowGuard.
+    float subGuardMs = 10.0f;
+    // No notch under 58.3 Hz goes deeper than this, whatever Max Cut is, a range's own included. A
+    // held sub note in the music cannot be told from build-up (it is narrow, proud and stays), and
+    // this is how much of it may go.
+    float lowMaxCutDb = 3.0f;
+    // The upper ranges. What is compared is each band's level smoothed over upperSmoothMs and then
+    // followed in dB, upperRiseMs going up and upperFallMs going down (with Detection Steady: the
+    // steady times, where they are longer). It must stand over its surroundings, and over a floor
+    // drawn under that spectrum as for Steady (upperLumpBands, upperLumpMarginDb), so that only a
+    // narrow peak counts. That takes the place of the parent rule, which is for the low mids
+    // (upperParentRule is how much of it is still applied). The upper bank is run for 0.15 s
+    // before anything is asked of it, and the levels start from what it has read by then.
+    float upperBellQ = 12.0f;          // the Q of an upper range's bells: narrower than the modules', as what stands out up there is
+    float upperWidthScale = 0.29f;     // Focus means widths this many times those of the four modules (a range's own Focus too)
+    float upperMaxCutScale = 0.6667f;  // a locked upper range's Max Cut is this share of Max Cut (its own, unlocked, is taken as it is)
+    // A band has to earn its notch by being proud again and again, not by standing once. The share
+    // of the last upperPersistSeconds (of the time the programme was over the Threshold) in which
+    // the band stood clear of its surroundings is kept, and what is asked for is scaled by it:
+    // nothing up to upperPersistStart, all of it from upperPersistFull. A resonance is there
+    // whenever something excites it; a note passes. The time goes with the range's attack: as set
+    // here at the attack Speed gives in the middle of its travel (14 ms), in proportion shorter
+    // with a faster attack and longer with a slower one, from an eighth of it to four times. So
+    // Speed, or a range's own Attack, is the control: at 14 ms a steady peak has its notch after
+    // two or three seconds and a note of half a second gets none, and at 2 ms the notch is there
+    // within a quarter of a second, on notes as well.
+    float upperPersistSeconds = 4.0f;
+    float upperPersistStart = 0.2f;
+    float upperPersistFull = 0.5f;
+    // And a notch that is open lets a new onset in its own band through: while the band, followed
+    // over upperOnsetMs, stands guardOverStartDb to guardOverFullDb over its followed level, the
+    // notch is eased off (times Params::impactGuard), so that a note struck again keeps its attack.
+    float upperOnsetMs = 8.0f;
+    float upperParentRule = 0.0f;
+    float upperSmoothMs = 20.0f;
+    float upperRiseMs = 400.0f;
+    float upperFallMs = 200.0f;
+    float upperLumpBands = 3.0f;
+    float upperLumpMarginDb = 1.0f;
+    float upperDeadZoneDb = 3.0f;      // as deadZoneDb, for the upper ranges
+    float soloFadeMs = 30.0f;          // changing Params::soloRange cross-fades over this long
     bool handOver = true;              // the way a notch moves now: one that takes over from a neighbour
                                        //     grows only as the neighbour lets go, a notch that is letting
                                        //     go counts towards its module's number, Release applies in full
@@ -269,6 +373,12 @@ struct DisplayFrame
     float cutDb[kMaxBands] {};     // cut being applied per band, dB, positive = reduction, deepest channel
     float totalCutDb = 0.0f;       // largest cut across bands
     float moduleCutDb[kNumModules] {};   // deepest notch in each module, dB, positive = reduction
+    float upperCutDb[kNumUpper] {};      // the same for the upper ranges
+    float upperGuard = 0.0f;       // as guard, for the upper ranges' own impact guard
+    float lowGuard = 0.0f;         // 0..1: how far the notches under 80 Hz are being eased for a sub hit (only while
+                                   //       Woof reaches under kEdgeMinHz[0]; cutDb already has it taken off)
+    bool lowAnalysed = false;      // the bands under kLegacyFirstBand are being analysed
+    bool upperAnalysed = false;    // the bands over the 73 are being analysed
     float snapCutDb = 0.0f;       // deepest cut the Click module made since the last frame, dB
     float diffOffsetDb = 0.0f;    // the gain Diff applies to the untreated signal to match loudness, dB (0 or below)
     float keyDb = -120.0f;        // the sidechain's level, dBFS RMS (-120 when there is none)
@@ -346,8 +456,8 @@ public:
 
     /** Test hook: replace the detector's output with fixed cuts (dB, positive = reduction,
         numBands() values). Each is applied as one notch at that band, so neighbouring bands'
-        notches add; a depth above Params::maxCutDb is held to it; and only bands from 56 Hz to
-        2.3 kHz have a notch (the rest are ignored). Pass nullptr to return to normal detection.
+        notches add; a depth above Params::maxCutDb is held to it; and only bands from 20.6 Hz to
+        6.6 kHz have a notch (the rest are ignored). Pass nullptr to return to normal detection.
         Not real-time safe to toggle while processing on another thread. */
     void debugSetStaticCuts (const float* cutDbPerBand) noexcept;
 

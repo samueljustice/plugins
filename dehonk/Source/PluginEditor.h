@@ -8,6 +8,8 @@
 #include "PluginProcessor.h"
 #include "Theme.h"
 #include "Widgets.h"
+#include "scene/BandView.h"
+#include "scene/GraphView.h"
 
 #include "SammyJUpdateCheck.h"
 
@@ -117,10 +119,44 @@ private:
 };
 
 //==============================================================================
-/** De-Honk's window. From the top: the name and the presets; the pond; the band view, where the
-    range edges, the Threshold and Max Cut are dragged; the shelf of range tabs with the selected
-    range's drawer; the knobs with the listening buttons, Mix and Trim; and the row of Impact
-    Guard, Link, Lookahead and Dialogue.
+/** The switch between the window's two views: one small pill in two parts, Pond and Graph, the
+    one on show filled. Not a parameter: the editor is told, and keeps it with the plug-in's state. */
+class ViewSwitch : public juce::Component,
+                   public juce::SettableTooltipClient
+{
+public:
+    explicit ViewSwitch (const Theme::Fonts&);
+
+    std::function<void (int view)> onChoose;
+    void setView (int view);
+    int view() const noexcept { return shown; }
+
+    static constexpr int width = 104, height = 22;
+
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+
+private:
+    int segmentAt (juce::Point<float>) const noexcept;
+
+    const Theme::Fonts& fonts;
+    int shown = 0, hotSegment = -1;
+};
+
+//==============================================================================
+/** De-Honk's window. From the top: the name and the presets; the picture; the shelf of range
+    tabs with the selected range's drawer; the knobs with the listening buttons, Mix and Trim; and
+    the row of Impact Guard, Link, Lookahead and Dialogue.
+
+    The picture is one of two views, chosen with the small switch at its top right-hand corner:
+    the pond with the band view under it, or the graph, which takes the place of both. The range
+    edges, the Threshold and Max Cut are dragged in the band view or in the graph. Only the view
+    on show is drawn.
 
     Its dialogs, its About page, its menus and its tooltips are all drawn inside it. */
 class DeHonkAudioProcessorEditor : public juce::AudioProcessorEditor,
@@ -142,8 +178,10 @@ public:
     static constexpr int minWidth = 820, minHeight = 700;
 
     //============================================================================== for pictures and checks
-    /** Selects a range's tab: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 Snap, -1 none. */
+    /** Selects a range's tab: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 and 5 the two upper ranges, 6 Snap, -1 none. */
     void selectRange (int range) { shelf.select (range); }
+    /** Shows the pond (ViewChoice::pond) or the graph, as the switch does. */
+    void chooseView (ViewChoice::View);
     void showAbout();
     void showUpdate (const sammyj::UpdateInfo&);
     void showPresetMenu();
@@ -171,6 +209,9 @@ private:
     void showOverlay (std::unique_ptr<OverlayCard>);
     void overlayClosed (OverlayCard*);
     void showFrame (const dehonk::DisplayFrame&);
+    void wireHandles (dehonk::scene::HandleView&);
+    void graphRangeClicked (int range);
+    void applyView (ViewChoice::View);
 
     DeHonkAudioProcessor& deHonk;
     juce::SharedResourcePointer<Theme::Fonts> fonts;
@@ -178,6 +219,9 @@ private:
 
     DisplayComponent display;
     dehonk::scene::BandView bandView;
+    dehonk::scene::GraphView graphView;
+    ViewSwitch viewSwitch { *fonts };
+    ViewChoice::View shownView = ViewChoice::pond;
     RangeShelf shelf;
 
     TitleBlock title { *fonts };
@@ -210,7 +254,7 @@ private:
 
     bool showing = false;  // registered with the processor as showing; display timer running
     juce::String shownPresetText;
-    std::array<bool, dehonk::kNumModules + 1> cutting {};
+    std::array<bool, RangeShelf::numTabs> cutting {};
     double snapLitUntilMs = 0.0;
     float shownKeyLamp = -1.0f;
     bool shownKeyWarn = false;

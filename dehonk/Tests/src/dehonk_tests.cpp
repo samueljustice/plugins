@@ -3,6 +3,7 @@
 //                [--write-signals DIR]
 // Every signal is generated here from fixed seeds. Exit code is 1 if any test fails.
 
+#include "DeHonkResponse.h"
 #include "Analysis.h"
 #include "Audio.h"
 #include "Fft.h"
@@ -27,6 +28,7 @@
 #include <limits>
 #include <new>
 #include <numbers>
+#include <map>
 #include <numeric>
 #include <set>
 #include <sstream>
@@ -1130,14 +1132,13 @@ struct StaticResponse
     }
 };
 
-StaticResponse staticResponse (const std::vector<float>& cuts)
+StaticResponse staticResponseWith (const std::vector<float>& cuts, const dehonk::Params& params)
 {
     const std::size_t pre = S (0.2), N = 1u << 18;   // 5.5 s of impulse response at 48 kHz
     Audio in = Audio::make (kSr, 1, pre + N);
     in.ch[0][pre] = 1.0f;
     RenderSpec s;
-    s.params = alwaysOn();
-    s.params.maxCutDb = 12.0f;   // the shape is measured up to 8 dB; Max Cut has its own test
+    s.params = params;
     s.staticCuts = cuts;
     const auto r = render (in, s);
     std::vector<std::complex<double>> buf (N);
@@ -1150,6 +1151,13 @@ StaticResponse staticResponse (const std::vector<float>& cuts)
     for (std::size_t k = 0; k < N / 2; ++k)
         resp.db[k] = powerToDb (std::norm (buf[k]));
     return resp;
+}
+
+StaticResponse staticResponse (const std::vector<float>& cuts)
+{
+    dehonk::Params p = alwaysOn();
+    p.maxCutDb = 12.0f;   // the shape is measured up to 8 dB; Max Cut has its own test
+    return staticResponseWith (cuts, p);
 }
 
 void testNotchShape (Ctx& t)
@@ -1641,7 +1649,16 @@ dehonk::Params randomParams (Rng& rng, const dehonk::Params& prev, bool changeLo
     for (int e = 0; e < dehonk::kNumEdges; ++e)
         p.edgeHz[e] = wild < 0.2 ? (float) (10.0 * std::pow (500.0, rng.uniform()))
                     : wild < 0.3 ? prev.edgeHz[e]
-                                 : (float) rng.uniform (dehonk::kEdgeMinHz[e], dehonk::kEdgeMaxHz[e]);
+                                 : (float) rng.uniform (e == 0 ? dehonk::kEdgeLowestHz : dehonk::kEdgeMinHz[e], dehonk::kEdgeMaxHz[e]);
+    // The upper ranges the same way, and what is soloed in Delta.
+    for (int u = 0; u < dehonk::kNumUpper; ++u)
+    {
+        p.upperOn[u] = rng.uniform() < 0.1 ? ! prev.upperOn[u] : prev.upperOn[u];
+        p.upperEdgeHz[u] = wild < 0.2 ? (float) (100.0 * std::pow (150.0, rng.uniform()))
+                         : wild < 0.3 ? prev.upperEdgeHz[u]
+                                      : (float) rng.uniform (dehonk::kUpperEdgeMinHz[u], dehonk::kUpperEdgeMaxHz[u]);
+    }
+    p.soloRange = rng.uniform() < 0.15 ? rng.uniformInt (-3, dehonk::kSoloSnap + 2) : prev.soloRange;
     p.link = (float) rng.uniform();
     // The mode stays for a while (as a user would leave it); the in-between Link values above
     // are only reached in Linked and Grouped.
@@ -1649,11 +1666,15 @@ dehonk::Params randomParams (Rng& rng, const dehonk::Params& prev, bool changeLo
     p.dialogueOn = rng.uniform() < 0.1 ? ! prev.dialogueOn : prev.dialogueOn;
     p.dialogueAmount = (float) rng.uniform();
     p.detection = rng.uniform() < 0.1 ? (prev.detection == dehonk::Detection::fast ? dehonk::Detection::steady : dehonk::Detection::fast) : prev.detection;
-    for (int m = 0; m < dehonk::kNumModules; ++m)
+    for (int m = 0; m < dehonk::kNumRanges; ++m)
     {
         p.rangeTimingLocked[m] = rng.uniform() < 0.1 ? ! prev.rangeTimingLocked[m] : prev.rangeTimingLocked[m];
         p.rangeAttackMs[m] = (float) (2.0 * std::pow (50.0, rng.uniform()));
         p.rangeReleaseMs[m] = (float) (50.0 * std::pow (30.0, rng.uniform()));
+        p.rangeAmountLocked[m] = rng.uniform() < 0.1 ? ! prev.rangeAmountLocked[m] : prev.rangeAmountLocked[m];
+        p.rangeDepth[m] = (float) rng.uniform();
+        p.rangeSharpness[m] = (float) rng.uniform();
+        p.rangeMaxCutDb[m] = (float) rng.uniform (3.0, 12.0);
     }
     p.mix = (float) rng.uniform();
     p.trimDb = (float) rng.uniform (-12.0, 12.0);
@@ -5960,7 +5981,53 @@ void testSurroundRecovery (Ctx& t)
         t.check (ok && ok2, fmt ("prepared for 6 channels with the LFE first, then calls with that one channel only: finite %s; Diff's offset afterwards %.3f dB (with reset() between %.3f dB), on a fresh core %.3f dB, need within 0.05 dB",
                                  allFinite (shortOut2) && fn ? "yes" : "NO", dn.second, du.second, df.second));
     }
-    t.headline = fmt ("%d of 3 checks wrong", wrong);
+
+    // 3. Mono and stereo, with what SPEC 13.22 added in use (the low bands, an upper range, or one
+    //    range's Delta): a NaN, an infinity and a huge sample while a notch is open leave the
+    //    output finite, and two seconds later it is what a clean run gives. (Without any of the
+    //    three, mono and stereo play a bad sample as they always have: the golden outputs hold that.)
+    int extra = 0;
+    for (int nch : { 1, 2 })
+        for (int what = 0; what < 3; ++what)
+        {
+            const Audio clean = toneOverNoise (12.0, nch, 246.94, -12.0, -40.0, 1700 + (std::uint64_t) nch);
+            Audio hostile = clean;
+            hostile.ch[0][S (5.0)] = std::numeric_limits<float>::quiet_NaN();
+            hostile.ch[(std::size_t) nch - 1][S (5.5)] = std::numeric_limits<float>::infinity();
+            hostile.ch[0][S (6.0)] = 1.0e20f;
+            dehonk::Params p = alwaysOn();
+            p.snapOn = true;
+            if (what == 0)
+                p.upperOn[0] = true;
+            else if (what == 1)
+            {
+                p.moduleOn[dehonk::Woof] = true;
+                p.edgeHz[0] = 20.0f;
+            }
+            else
+            {
+                p.soloHonk = true;
+                p.soloRange = dehonk::Fog;
+            }
+            RenderSpec s;
+            s.params = p;
+            s.useTuning = true;
+            s.tuning = noParentTuning();
+            s.collectFrames = true;
+            const auto a = render (clean, s), b = render (hostile, s);
+            double open = 0.0;
+            for (const auto& f : a.frames)
+                if (f.timeSec > 4.5 && f.timeSec < 5.0)
+                    open = std::max (open, (double) f.totalCutDb);
+            const double res = std::max (residualDb (channelOf (b.out, 0), channelOf (a.out, 0), 1.0, S (8.0), a.out.length()),
+                                         residualDb (channelOf (b.out, nch - 1), channelOf (a.out, nch - 1), 1.0, S (8.0), a.out.length()));
+            const bool ok = allFinite (b.out) && res <= -40.0 && open >= 3.0;
+            wrong += ok ? 0 : 1;
+            ++extra;
+            t.check (ok, fmt ("%s with %s, a notch %.1f dB open, a NaN at 5 s, an infinity at 5.5 s and 1e20 at 6 s: the output is finite %s, and from 8 s on differs from a clean run by %s dB (limit -40)",
+                              channelsName (nch), what == 0 ? "an upper range on" : what == 1 ? "Woof to 20 Hz" : "the Delta of Fog alone", open, allFinite (b.out) ? "yes" : "NO", dbStr (res).c_str()));
+        }
+    t.headline = fmt ("%d of %d checks wrong", wrong, 3 + extra);
 }
 
 //==============================================================================
@@ -6019,7 +6086,11 @@ void testSurroundCpu (Ctx& t)
     // timing unlocked, and the dialogue sidechain (the key's own analysis and the comparison).
     const char* settingNames[] = { "defaults", "all four+Snap, always, Link 100%", "all four+Snap, always, Link 50%", "all four+Snap, always, Link 0% (heaviest)",
                                    "all four+Snap, always, Grouped", "defaults, every range's timing unlocked", "defaults, dialogue keyed", "all four+Snap, always, Unlinked, dialogue keyed",
-                                   "defaults, Detection Steady", "all four+Snap, always, Link 100%, Detection Steady", "all four+Snap, always, Unlinked, Detection Steady" };
+                                   "defaults, Detection Steady", "all four+Snap, always, Link 100%, Detection Steady", "all four+Snap, always, Unlinked, Detection Steady",
+                                   "defaults + both upper ranges", "defaults + Woof to 20 Hz", "defaults + Woof at 60 Hz", "defaults, every range's amount unlocked",
+                                   "everything (four modules, Woof to 20 Hz, upper ranges, Snap), always, Link 100%", "everything, always, Unlinked", "everything, always, Link 100%, Delta of one range" };
+    // And SPEC 13.22: the upper ranges, the low extension (against Woof where it has always been),
+    // each range's own amount, and everything at once.
     // And Detection Steady (SPEC 13.19): at the defaults, and all four + Snap linked and unlinked.
     constexpr int numSettings = (int) std::size (settingNames);
     for (double sr : { 48000.0, 96000.0 })
@@ -6029,7 +6100,12 @@ void testSurroundCpu (Ctx& t)
             for (const char* name : { "stereo", "5.1", "7.1", "7.1.4" })
             {
                 const auto& l = layoutNamed (name);
-                const Audio in = surroundSignal (sr, warm + timed, l.size(), 1400, -10.0);
+                // (The same signal for every setting of a layout and rate: made once.)
+                static std::map<std::pair<double, std::string>, Audio> signals;
+                auto found = signals.find ({ sr, name });
+                if (found == signals.end())
+                    found = signals.emplace (std::make_pair (sr, std::string (name)), surroundSignal (sr, warm + timed, l.size(), 1400, -10.0)).first;
+                const Audio& in = found->second;
                 dehonk::Params p;
                 if ((heavy >= 1 && heavy <= 4) || heavy == 7 || heavy == 9 || heavy == 10)
                 {
@@ -6041,8 +6117,33 @@ void testSurroundCpu (Ctx& t)
                     if (heavy == 4) p.linkMode = dehonk::LinkMode::grouped;
                     if (heavy == 7 || heavy == 10) p.linkMode = dehonk::LinkMode::unlinked;
                 }
-                if (heavy >= 8)
+                if (heavy >= 8 && heavy <= 10)
                     p.detection = dehonk::Detection::steady;
+                if (heavy == 11)
+                    p.upperOn[0] = p.upperOn[1] = true;
+                if (heavy == 12 || heavy == 13)
+                {
+                    p.moduleOn[dehonk::Woof] = true;
+                    p.edgeHz[0] = heavy == 12 ? 20.0f : 60.0f;
+                }
+                if (heavy == 14)
+                    for (int r = 0; r < dehonk::kNumRanges; ++r)
+                    {
+                        p.rangeAmountLocked[r] = false;
+                        p.rangeDepth[r] = 0.4f + 0.1f * (float) r;
+                        p.rangeMaxCutDb[r] = 4.0f + (float) r;
+                    }
+                if (heavy >= 15)
+                {
+                    p = alwaysOn();
+                    for (auto& on : p.moduleOn)
+                        on = true;
+                    p.edgeHz[0] = 20.0f;
+                    p.upperOn[0] = p.upperOn[1] = true;
+                    p.snapOn = true;
+                    if (heavy == 16) p.linkMode = dehonk::LinkMode::unlinked;
+                    if (heavy == 17) { p.soloHonk = true; p.soloRange = dehonk::Fog; }
+                }
                 if (heavy == 5)
                     for (int m = 0; m < dehonk::kNumModules; ++m)
                     {
@@ -7080,6 +7181,1564 @@ void testSteadyDetection (Ctx& t)
     t.headline = fmt ("%d checks wrong; Steady cuts the 151 / 247 Hz peaks %s; Unlinked exact against mono, Grouped against stereo, block-size invariant, switching makes no click", wrong, head.c_str());
 }
 
+//==============================================================================
+// SPEC 13.22: the low extension, the upper ranges, each range's own amount, and the Delta of one range.
+
+/** Pink noise from 15 Hz up (every channel its own) with narrow peaks on it: raised cosines in
+    log frequency, fwhmOct wide at half height and peakDb high. */
+Audio peaksOverPink (double sr, double seconds, int nch, const std::vector<double>& peakHz, double peakDb, double fwhmOct, double rmsDbFs, std::uint64_t seed)
+{
+    HonkShape shape;
+    shape.bed = [] (double hz) { return hz < 12.0 ? -80.0 : -10.0 * std::log10 (std::max (15.0, hz) / 1000.0) - (hz > 14000.0 ? 12.0 * std::log2 (hz / 14000.0) : 0.0); };
+    shape.resonanceHz = peakHz;
+    shape.resonanceDb = peakDb;
+    shape.resonanceFwhmOct = fwhmOct;
+    return honkSignal (sr, seconds, nch, shape, rmsDbFs, seed);
+}
+
+/** Level change from in to out in a band a third of an octave wide around hz, from fromSec on. */
+double thirdOctaveChange (const Audio& in, const Audio& out, double hz, double fromSec)
+{
+    const std::size_t a = S (fromSec, in.sampleRate), b = std::min (in.length(), out.length());
+    return powerSpectrum (out, a, b).centredDb (hz, 1.0 / 6.0) - powerSpectrum (in, a, b).centredDb (hz, 1.0 / 6.0);
+}
+
+/** The largest cut in the bands within `semitones` of hz, averaged over the frames from fromSec on. */
+double meanCutNear (const RenderResult& r, double hz, double semitones, double fromSec)
+{
+    double sum = 0.0;
+    std::size_t n = 0;
+    for (const auto& f : r.frames)
+    {
+        if (f.timeSec < fromSec)
+            continue;
+        double m = 0.0;
+        for (int k = 0; k < r.numBands; ++k)
+            if (std::abs (12.0 * std::log2 (r.bandHz[(std::size_t) k] / hz)) <= semitones + 1e-6)
+                m = std::max (m, (double) f.cutDb[(std::size_t) k]);
+        sum += m;
+        ++n;
+    }
+    return n > 0 ? sum / (double) n : 0.0;
+}
+
+/** The largest cut in any band from loHz up to hiHz in any frame from fromSec on. */
+double maxCutBetween (const RenderResult& r, double loHz, double hiHz, double fromSec)
+{
+    double m = 0.0;
+    for (const auto& f : r.frames)
+        if (f.timeSec >= fromSec)
+            for (int k = 0; k < r.numBands; ++k)
+                if (r.bandHz[(std::size_t) k] >= loHz && r.bandHz[(std::size_t) k] < hiHz)
+                    m = std::max (m, (double) f.cutDb[(std::size_t) k]);
+    return m;
+}
+
+/** The loudest 10 ms of a's first channel above hpHz, dBFS RMS, from fromSec on: a click shows here. */
+double loudestHighWindowDb (const Audio& a, double hpHz, double fromSec)
+{
+    const auto hp = highpass4 (a.ch[0], a.sampleRate, hpHz);
+    const std::size_t W = S (0.010, a.sampleRate);
+    double worst = -400.0;
+    for (std::size_t w0 = S (fromSec, a.sampleRate); w0 + W <= hp.size(); w0 += W / 2)
+    {
+        double e = 0.0;
+        for (std::size_t i = w0; i < w0 + W; ++i)
+            e += hp[i] * hp[i];
+        worst = std::max (worst, powerToDb (e / (double) W));
+    }
+    return worst;
+}
+
+/** The same through the high-pass twice (48 dB an octave), for where a loud tone lies only a couple of octaves under hpHz. */
+double loudestHighWindowSteepDb (const Audio& a, double hpHz, double fromSec)
+{
+    const auto once = highpass4 (a.ch[0], a.sampleRate, hpHz);
+    const auto hp = highpass4 (std::vector<float> (once.begin(), once.end()), a.sampleRate, hpHz);
+    const std::size_t W = S (0.010, a.sampleRate);
+    double worst = -400.0;
+    for (std::size_t w0 = S (fromSec, a.sampleRate); w0 + W <= hp.size(); w0 += W / 2)
+    {
+        double e = 0.0;
+        for (std::size_t i = w0; i < w0 + W; ++i)
+            e += hp[i] * hp[i];
+        worst = std::max (worst, powerToDb (e / (double) W));
+    }
+    return worst;
+}
+
+std::size_t differingSamples (const Audio& a, const Audio& b)
+{
+    std::size_t d = 0;
+    for (int c = 0; c < a.numChannels(); ++c)
+        d += samplesDiffering (a, c, b, c);
+    return d;
+}
+
+/** 10 log10 of the energy of (a - b) over the energy of ref, every channel, from `from` on. */
+double differenceDb (const Audio& a, const Audio& b, const Audio& ref, std::size_t from)
+{
+    double e = 0.0, r = 0.0;
+    for (int c = 0; c < a.numChannels(); ++c)
+        for (std::size_t i = from; i < std::min ({ a.length(), b.length(), ref.length() }); ++i)
+        {
+            const double d = (double) a.ch[(std::size_t) c][i] - (double) b.ch[(std::size_t) c][i];
+            e += d * d;
+            r += (double) ref.ch[(std::size_t) c][i] * (double) ref.ch[(std::size_t) c][i];
+        }
+    return powerToDb (e / std::max (1e-300, r));
+}
+
+void testLowExtension (Ctx& t)
+{
+    int wrong = 0;
+    auto check = [&] (bool ok, const std::string& what) { wrong += ok ? 0 : 1; t.check (ok, what); };
+    auto woofTo = [] (float edgeHz) {
+        dehonk::Params p = alwaysOn();
+        for (auto& on : p.moduleOn)
+            on = false;
+        p.moduleOn[dehonk::Woof] = true;
+        p.edgeHz[0] = edgeHz;
+        return p;
+    };
+    auto spec = [] (const dehonk::Params& p, int nch) {
+        RenderSpec s = specForChannels (p, nch);
+        s.collectFrames = true;
+        return s;
+    };
+    const double seconds = 14.0, settle = 5.0;
+
+    // The cut reaches 25 and 30 Hz with the edge at 20 Hz, and not with the edge where it has always been.
+    double reach25 = 0.0, reach30 = 0.0;
+    for (int nch : { 1, 2, 6, 12 })
+        for (double hz : { 25.0, 30.0 })
+        {
+            const Audio in = peaksOverPink (kSr, seconds, nch, { hz }, 12.0, 0.25, -16.0, 2201 + (std::uint64_t) nch);
+            const auto low = render (in, spec (woofTo (20.0f), nch));
+            const auto old = render (in, spec (woofTo (dehonk::kEdgeMinHz[0]), nch));
+            const double cut = meanCutNear (low, hz, 2.0, settle), change = thirdOctaveChange (channelOf (in, 0), channelOf (low.out, 0), hz, settle);
+            const double oldCut = maxCutBetween (old, 0.0, 57.0, 0.0);
+            (hz < 27.0 ? reach25 : reach30) = cut;
+            // (No notch under 58.3 Hz goes deeper than Tuning::lowMaxCutDb, 3 dB, and the sub guard
+            // eases it on every swell of the rumble: with Impact Guard at 0 it sits near the 3 dB.)
+            dehonk::Params unguarded = woofTo (20.0f);
+            unguarded.impactGuard = 0.0f;
+            const auto bare = render (in, spec (unguarded, nch));
+            const double bareCut = meanCutNear (bare, hz, 2.0, settle), deepest = std::max (maxCutBetween (low, 0.0, 57.0, 0.0), maxCutBetween (bare, 0.0, 57.0, 0.0));
+            check (cut >= 1.2 && change <= -0.6 && bareCut >= 2.4 && deepest <= 3.0 + 1.0e-3 && low.frames.back().lowAnalysed,
+                   fmt ("%s, Woof to 20 Hz, a peak 12 dB proud at %.0f Hz: cut %.2f dB on average from %.0f s (need 1.2), the third of an octave around it %+.2f dB (need -0.6 or more); with Impact Guard at 0 %.2f dB (need 2.4); nothing under 57 Hz deeper than %.2f dB in any frame (limit %.0f)",
+                        channelsName (nch), hz, cut, settle, change, bareCut, deepest, 3.0));
+            check (oldCut == 0.0 && ! old.frames.back().lowAnalysed, fmt ("%s, Woof's edge at %.0f Hz: no cut under 57 Hz in any frame (%.3f dB) and the low bands not analysed", channelsName (nch), (double) dehonk::kEdgeMinHz[0], oldCut));
+        }
+
+    // Nothing below the edge is touched: with the edge at 30 Hz a peak at 37 Hz is cut, the bands
+    // under the edge have no cut in any frame, and the level from 15 to 26 Hz stays where it was.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const Audio in = peaksOverPink (kSr, seconds, nch, { 22.0, 37.0 }, 12.0, 0.25, -16.0, 2211 + (std::uint64_t) nch);
+        const auto r = render (in, spec (woofTo (30.0f), nch));
+        const double inRange = meanCutNear (r, 37.0, 2.0, settle), under = maxCutBetween (r, 0.0, 30.0, 0.0);
+        const Audio i0 = channelOf (in, 0), o0 = channelOf (r.out, 0);
+        const Spectrum si = powerSpectrum (i0, S (settle), i0.length()), so = powerSpectrum (o0, S (settle), o0.length());
+        double worst = 0.0;
+        for (double hz = 15.0; hz <= 26.0; hz *= std::exp2 (1.0 / 12.0))
+        {
+            const double d = so.centredDb (hz, 1.0 / 24.0) - si.centredDb (hz, 1.0 / 24.0);
+            if (std::abs (d) > std::abs (worst))
+                worst = d;
+        }
+        check (inRange >= 1.2 && under == 0.0 && std::abs (worst) <= 0.5,
+               fmt ("%s, Woof's edge at 30 Hz, peaks at 22 and 37 Hz: 37 Hz cut %.2f dB (need 1.2), no cut in any band under 30 Hz in any frame (%.3f dB), level from 15 to 26 Hz changed by %+.2f dB at most (limit 0.5)", channelsName (nch), inRange, under, worst));
+    }
+
+    // The low bells: as deep as asked at the centre, and none rings longer than the lowest the core
+    // has always had (58.3 Hz). What a 6 dB bell takes out of an impulse is integrated backwards,
+    // and the time that takes to fall by 60 dB is the ringing time.
+    {
+        dehonk::Core probe;
+        probe.prepare (kSr, 512, 1);
+        std::vector<float> bandHz;
+        for (int k = 0; k < probe.numBands(); ++k)
+            bandHz.push_back (probe.bandHz (k));
+        auto ringMs = [&] (int band, double& centreDb) {
+            std::vector<float> cuts ((std::size_t) probe.numBands(), 0.0f);
+            cuts[(std::size_t) band] = 6.0f;
+            const std::size_t pre = S (0.1), N = S (4.0);
+            Audio in = Audio::make (kSr, 1, pre + N);
+            in.ch[0][pre] = 1.0f;
+            RenderSpec s;
+            s.params = alwaysOn();
+            s.params.maxCutDb = 12.0f;
+            s.staticCuts = cuts;
+            const auto r = render (in, s);
+            std::vector<double> tail (N);
+            double acc = 0.0;
+            for (std::size_t i = N; i-- > 0;)
+            {
+                const double d = (double) r.out.ch[0][pre + i] - (double) in.ch[0][pre + i];
+                acc += d * d;
+                tail[i] = acc;
+            }
+            std::size_t at = 0;
+            while (at + 1 < N && tail[at] > 1.0e-6 * tail[0])
+                ++at;
+            centreDb = staticResponse (cuts).at (bandHz[(std::size_t) band]);
+            return 1000.0 * (double) at / kSr;
+        };
+        const int first = nearestBand (bandHz, 58.27);
+        double depth = 0.0;
+        const double usual = ringMs (first, depth);
+        double longest = 0.0, worstDepth = 0.0;
+        std::string list;
+        for (int band : { nearestBand (bandHz, 20.6), nearestBand (bandHz, 23.1), nearestBand (bandHz, 25.0), nearestBand (bandHz, 30.0), nearestBand (bandHz, 41.2), nearestBand (bandHz, 51.9) })
+        {
+            const double ms = ringMs (band, depth);
+            longest = std::max (longest, ms);
+            if (std::abs (depth + 6.0) > std::abs (worstDepth))
+                worstDepth = depth + 6.0;
+            list += fmt ("%s%.1f Hz %.0f ms", list.empty() ? "" : ", ", (double) bandHz[(std::size_t) band], ms);
+        }
+        check (longest <= 1.1 * usual && std::abs (worstDepth) <= 0.5,
+               fmt ("a 6 dB bell under 58 Hz rings (what it removes from an impulse, down 60 dB) for %s; the one at 58.3 Hz for %.0f ms (limit: 1.1 times that); depth at the centre off by %+.2f dB at most (limit 0.5)", list.c_str(), usual, worstDepth));
+        t.headline = fmt ("longest low bell %.0f ms against %.0f ms at 58.3 Hz", longest, usual);
+    }
+
+    // How long the detector takes down there: a 24.5 Hz tone that starts at 2 s.
+    {
+        const double onSec = 2.0, hz = 24.4997;
+        const Audio in = toneOverNoise (12.0, 1, hz, -10.0, -40.0, 2231, onSec);
+        RenderSpec s = spec (woofTo (20.0f), 1);
+        s.frameEveryTick = true;
+        s.blockSize = 64;
+        const auto r = render (in, s);
+        const auto band = (std::size_t) nearestBand (r.bandHz, hz);
+        double settledLevel = -200.0, settledCut = 0.0;
+        for (const auto& f : r.frames)
+            if (f.timeSec > 9.0)
+            {
+                settledLevel = std::max (settledLevel, (double) f.levelDb[band]);
+                settledCut = std::max (settledCut, (double) f.cutDb[band]);
+            }
+        double levelMs = 0.0, cutMs = 0.0;
+        for (const auto& f : r.frames)
+        {
+            if (levelMs == 0.0 && f.timeSec > onSec && f.levelDb[band] >= settledLevel - 3.0)
+                levelMs = 1000.0 * (f.timeSec - onSec);
+            if (cutMs == 0.0 && f.timeSec > onSec && settledCut > 0.0 && f.cutDb[band] >= 0.5 * settledCut)
+                cutMs = 1000.0 * (f.timeSec - onSec);
+        }
+        // (Under 58 Hz a band is judged on its steady level, which takes about a second to come up
+        // by two thirds of the way in dB: a tone 30 dB over what was there is not believed for a
+        // couple of seconds. That is the point of it: a hit is over by then.)
+        check (settledCut >= 2.5 && levelMs > 0.0 && levelMs <= 400.0 && cutMs >= 800.0 && cutMs <= 4000.0,
+               fmt ("a 24.5 Hz tone from %.0f s, 30 dB over the noise: its band reads within 3 dB of its level %.0f ms after it starts (limit 400), and its notch (%.1f dB) is half open after %.0f ms (not before 800, limit 4000)", onSec, levelMs, settledCut, cutMs));
+        t.headline += fmt ("; a 24.5 Hz tone is read in %.0f ms and its notch half open in %.0f ms", levelMs, cutMs);
+    }
+
+    // Detection Steady reaches down there as well.
+    {
+        const Audio in = peaksOverPink (kSr, seconds, 2, { 25.0 }, 12.0, 0.25, -16.0, 2235);
+        dehonk::Params p = woofTo (20.0f);
+        p.detection = dehonk::Detection::steady;
+        const double cut = meanCutNear (render (in, spec (p, 2)), 25.0, 2.0, settle);
+        check (cut >= 1.5, fmt ("stereo, Detection Steady, Woof to 20 Hz, a peak 12 dB proud at 25 Hz: cut %.2f dB on average from %.0f s (need 1.5)", cut, settle));
+    }
+
+    // A hit down there keeps its weight. A rumble at 35 Hz that has a notch on it, and on top of
+    // it a 35 Hz thud every 2.5 s (a sine that lands in 5 ms and dies away over 250 ms): the
+    // energy from 20 to 60 Hz in the first 400 ms of each, output against input. With Impact
+    // Guard at 0 the notch stays shut on the thuds and they lose most of its depth.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const double len = 20.0;
+        Audio in = peaksOverPink (kSr, len, nch, { 35.0 }, 14.0, 0.25, -24.0, 2236 + (std::uint64_t) nch);
+        std::vector<std::size_t> starts;
+        for (double at = 7.0; at + 2.0 < len; at += 2.5)
+        {
+            starts.push_back (S (at));
+            for (std::size_t i = 0; i < S (1.5); ++i)
+            {
+                const double sec = (double) i / kSr;
+                const auto v = (float) (0.5 * std::sin (2.0 * std::numbers::pi * 35.0 * sec) * std::min (1.0, sec / 0.005) * std::exp (-sec / 0.250));
+                for (auto& ch : in.ch)
+                    ch[S (at) + i] += v;
+            }
+        }
+        auto worstBody = [&] (float guardAmount, double& openBefore) {
+            dehonk::Params p = woofTo (20.0f);
+            p.impactGuard = guardAmount;
+            const auto r = render (in, spec (p, nch));
+            const BandPair bp = bandPair (channelOf (in, 0), channelOf (r.out, 0), 20.0, 60.0);
+            ImpactSpec is;
+            is.bodySec = 0.4;
+            double worst = 0.0;
+            for (std::size_t i = 0; i < starts.size(); ++i)
+                worst = std::min (worst, impactFigures (bp, starts[i], i + 1 < starts.size() ? starts[i + 1] : 0, is).bodyDb);
+            openBefore = 0.0;
+            for (const auto& f : r.frames)
+                if (f.timeSec > 6.0 && f.timeSec < 7.0)
+                    openBefore = std::max (openBefore, (double) f.moduleCutDb[dehonk::Woof]);
+            return worst;
+        };
+        double open = 0.0, openOff = 0.0;
+        const double kept = worstBody (1.0f, open), lost = worstBody (0.0f, openOff);
+        check (kept >= -0.5 && lost <= kept - 1.5 && open >= 2.5,
+               fmt ("%s, 35 Hz thuds over a 35 Hz rumble with a notch on it (%.1f dB before the first, need 2.5): the thuds keep their 20 to 60 Hz weight within %.2f dB at worst (limit 0.5); with Impact Guard at 0 they lose %.2f dB (need 1.5 more)", channelsName (nch), open, -kept, -lost));
+    }
+
+    // Block sizes, and the same cut at other sample rates.
+    {
+        const Audio in = peaksOverPink (kSr, 8.0, 2, { 30.0 }, 12.0, 0.25, -16.0, 2241);
+        RenderSpec a = spec (woofTo (20.0f), 2), b = a;
+        b.blockSize = 7;
+        const auto ra = render (in, a), rb = render (in, b);
+        const double res = differenceDb (ra.out, rb.out, ra.out, 0);
+        check (res < -90.0, fmt ("Woof to 20 Hz, blocks of 512 and of 7: outputs differ by %s dB (limit -90)", dbStr (res).c_str()));
+        std::string rates;
+        double lo = 1e9, hi = 0.0;
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            const Audio x = peaksOverPink (sr, 12.0, 1, { 30.0 }, 12.0, 0.25, -16.0, 2242);
+            const auto r = render (x, spec (woofTo (20.0f), 1));
+            const double cut = meanCutNear (r, 30.0, 2.0, 5.0);
+            lo = std::min (lo, cut);
+            hi = std::max (hi, cut);
+            rates += fmt ("%s%.1f kHz %.2f dB", rates.empty() ? "" : ", ", sr / 1000.0, cut);
+        }
+        check (hi - lo <= 0.75 && lo >= 1.2, fmt ("the cut on a 30 Hz peak at four sample rates: %s (within 0.75 dB of one another, each at least 1.2)", rates.c_str()));
+    }
+
+    // Max Cut does not reach under 58.3 Hz past Tuning::lowMaxCutDb: Woof with a Depth of 100% and a
+    // Max Cut of 12 dB of its own, peaks at 30 and 75 Hz.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const Audio in = peaksOverPink (kSr, seconds, nch, { 30.0, 75.0 }, 14.0, 0.25, -16.0, 2251 + (std::uint64_t) nch);
+        dehonk::Params p = woofTo (20.0f);
+        p.impactGuard = 0.0f;
+        p.rangeAmountLocked[dehonk::Woof] = false;
+        p.rangeDepth[dehonk::Woof] = 1.0f;
+        p.rangeMaxCutDb[dehonk::Woof] = 12.0f;
+        RenderSpec s = spec (p, nch);
+        s.useTuning = true;
+        s.tuning = noParentTuning();
+        const auto r = render (in, s);
+        const double under = maxCutBetween (r, 0.0, 57.0, 0.0), over = maxCutBetween (r, 57.0, 110.0, 0.0);
+        check (under <= 3.0 + 1.0e-3 && under >= 2.5 && over >= 6.0,
+               fmt ("%s, Woof at its own Depth 100%% and Max Cut 12 dB, peaks at 30 and 75 Hz: deepest under 57 Hz %.2f dB (limit %.0f, need 2.5), from 57 Hz up %.2f dB (need 6)", channelsName (nch), under, 3.0, over));
+    }
+
+    // Raising the edge or switching Woof off while a bell under 58.3 Hz is open lets it go like any
+    // other: no step in what is removed, and what the frames show is what is applied. A 49 Hz tone
+    // (its bell exists only while Woof reaches under 45 Hz); at 10 s the edge goes from 30 to
+    // 60 Hz (or Woof off), at 10.5 s back.
+    for (int nch : { 1, 2, 6, 12 })
+        for (int mode = 0; mode < 2; ++mode)
+        {
+            const double hz = 48.9994, amp = dbToAmp (-12.0);
+            const Audio in = toneOverNoise (12.0, nch, hz, -12.0, -50.0, 2261 + (std::uint64_t) nch);
+            RenderSpec s = spec (woofTo (30.0f), nch);
+            s.blockSize = 32;
+            s.automate = [mode] (std::int64_t pos, dehonk::Params& p) {
+                const double sec = (double) pos / kSr;
+                const bool away = sec >= 10.0 && sec < 10.5;
+                p.edgeHz[0] = away && mode == 0 ? 60.0f : 30.0f;
+                p.moduleOn[dehonk::Woof] = ! (away && mode == 1);
+            };
+            const auto r = render (in, s);
+            const auto& x = in.ch[0];
+            const auto& y = r.out.ch[0];
+            auto removed = [&] (std::size_t i) { return (double) y[i] - (double) x[i]; };
+            auto largestStep = [&] (double from, double to) {
+                double m = 0.0;
+                for (std::size_t i = S (from) + 1; i < S (to); ++i)
+                    m = std::max (m, std::abs (removed (i) - removed (i - 1)));
+                return m;
+            };
+            const double before = largestStep (9.0, 9.99), first = largestStep (9.99, 10.49), second = largestStep (10.49, 11.5);
+            // While a frame shows a cut on the tone's band, that much is being taken off the tone.
+            const auto band = (std::size_t) nearestBand (r.bandHz, hz);
+            int shown = 0, missing = 0;
+            double openAtChange = 0.0;
+            for (const auto& f : r.frames)
+            {
+                if (f.timeSec > 9.9 && f.timeSec < 10.0)
+                    openAtChange = std::max (openAtChange, (double) f.cutDb[band]);
+                if (f.timeSec < 10.003 || f.timeSec > 10.3 || f.cutDb[band] < 0.5f)
+                    continue;
+                ++shown;
+                double peak = 0.0;
+                for (std::size_t i = S (f.timeSec); i < S (f.timeSec + 0.025) && i < y.size(); ++i)
+                    peak = std::max (peak, std::abs (removed (i)));
+                missing += peak >= 0.4 * amp * (1.0 - std::pow (10.0, -(double) f.cutDb[band] / 20.0)) ? 0 : 1;
+            }
+            check (first <= 2.0 * before + 1.0e-4 && second <= 2.0 * before + 1.0e-4 && openAtChange >= 2.0 && shown > 0 && missing == 0,
+                   fmt ("%s, a 49 Hz tone with its notch open (%.1f dB), %s at 10 s and back at 10.5 s: the largest step in what is removed is %.5f after the first change and %.5f after the second, %.5f before (limit twice that); of %d frames in the next 0.3 s that show 0.5 dB or more on the band, %d have nothing like it taken off the tone",
+                        channelsName (nch), openAtChange, mode == 0 ? "Woof's edge from 30 to 60 Hz" : "Woof switched off", first, second, before, shown, missing));
+        }
+
+    // Under 58.3 Hz a notch goes in more slowly, as its bell is wider in octaves: Depth from 0 to
+    // 100% at 6 s on a steady tone (so that what is asked for steps), the time the cut takes to get
+    // 63% of the way, at 24.5 Hz against 65.4 Hz.
+    {
+        auto riseMs = [&] (double hz) {
+            const Audio in = toneOverNoise (9.0, 1, hz, -12.0, -45.0, 2271);
+            RenderSpec s = spec (woofTo (20.0f), 1);
+            s.frameEveryTick = true;
+            s.blockSize = 64;
+            s.params.depth = 0.0f;
+            s.params.impactGuard = 0.0f;
+            s.automate = [] (std::int64_t pos, dehonk::Params& p) { p.depth = (double) pos / kSr >= 6.0 ? 1.0f : 0.0f; };
+            const auto r = render (in, s);
+            const auto band = (std::size_t) nearestBand (r.bandHz, hz);
+            double settled = 0.0;
+            for (const auto& f : r.frames)
+                if (f.timeSec > 8.0)
+                    settled = std::max (settled, (double) f.cutDb[band]);
+            for (const auto& f : r.frames)
+                if (f.timeSec >= 6.0 && settled > 0.5 && f.cutDb[band] >= 0.632 * settled)
+                    return 1000.0 * (f.timeSec - 6.0);
+            return 0.0;
+        };
+        const double low = riseMs (24.4997), usual = riseMs (65.4064);
+        check (usual > 5.0 && usual < 30.0 && low >= 1.8 * usual && low <= 3.2 * usual,
+               fmt ("Depth from 0 to 100%% on a steady tone: the notch is 63%% of the way in %.1f ms at 24.5 Hz and %.1f ms at 65.4 Hz (need 1.8 to 3.2 times as long: the bell at 24.5 Hz is 2.4 times as wide in octaves)", low, usual));
+    }
+
+    // The low bands read what the others read. They are wider than a twelfth of an octave, and
+    // their power is scaled to what a twelfth of an octave would hold: on pink noise the level
+    // each reports stands to the harness's own twelfth-octave level as the bands above do, and
+    // nothing down there is cut.
+    {
+        const Audio in = pinkAudio (kSr, S (20.0), 1, -18.0, 2281);
+        const auto r = render (in, spec (woofTo (20.0f), 1));
+        const Spectrum own = powerSpectrum (in, S (5.0), in.length());
+        auto offset = [&] (double loHz, double hiHz) {
+            double sum = 0.0;
+            int n = 0;
+            for (int k = 0; k < r.numBands; ++k)
+            {
+                const double hz = r.bandHz[(std::size_t) k];
+                if (hz < loHz || hz >= hiHz)
+                    continue;
+                double pw = 0.0;
+                std::size_t count = 0;
+                for (const auto& f : r.frames)
+                    if (f.timeSec >= 5.0)
+                    {
+                        pw += std::pow (10.0, 0.1 * (double) f.levelDb[(std::size_t) k]);
+                        ++count;
+                    }
+                sum += powerToDb (pw / (double) std::max<std::size_t> (1, count)) - own.centredDb (hz, 1.0 / 24.0);
+                ++n;
+            }
+            return sum / (double) std::max (1, n);
+        };
+        const double low = offset (20.0, 40.0), usual = offset (58.0, 120.0);
+        double cut = 0.0;
+        std::size_t count = 0;
+        for (const auto& f : r.frames)
+            if (f.timeSec >= 5.0)
+            {
+                double m = 0.0;
+                for (int k = 0; k < r.numBands; ++k)
+                    if (r.bandHz[(std::size_t) k] < 57.0f)
+                        m = std::max (m, (double) f.cutDb[(std::size_t) k]);
+                cut += m;
+                ++count;
+            }
+        cut /= (double) std::max<std::size_t> (1, count);
+        check (std::abs (low - usual) <= 1.5 && cut <= 0.5,
+               fmt ("pink noise, Woof to 20 Hz: the bands from 20 to 40 Hz report %+.2f dB against the harness's twelfth-octave levels, the bands from 58 to 120 Hz %+.2f dB (need within 1.5 dB of each other); the deepest notch under 57 Hz is %.2f dB on average from 5 s on (limit 0.5)", low, usual, cut));
+    }
+
+    // Switching the low bands in half-way: their bank is run for a while first and they start from
+    // what it reads, so nothing is cut that a core with the edge at 20 Hz all along does not cut.
+    for (auto detection : { dehonk::Detection::fast, dehonk::Detection::steady })
+    {
+        const Audio in = pinkAudio (kSr, S (12.0), 2, -16.0, 2291);
+        dehonk::Params p = woofTo (20.0f);
+        p.detection = detection;
+        const auto settled = render (in, spec (p, 2));
+        RenderSpec sw = spec (p, 2);
+        sw.params.edgeHz[0] = 60.0f;
+        sw.automate = [] (std::int64_t pos, dehonk::Params& q) { q.edgeHz[0] = (double) pos / kSr >= 6.0 ? 20.0f : 60.0f; };
+        const auto switched = render (in, sw);
+        double worst = 0.0, worstHz = 0.0;
+        for (int k = 0; k < settled.numBands; ++k)
+        {
+            if (settled.bandHz[(std::size_t) k] > 120.0f)
+                continue;
+            double a = 0.0, b = 0.0;
+            for (const auto& f : settled.frames)
+                if (f.timeSec >= 5.0 && f.timeSec < 9.5)
+                    a = std::max (a, (double) f.cutDb[(std::size_t) k]);
+            for (const auto& f : switched.frames)
+                if (f.timeSec >= 6.0 && f.timeSec < 9.5)
+                    b = std::max (b, (double) f.cutDb[(std::size_t) k]);
+            if (b - a > worst)
+            {
+                worst = b - a;
+                worstHz = settled.bandHz[(std::size_t) k];
+            }
+        }
+        // (At Fast the bands from 58 Hz up are cut on plain noise as it is, at random, so the limit there is loose.)
+        const double limit = detection == dehonk::Detection::steady ? 0.25 : 0.75;
+        check (worst <= limit, fmt ("pink noise, Detection %s, Woof's edge from 60 to 20 Hz at 6 s: in the 3.5 s after, no band up to 120 Hz is cut more than %.2f dB deeper (at %.0f Hz) than the deepest a core with the edge at 20 Hz all along cuts it (limit %.2f)",
+                                    detection == dehonk::Detection::steady ? "Steady" : "Fast", worst, worstHz, limit));
+
+        // And what is there is found at once: a peak at 30 Hz that has been standing all along has
+        // its notch half open within 0.8 s of the edge reaching it (the bank's 0.3 s, then the attack).
+        const Audio peak = peaksOverPink (kSr, 12.0, 2, { 30.0 }, 12.0, 0.25, -16.0, 2292);
+        RenderSpec ps = spec (p, 2);
+        ps.params.impactGuard = 0.0f;
+        const auto there = render (peak, ps);
+        ps.params.edgeHz[0] = 60.0f;
+        ps.blockSize = 64;
+        ps.automate = [] (std::int64_t pos, dehonk::Params& q) { q.edgeHz[0] = (double) pos / kSr >= 6.0 ? 20.0f : 60.0f; };
+        const auto arriving = render (peak, ps);
+        const double settledCut = meanCutNear (there, 30.0, 2.0, 6.0);
+        double halfAt = -1.0;
+        for (const auto& f : arriving.frames)
+        {
+            if (f.timeSec < 6.0 || halfAt >= 0.0)
+                continue;
+            double m = 0.0;
+            for (int k = 0; k < arriving.numBands; ++k)
+                if (std::abs (12.0 * std::log2 (arriving.bandHz[(std::size_t) k] / 30.0)) <= 2.0)
+                    m = std::max (m, (double) f.cutDb[(std::size_t) k]);
+            if (m >= 0.5 * settledCut)
+                halfAt = f.timeSec - 6.0;
+        }
+        check (settledCut >= 2.0 && halfAt >= 0.25 && halfAt <= 0.8,
+               fmt ("a peak at 30 Hz, Detection %s, Impact Guard 0, Woof's edge from 60 to 20 Hz at 6 s: its notch (%.2f dB when the edge was there all along) is half open %.2f s later (not before 0.25: the bank is run first; limit 0.8)",
+                    detection == dehonk::Detection::steady ? "Steady" : "Fast", settledCut, halfAt));
+    }
+
+    // A sub hit that swells is covered to its top. A 65 Hz swell (up over 0.4 s, held for 0.5 s,
+    // gone in 50 ms) every 1.6 s over a bed: one of Woof's own bells, which only the level of the
+    // whole bottom protects. The sub guard lands early in the rise; its time runs from the loudest
+    // moment, so the notch stays off through the held part. From 20 to 80 Hz, the energy of 0.65
+    // to 0.85 s after each swell starts.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const double len = 16.0;
+        Audio in = pinkAudio (kSr, S (len), nch, -30.0, 2297 + (std::uint64_t) nch);
+        std::vector<std::size_t> starts;
+        for (double at = 1.0; at + 1.6 < len; at += 1.6)
+        {
+            if (at >= 7.0)
+                starts.push_back (S (at));
+            for (std::size_t i = 0; i < S (1.0); ++i)
+            {
+                const double sec = (double) i / kSr;
+                const double g = sec < 0.4 ? std::pow (10.0, -30.0 * (1.0 - sec / 0.4) / 20.0) : (sec < 0.9 ? 1.0 + 0.1 * (sec - 0.4) : std::max (0.0, 1.05 * (1.0 - (sec - 0.9) / 0.05)));
+                const auto v = (float) (0.3 * g * std::sin (2.0 * std::numbers::pi * 65.4064 * sec));
+                for (auto& ch : in.ch)
+                    ch[S (at) + i] += v;
+            }
+        }
+        auto heldPart = [&] (float guardAmount) {
+            dehonk::Params p = woofTo (20.0f);
+            p.impactGuard = guardAmount;
+            const auto r = render (in, spec (p, nch));
+            const BandPair bp = bandPair (channelOf (in, 0), channelOf (r.out, 0), 20.0, 80.0);
+            double worst = 0.0;
+            for (const auto at : starts)
+            {
+                double ei = 0.0, eo = 0.0;
+                for (std::size_t i = at + S (0.65); i < at + S (0.85); ++i)
+                {
+                    ei += bp.in[0][i] * bp.in[0][i];
+                    eo += bp.out[0][i] * bp.out[0][i];
+                }
+                worst = std::min (worst, powerToDb (eo / std::max (1.0e-300, ei)));
+            }
+            return worst;
+        };
+        const double kept = heldPart (1.0f), lost = heldPart (0.0f);
+        check (kept >= -0.5 && lost <= kept - 1.0,
+               fmt ("%s, a 65 Hz swell (0.4 s up, 0.5 s held) every 1.6 s over a bed, from 7 s on: 0.65 to 0.85 s into a swell it keeps its 20 to 80 Hz energy within %.2f dB at worst (limit 0.5); with Impact Guard at 0 it loses %.2f dB (need 1 more)",
+                    channelsName (nch), -kept, -lost));
+    }
+
+    // A sub pulse that comes again and again. A burst (in over 5 ms, dying away over 120 ms) every
+    // 0.7 s over a steady bed: the band has a notch, which is still open when the next burst lands.
+    // The whole bottom rising is what eases it: the bursts keep their weight from 20 to 80 Hz over
+    // their first 400 ms, and lose it with Impact Guard at 0. At 52 Hz, one of the bells that come
+    // with the low extension, and at 65 Hz, one of Woof's own, which are eased the same way while
+    // Woof reaches down there.
+    for (int nch : { 1, 2, 6, 12 })
+        for (double hz : { 51.9131, 65.4064 })
+        {
+            const double len = 14.0;
+            Audio in = pinkAudio (kSr, S (len), nch, -30.0, 2295 + (std::uint64_t) nch);
+            std::vector<std::size_t> starts;
+            for (double at = 1.0; at + 0.7 < len; at += 0.7)
+            {
+                if (at >= 6.0)
+                    starts.push_back (S (at));
+                for (std::size_t i = 0; i < S (0.69); ++i)
+                {
+                    const double sec = (double) i / kSr;
+                    const auto v = (float) (0.4 * std::sin (2.0 * std::numbers::pi * hz * sec) * std::min (1.0, sec / 0.005) * std::exp (-sec / 0.120));
+                    for (auto& ch : in.ch)
+                        ch[S (at) + i] += v;
+                }
+            }
+            double guardSeen = 0.0;
+            auto worstBody = [&] (float guardAmount, double& openDuring) {
+                dehonk::Params p = woofTo (20.0f);
+                p.impactGuard = guardAmount;
+                const auto r = render (in, spec (p, nch));
+                guardSeen = 0.0;
+                const BandPair bp = bandPair (channelOf (in, 0), channelOf (r.out, 0), 20.0, 80.0);
+                ImpactSpec is;
+                is.bodySec = 0.4;
+                is.loHz = 20.0;
+                is.hiHz = 80.0;
+                double worst = 0.0;
+                for (std::size_t i = 0; i < starts.size(); ++i)
+                    worst = std::min (worst, impactFigures (bp, starts[i], i + 1 < starts.size() ? starts[i + 1] : 0, is).bodyDb);
+                for (const auto& f : r.frames)
+                    guardSeen = std::max (guardSeen, (double) f.lowGuard);
+                // The deepest the notch is in the first 100 ms of a burst, at the least over the bursts.
+                openDuring = 1.0e9;
+                for (const auto at : starts)
+                {
+                    double open = 0.0;
+                    for (const auto& f : r.frames)
+                        if (f.timeSec > (double) at / kSr && f.timeSec < (double) at / kSr + 0.1)
+                            open = std::max (open, (double) f.moduleCutDb[dehonk::Woof]);
+                    openDuring = std::min (openDuring, open);
+                }
+                return worst;
+            };
+            double open = 0.0, openOff = 0.0;
+            const double kept = worstBody (1.0f, open), shown = guardSeen, lost = worstBody (0.0f, openOff), shownOff = guardSeen;
+            check (kept >= -0.75 && lost <= kept - 1.0 && openOff >= 1.5 && shown >= 0.9 && shownOff == 0.0,
+                   fmt ("%s, a %.0f Hz burst every 0.7 s over a bed, from 6 s on: the bursts keep their 20 to 80 Hz weight over 400 ms within %.2f dB at worst (limit 0.75), the frame's lowGuard up to %.2f (need 0.9); with Impact Guard at 0 they lose %.2f dB (need 1 more), the notch then %.1f dB deep at the least in a burst's first 100 ms (need 1.5), lowGuard %.2f (need 0)",
+                        channelsName (nch), hz, -kept, shown, -lost, openOff, shownOff));
+        }
+    t.headline = fmt ("%d checks wrong; 25 Hz cut %.1f dB, 30 Hz cut %.1f dB (7.1.4); ", wrong, reach25, reach30) + t.headline;
+}
+
+/** Tub and Fog off, both upper ranges on, always acting: only the upper ranges act. */
+dehonk::Params upperOnly()
+{
+    dehonk::Params p = alwaysOn();
+    for (auto& on : p.moduleOn)
+        on = false;
+    p.upperOn[0] = p.upperOn[1] = true;
+    return p;
+}
+
+
+/** The second half of upper_ranges (SPEC 13.22). */
+void testUpperRangesMore (Ctx& t, int& wrong)
+{
+    auto check = [&] (bool ok, const std::string& what) { wrong += ok ? 0 : 1; t.check (ok, what); };
+    auto spec = [] (const dehonk::Params& p, int nch) {
+        RenderSpec s = specForChannels (p, nch);
+        s.collectFrames = true;
+        return s;
+    };
+    const double settle = 5.0;
+    const dehonk::Tuning tuning = defaultTuning();
+
+    // Locked, the upper ranges follow Depth, Focus and Max Cut like the rest: Depth at 0 means no
+    // cut anywhere, Max Cut at 3 dB means 2 dB up here. Unlocked, a range's own Max Cut is taken as it is.
+    {
+        const Audio in = peaksOverPink (kSr, 12.0, 2, { 2000.0, 5000.0 }, 12.0, 1.0 / 6.0, -18.0, 2361);
+        dehonk::Params p = upperOnly();
+        p.depth = 0.0f;
+        const auto none = render (in, spec (p, 2));
+        const double atNone = maxCutBetween (none, 0.0, 1.0e9, 0.0);
+        const std::size_t d = differingSamples (none.out, in);
+        p.depth = 1.0f;
+        p.maxCutDb = 3.0f;
+        const auto shallow = render (in, spec (p, 2));
+        const double atShallow = maxCutBetween (shallow, 0.0, 1.0e9, 0.0), limit = 2.0;      // two thirds of Max Cut
+        p.maxCutDb = 6.0f;
+        p.rangeAmountLocked[dehonk::kUpperA] = false;
+        p.rangeDepth[dehonk::kUpperA] = 1.0f;
+        p.rangeMaxCutDb[dehonk::kUpperA] = 9.0f;
+        const auto own = render (in, spec (p, 2));
+        const double ownA = maxCutBetween (own, 0.0, 3000.0, 0.0), lockedB = maxCutBetween (own, 3000.0, 1.0e9, 0.0);
+        check (atNone == 0.0 && d == 0 && atShallow <= limit + 1.0e-3 && atShallow >= limit - 0.2 && ownA > 8.0 && ownA <= 9.0 + 1.0e-3 && lockedB <= 4.0 + 1.0e-3 && lockedB >= 3.5,
+               fmt ("both upper ranges locked: at Depth 0%% no cut in any frame (%.3f dB) and the output is the input (%zu samples differ); at Depth 100%% and Max Cut 3 dB the deepest notch is %.2f dB (their share: %.2f). The first unlocked at its own Max Cut 9 dB: %.2f dB, the second, still locked at Max Cut 6, %.2f dB",
+                    atNone, d, atShallow, limit, ownA, lockedB));
+    }
+
+    // A notch is earned. A 2.5 kHz note that passes once (0.4 s) gets none; the same note coming
+    // back every 0.6 s gets one; and with a fast attack of the range's own the earning is quick
+    // enough to catch the one note.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        auto notes = [&] (bool again) {
+            const double len = 12.0;
+            Audio a = pinkAudio (kSr, S (len), nch, -34.0, 2371 + (std::uint64_t) nch);
+            const auto tone = sine (kSr, S (len), 2489.02, dbToAmp (-16.0));
+            for (std::size_t i = 0; i < a.length(); ++i)
+            {
+                const double sec = (double) i / kSr;
+                const double since = again ? std::fmod (std::max (0.0, sec - 3.0), 0.6) : sec - 3.0;
+                const double g = sec < 3.0 ? 0.0 : std::clamp (since / 0.005, 0.0, 1.0) * std::clamp ((again ? 0.3 : 0.4) - since, 0.0, 0.005) / 0.005;
+                for (auto& ch : a.ch)
+                    ch[i] += (float) (g * (double) tone[i]);
+            }
+            return a;
+        };
+        const auto once = render (notes (false), spec (upperOnly(), nch));
+        const auto back = render (notes (true), spec (upperOnly(), nch));
+        dehonk::Params quick = upperOnly();
+        quick.rangeTimingLocked[dehonk::kUpperA] = false;
+        quick.rangeAttackMs[dehonk::kUpperA] = 2.0f;
+        const auto fast = render (notes (false), spec (quick, nch));
+        const double onceCut = maxCutBetween (once, 0.0, 1.0e9, 0.0), backCut = maxCutBetween (back, 0.0, 1.0e9, 9.0), fastCut = maxCutBetween (fast, 0.0, 1.0e9, 0.0);
+        check (onceCut <= 0.5 && backCut >= 2.0 && fastCut >= 1.5,
+               fmt ("%s, a 2.5 kHz note 30 dB over the bed: passing once for 0.4 s it is cut %.2f dB at most (limit 0.5); coming back every 0.6 s, %.2f dB by the last 3 s (need 2); passing once with the range's own attack at 2 ms, %.2f dB (need 1.5)",
+                    channelsName (nch), onceCut, backCut, fastCut));
+    }
+
+    // A note that is struck again keeps its attack. A partial at 1.76 kHz that dies away over
+    // 250 ms, struck every 0.6 s over quiet noise: it earns a notch, which is still open at the
+    // next strike. From 1.5 to 3 kHz, the energy of the first 60 ms of each strike from 6 s on.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const double len = 12.0, hz = 1760.0;
+        Audio in = pinkAudio (kSr, S (len), nch, -40.0, 2381 + (std::uint64_t) nch);
+        std::vector<std::size_t> starts;
+        for (double at = 1.0; at + 0.6 < len; at += 0.6)
+        {
+            if (at >= 6.0)
+                starts.push_back (S (at));
+            for (std::size_t i = 0; i < S (0.6); ++i)
+            {
+                const double sec = (double) i / kSr;
+                const auto v = (float) (0.25 * std::sin (2.0 * std::numbers::pi * hz * ((double) (S (at) + i) / kSr)) * std::min (1.0, sec / 0.002) * std::exp (-sec / 0.250) * std::min (1.0, (0.6 - sec) / 0.002));
+                for (auto& ch : in.ch)
+                    ch[S (at) + i] += v;
+            }
+        }
+        auto worstFront = [&] (float guardAmount, double& openBefore) {
+            dehonk::Params p = upperOnly();
+            p.impactGuard = guardAmount;
+            const auto r = render (in, spec (p, nch));
+            const BandPair bp = bandPair (channelOf (in, 0), channelOf (r.out, 0), 1500.0, 3000.0);
+            double worst = 0.0;
+            for (const auto at : starts)
+            {
+                double ei = 0.0, eo = 0.0;
+                for (std::size_t i = at; i < at + S (0.060); ++i)
+                {
+                    ei += bp.in[0][i] * bp.in[0][i];
+                    eo += bp.out[0][i] * bp.out[0][i];
+                }
+                worst = std::min (worst, powerToDb (eo / std::max (1.0e-300, ei)));
+            }
+            openBefore = 1.0e9;
+            for (const auto at : starts)
+            {
+                double open = 0.0;
+                for (const auto& f : r.frames)
+                    if (f.timeSec > (double) at / kSr - 0.05 && f.timeSec < (double) at / kSr)
+                        open = std::max (open, (double) f.upperCutDb[0]);
+                openBefore = std::min (openBefore, open);
+            }
+            return worst;
+        };
+        double open = 0.0, openOff = 0.0;
+        const double kept = worstFront (1.0f, open), lost = worstFront (0.0f, openOff);
+        check (kept >= -1.0 && lost <= kept - 1.0 && openOff >= 2.0,
+               fmt ("%s, a 1.76 kHz partial struck every 0.6 s, from 6 s on: the first 60 ms of a strike lose %.2f dB at worst from 1.5 to 3 kHz (limit 1); with Impact Guard at 0 %.2f dB (need 1 more), the notch then %.1f dB open at the least in the 50 ms before a strike (need 2)",
+                    channelsName (nch), -kept, -lost, openOff));
+    }
+
+    // Each channel on its own when Unlinked, each group on its own when Grouped: a resonance at
+    // 3 kHz in one channel only and one at 5 kHz in another, different noise everywhere.
+    for (const char* name : { "5.1", "7.1.4" })
+    {
+        const auto& l = layoutNamed (name);
+        const int n = l.size();
+        Audio in = Audio::make (kSr, n, S (10.0));
+        for (int c = 0; c < n; ++c)
+        {
+            const std::vector<double> peaks = c == n - 1 ? std::vector<double> { 3000.0 } : (c == 2 ? std::vector<double> { 5000.0 } : std::vector<double> {});
+            in.ch[(std::size_t) c] = peaks.empty() ? pinkAudio (kSr, S (10.0), 1, -18.0, 2391 + (std::uint64_t) c).ch[0]
+                                                   : peaksOverPink (kSr, 10.0, 1, peaks, 12.0, 1.0 / 6.0, -18.0, 2391 + (std::uint64_t) c).ch[0];
+        }
+        dehonk::Params p = upperOnly();
+        p.linkMode = dehonk::LinkMode::unlinked;
+        const auto r = render (in, surroundSpec (p, l));
+        std::size_t differ = 0;
+        double deepest = 0.0;
+        for (int c = 0; c < n; ++c)
+        {
+            if (c == l.lfe())
+                continue;
+            RenderSpec one;
+            one.params = p;
+            one.collectFrames = true;
+            const auto alone = render (channelOf (in, c), one);
+            differ += samplesDiffering (r.out, c, alone.out, 0);
+            deepest = std::max (deepest, cutStats (alone, settle).maxTotal);
+        }
+        check (differ == 0 && deepest >= 2.0, fmt ("%s Unlinked, upper ranges on, a resonance in two channels only: every channel comes out as on its own in mono (%zu samples differ); deepest cut on its own %.2f dB (need 2)", name, differ, deepest));
+
+        p.linkMode = dehonk::LinkMode::grouped;
+        const auto rg = render (in, surroundSpec (p, l));
+        dehonk::Params q = p;
+        q.linkMode = dehonk::LinkMode::linked;
+        std::size_t groupDiffer = 0;
+        for (auto g : { dehonk::Group::front, dehonk::Group::centre, dehonk::Group::surround, dehonk::Group::height })
+        {
+            const auto members = groupMembers (l, g);
+            if (members.empty())
+                continue;
+            std::vector<std::vector<float>> chans;
+            for (int c : members)
+                chans.push_back (in.ch[(std::size_t) c]);
+            RenderSpec gs;
+            gs.params = q;
+            if (members.size() > 2)
+            {
+                gs.useLayout = true;
+                for (std::size_t i = 0; i < members.size(); ++i)
+                    gs.layout.position[i] = i % 2 == 0 ? dehonk::Position::leftOther : dehonk::Position::rightOther;
+            }
+            const auto alone = render (fromChannels (kSr, chans), gs);
+            for (std::size_t i = 0; i < members.size(); ++i)
+                groupDiffer += samplesDiffering (rg.out, members[i], alone.out, (int) i);
+        }
+        check (groupDiffer == 0, fmt ("%s Grouped, upper ranges on: every group comes out as its channels on their own, linked (%zu samples differ)", name, groupDiffer));
+    }
+
+    // The bells. An upper range's bell has Tuning::upperBellQ, and a bell under 58.3 Hz the Q that
+    // keeps it as wide in Hz as the one at 58.3 Hz: each measured (one fixed 6 dB notch) against
+    // the formula in DeHonkResponse.h with the Q that header gives for the band, half an octave
+    // either side of the centre, and against the same formula with the modules' Q, which must not fit.
+    {
+        dehonk::Core probe;
+        probe.prepare (kSr, 512, 1);
+        std::vector<float> bandHz;
+        for (int k = 0; k < probe.numBands(); ++k)
+            bandHz.push_back (probe.bandHz (k));
+        std::string list;
+        double worstFit = 0.0, leastMisfit = 1.0e9;
+        for (double hz : { 29.1, 3000.0, 5000.0 })
+        {
+            const int band = nearestBand (bandHz, hz);
+            const bool upperBell = hz > 1000.0;
+            std::vector<float> cuts (bandHz.size(), 0.0f);
+            cuts[(std::size_t) band] = 6.0f;
+            dehonk::Params p = alwaysOn();
+            p.maxCutDb = 12.0f;
+            p.upperOn[0] = p.upperOn[1] = upperBell;
+            const auto resp = staticResponseWith (cuts, p);
+            const double fc = bandHz[(std::size_t) band], centre = dehonk::response::warped (fc, kSr);
+            const double qHere = dehonk::response::bellQ (band, tuning, upperBell), qModules = (double) tuning.bellQ;
+            double fit = 0.0, misfit = 0.0;
+            for (double x = -0.5; x <= 0.5001; x += 0.0125)
+            {
+                const double f = fc * std::exp2 (x), got = resp.at (f), at = dehonk::response::warped (f, kSr);
+                fit = std::max (fit, std::abs (got - dehonk::response::bellDb (at, centre, 6.0, qHere)));
+                misfit = std::max (misfit, std::abs (got - dehonk::response::bellDb (at, centre, 6.0, qModules)));
+            }
+            worstFit = std::max (worstFit, fit);
+            leastMisfit = std::min (leastMisfit, misfit);
+            list += fmt ("%s%.1f Hz (Q %.2f): within %.2f dB, with Q %.0f %.2f dB off", list.empty() ? "" : "; ", fc, qHere, fit, qModules, misfit);
+        }
+        check (worstFit <= 0.15 && leastMisfit >= 0.4, fmt ("a fixed 6 dB notch against DeHonkResponse.h: %s (limit 0.15 with the band's own Q; the modules' Q must miss by 0.4 or more)", list.c_str()));
+    }
+
+    // What the upper bank reads does not sag towards its top: on pink noise, the level each band
+    // from 6 to 8.4 kHz reports stands to the harness's own twelfth-octave level as the bands from
+    // 2.2 to 5 kHz do. (The bank's low-pass takes up to 1.3 dB off the top band at 44.1 kHz, which is put back.)
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {
+        const Audio in = pinkAudio (sr, (std::size_t) (12.0 * sr), 1, -18.0, 2401);
+        const auto r = render (in, spec (upperOnly(), 1));
+        const Spectrum own = powerSpectrum (in, (std::size_t) (2.0 * sr), in.length());
+        auto offsetOf = [&] (int k) {
+            double pw = 0.0;
+            std::size_t count = 0;
+            for (const auto& f : r.frames)
+                if (f.timeSec >= 2.0)
+                {
+                    pw += std::pow (10.0, 0.1 * (double) f.levelDb[(std::size_t) k]);
+                    ++count;
+                }
+            return powerToDb (pw / (double) std::max<std::size_t> (1, count)) - own.centredDb (r.bandHz[(std::size_t) k], 1.0 / 24.0);
+        };
+        double mid = 0.0, worst = 0.0, worstHz = 0.0;
+        int nMid = 0;
+        for (int k = 0; k < r.numBands; ++k)
+            if (r.bandHz[(std::size_t) k] >= 2200.0f && r.bandHz[(std::size_t) k] < 5000.0f)
+            {
+                mid += offsetOf (k);
+                ++nMid;
+            }
+        mid /= (double) std::max (1, nMid);
+        for (int k = 0; k < r.numBands; ++k)
+            if (r.bandHz[(std::size_t) k] >= 6000.0f)
+            {
+                const double d = offsetOf (k) - mid;
+                if (std::abs (d) > std::abs (worst))
+                {
+                    worst = d;
+                    worstHz = r.bandHz[(std::size_t) k];
+                }
+            }
+        check (std::abs (worst) <= 0.4, fmt ("pink noise at %.1f kHz: against the bands from 2.2 to 5 kHz, no band from 6 kHz up reads more than %+.2f dB off (at %.0f Hz; limit 0.4)", sr / 1000.0, worst, worstHz));
+    }
+
+    // Nothing above the upper bank's own rate is taken for a peak. A tone at -10 dBFS that would
+    // fold on to the band at 6272 Hz (the bank's rate less 6272 Hz), over pink noise, the second
+    // range reaching up to 7 kHz: no cut there, at every sample rate.
+    {
+        std::string rates;
+        double worstCut = 0.0;
+        for (double sr : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+        {
+            const double bankRate = sr / std::floor (sr / 22000.0), toneHz = bankRate - 6271.93;
+            Audio in = pinkAudio (sr, (std::size_t) (9.0 * sr), 1, -20.0, 2411);
+            const auto tone = sine (sr, in.length(), toneHz, dbToAmp (-10.0));
+            for (std::size_t i = 0; i < in.length(); ++i)
+                in.ch[0][i] += tone[i];
+            dehonk::Params p = upperOnly();
+            p.upperEdgeHz[1] = 7000.0f;
+            const auto r = render (in, spec (p, 1));
+            const double cut = meanCutNear (r, 6271.93, 1.0, 4.0);
+            worstCut = std::max (worstCut, cut);
+            rates += fmt ("%s%.1f kHz (tone at %.0f Hz) %.2f dB", rates.empty() ? "" : ", ", sr / 1000.0, toneHz, cut);
+        }
+        check (worstCut <= 0.3, fmt ("a tone at -10 dBFS that folds on to 6272 Hz at the upper bank's rate, mean cut near 6272 Hz from 4 s on: %s (limit 0.3)", rates.c_str()));
+    }
+
+    // Switching the upper ranges on half-way: their bank is run for a while first, and they start
+    // from what it has read: nothing is cut that a core with them on all along does not cut. A
+    // resonance 10 dB proud at 3 kHz with Speed in the middle; and one only 4 dB proud at 1865 Hz
+    // (just under where the upper bank takes over from the main one) with the ranges' own attack
+    // at 2 ms, where a notch is earned in a fraction of a second and a bank read too low at
+    // first would make that resonance look prouder than it is.
+    for (int quick = 0; quick < 2; ++quick)
+    {
+        const Audio in = quick == 1 ? peaksOverPink (kSr, 12.0, 2, { 1864.66 }, 4.0, 1.0 / 6.0, -18.0, 2422)
+                                    : peaksOverPink (kSr, 12.0, 2, { 3000.0 }, 10.0, 1.0 / 6.0, -18.0, 2421);
+        dehonk::Params p = upperOnly();
+        if (quick == 1)
+            for (int r = dehonk::kUpperA; r <= dehonk::kUpperB; ++r)
+            {
+                p.rangeTimingLocked[r] = false;
+                p.rangeAttackMs[r] = 2.0f;
+            }
+        const auto settled = render (in, spec (p, 2));
+        RenderSpec sw = spec (p, 2);
+        sw.params.upperOn[0] = sw.params.upperOn[1] = false;
+        sw.automate = [] (std::int64_t pos, dehonk::Params& q) { q.upperOn[0] = q.upperOn[1] = (double) pos / kSr >= 6.0; };
+        const auto switched = render (in, sw);
+        double worst = 0.0, worstHz = 0.0, reached = 0.0;
+        for (int k = 0; k < settled.numBands; ++k)
+        {
+            double a = 0.0, b = 0.0;
+            for (const auto& f : settled.frames)
+                if (f.timeSec >= 1.0)
+                    a = std::max (a, (double) f.cutDb[(std::size_t) k]);
+            for (const auto& f : switched.frames)
+                if (f.timeSec >= 6.0)
+                    b = std::max (b, (double) f.cutDb[(std::size_t) k]);
+            reached = std::max (reached, b);
+            if (b - a > worst)
+            {
+                worst = b - a;
+                worstHz = settled.bandHz[(std::size_t) k];
+            }
+        }
+        check (worst <= 0.1 && reached >= (quick == 1 ? 0.5 : 2.0), fmt ("a resonance %s over pink noise, the upper ranges switched on at 6 s%s: no band is cut more than %.2f dB deeper (at %.0f Hz) than a core with them on all along ever cuts it (limit 0.1); the resonance's notch reaches %.2f dB (need %.1f)",
+                                                     quick == 1 ? "4 dB proud at 1865 Hz" : "10 dB proud at 3 kHz", quick == 1 ? ", their own attack 2 ms" : "", worst, worstHz, reached, quick == 1 ? 0.5 : 2.0));
+    }
+
+    // Bark's upper edge moved across an open notch: the band passes from Bark to the first upper
+    // range and back, and its notch goes with it. An 1865 Hz tone with tones an octave and two
+    // below it (so that Bark takes it for build-up), the edge between 2200 and 1500 Hz every 2 s.
+    for (int nch : { 1, 2, 6, 12 })
+        for (int own = 0; own < 2; ++own)
+        {
+            const double hz = 1864.66;
+            Audio in = toneOverNoise (14.0, nch, hz, -12.0, -100.0, 2431 + (std::uint64_t) nch);
+            for (double sub : { hz / 2.0, hz / 4.0 })
+            {
+                const auto tone = sine (kSr, in.length(), sub, dbToAmp (-10.0));
+                for (auto& ch : in.ch)
+                    for (std::size_t i = 0; i < in.length(); ++i)
+                        ch[i] += tone[i];
+            }
+            dehonk::Params p = alwaysOn();
+            for (auto& on : p.moduleOn)
+                on = false;
+            p.moduleOn[dehonk::Bark] = true;
+            p.upperOn[0] = true;
+            p.depth = 1.0f;
+            p.maxCutDb = 12.0f;
+            if (own == 1)
+            {
+                p.rangeAmountLocked[dehonk::kUpperA] = false;
+                p.rangeDepth[dehonk::kUpperA] = 1.0f;
+                p.rangeMaxCutDb[dehonk::kUpperA] = 4.0f;
+            }
+            RenderSpec still = spec (p, nch);
+            still.blockSize = 32;
+            RenderSpec moving = still;
+            moving.automate = [] (std::int64_t pos, dehonk::Params& q) {
+                const double sec = (double) pos / kSr;
+                q.edgeHz[dehonk::kNumEdges - 1] = sec >= 6.0 && std::fmod (sec, 4.0) >= 2.0 ? 1500.0f : 2200.0f;
+            };
+            const auto rs = render (in, still), rm = render (in, moving);
+            const double quiet = loudestHighWindowSteepDb (rs.out, 9000.0, 5.0), moved = loudestHighWindowSteepDb (rm.out, 9000.0, 5.0);
+            // The notch itself: no step in its depth from one frame to the next (0.7 ms apart), and never shut.
+            const auto band = (std::size_t) nearestBand (rm.bandHz, hz);
+            double step = 0.0, least = 1.0e9, last = -1.0;
+            for (const auto& f : rm.frames)
+            {
+                if (f.timeSec < 5.9)
+                    continue;
+                if (last >= 0.0)
+                    step = std::max (step, std::abs ((double) f.cutDb[band] - last));
+                last = f.cutDb[band];
+                least = std::min (least, last);
+            }
+            check (moved <= std::max (quiet + 6.0, -95.0) && step <= 0.6 && least >= 3.0,
+                   fmt ("%s, an 1865 Hz tone with its notch open, Bark's upper edge between 2200 and 1500 Hz every 2 s, the upper range %s: the loudest 10 ms above 9 kHz is %.1f dBFS, %.1f dBFS with the edge still (limit -95 dBFS, or 6 dB more than that); the notch moves by %.2f dB at most between two frames (limit 0.6: Max Cut's own 15 ms) and is never shallower than %.1f dB (need 3)",
+                        channelsName (nch), own == 1 ? "at its own Max Cut 4 dB" : "locked (8 dB of Max Cut 12)", moved, quiet, step, least));
+        }
+}
+
+void testUpperRanges (Ctx& t)
+{
+    int wrong = 0;
+    auto check = [&] (bool ok, const std::string& what) { wrong += ok ? 0 : 1; t.check (ok, what); };
+    auto spec = [] (const dehonk::Params& p, int nch) {
+        RenderSpec s = specForChannels (p, nch);
+        s.collectFrames = true;
+        return s;
+    };
+    // (A notch up here has to be earned: a resonance that is there all the time has its notch after
+    // two or three seconds.)
+    const double seconds = 12.0, settle = 5.0;
+    // Locked, an upper range goes as deep as its share of Max Cut, two thirds: 4 dB of the default 6.
+    const float ceiling = (2.0f / 3.0f) * dehonk::Params {}.maxCutDb;
+
+    // A resonance 10 dB proud of pink noise at 2, 3 and 5 kHz is cut, and plain pink noise is not.
+    std::string cutsAt;
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        for (double hz : { 2000.0, 3000.0, 5000.0 })
+        {
+            const Audio in = peaksOverPink (kSr, seconds, nch, { hz }, 10.0, 1.0 / 6.0, -18.0, 2301 + (std::uint64_t) nch);
+            const auto r = render (in, spec (upperOnly(), nch));
+            const double cut = meanCutNear (r, hz, 1.0, settle), change = thirdOctaveChange (channelOf (in, 0), channelOf (r.out, 0), hz, settle);
+            const double side = std::max (std::abs (thirdOctaveChange (channelOf (in, 0), channelOf (r.out, 0), hz * std::exp2 (-0.75), settle)),
+                                          std::abs (thirdOctaveChange (channelOf (in, 0), channelOf (r.out, 0), hz * std::exp2 (0.75), settle)));
+            const double deepest = maxCutBetween (r, 0.0, 1.0e9, 0.0);
+            if (nch == 2)
+                cutsAt += fmt ("%s%.0f kHz %.1f dB", cutsAt.empty() ? "" : ", ", hz / 1000.0, cut);
+            check (cut >= 2.0 && change <= -0.8 && side <= 0.5 && deepest <= (double) ceiling + 1.0e-3 && r.frames.back().upperAnalysed,
+                   fmt ("%s, a resonance 10 dB proud at %.0f Hz: cut %.2f dB on average from %.0f s (need 2), the third of an octave around it %+.2f dB (need -0.8 or more), three quarters of an octave either side within %.2f dB (limit 0.5), nothing deeper than the upper ranges' share of Max Cut (%.2f of %.0f dB)",
+                        channelsName (nch), hz, cut, settle, change, side, deepest, (double) ceiling));
+        }
+        const Audio pink = pinkAudio (kSr, S (seconds), nch, -18.0, 2311);
+        const auto r = render (pink, spec (upperOnly(), nch));
+        const auto cs = cutStats (r, settle);
+        const Audio i0 = channelOf (pink, 0), o0 = channelOf (r.out, 0);
+        const auto d = bandChanges (powerSpectrum (i0, S (settle), i0.length()), powerSpectrum (o0, S (settle), o0.length()), r.bandHz);
+        double worst = 0.0;
+        for (std::size_t k = 0; k < d.size(); ++k)
+            if (r.bandHz[k] > 1000.0 && std::abs (d[k]) > std::abs (worst))
+                worst = d[k];
+        check (cs.meanTotal <= 0.5 && std::abs (worst) <= 0.5, fmt ("%s, pink noise: deepest upper notch %.2f dB on average (limit 0.5), no band above 1 kHz changed by more than %+.2f dB (limit 0.5)", channelsName (nch), cs.meanTotal, worst));
+    }
+
+    // Off is off: with the ranges off, nothing above the four modules is analysed or cut, whatever
+    // their own values are; and a range works inside its own edges only.
+    {
+        const Audio in = peaksOverPink (kSr, seconds, 2, { 2000.0, 5000.0 }, 10.0, 1.0 / 6.0, -18.0, 2321);
+        dehonk::Params off = alwaysOn();
+        const auto plain = render (in, spec (off, 2));
+        dehonk::Params set = off;
+        set.upperEdgeHz[0] = 3500.0f;
+        set.upperEdgeHz[1] = 5000.0f;
+        for (int r = dehonk::kUpperA; r <= dehonk::kUpperB; ++r)
+        {
+            set.rangeDepth[r] = 1.0f;
+            set.rangeMaxCutDb[r] = 12.0f;
+            set.rangeAttackMs[r] = 2.0f;
+        }
+        const auto same = render (in, spec (set, 2));
+        const std::size_t d = differingSamples (plain.out, same.out);
+        check (d == 0 && ! plain.frames.back().upperAnalysed, fmt ("both upper ranges off, with other edges and values of their own set: bit-identical to the defaults (%zu samples differ), the bands above E7 not analysed", d));
+
+        dehonk::Params onlyB = upperOnly();
+        onlyB.upperOn[0] = false;
+        const auto rb = render (in, spec (onlyB, 2));
+        const double in2k = maxCutBetween (rb, 0.0, 2900.0, 0.0), at5k = meanCutNear (rb, 5000.0, 1.0, settle);
+        check (in2k == 0.0 && at5k >= 2.0, fmt ("only the second upper range on (3 to 6 kHz): no cut under 2.9 kHz in any frame (%.3f dB), the 5 kHz resonance cut %.2f dB (need 2)", in2k, at5k));
+        dehonk::Params onlyA = upperOnly();
+        onlyA.upperOn[1] = false;
+        const auto ra = render (in, spec (onlyA, 2));
+        const double above = maxCutBetween (ra, 3000.0, 1.0e9, 0.0), at2k = meanCutNear (ra, 2000.0, 1.0, settle);
+        check (above == 0.0 && at2k >= 2.0, fmt ("only the first upper range on (1.5 to 3 kHz): no cut from 3 kHz up in any frame (%.3f dB), the 2 kHz resonance cut %.2f dB (need 2)", above, at2k));
+    }
+
+    // The dialogue key. The "voice" is a 200 Hz harmonic tone with a strong formant at 2.5 kHz;
+    // the mix is that voice over pink noise that has a resonance of its own at 5 kHz. Without
+    // the key the formant is cut. With the voice as the key it is left alone, and the mix's own
+    // resonance is cut as before.
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const std::size_t n = S (seconds);
+        std::vector<double> levels (40, -60.0);
+        for (std::size_t h = 0; h < levels.size(); ++h)
+        {
+            const double f = 200.0 * (double) (h + 1);
+            levels[h] = -12.0 * std::log2 (f / 200.0) * 0.5 - 6.0 * std::min (4.0, std::abs (std::log2 (f / 2500.0)) * 12.0);
+        }
+        levels[11] = levels[12] = 0.0;        // 2.4 and 2.6 kHz: the formant
+        auto voice = harmonicTone (kSr, n, 200.0, levels, 0.008, 2331);
+        const Audio bed = peaksOverPink (kSr, seconds, nch, { 5000.0 }, 10.0, 1.0 / 6.0, -30.0, 2332 + (std::uint64_t) nch);
+        Audio mix = bed;
+        for (int c = 0; c < nch; ++c)
+            for (std::size_t i = 0; i < n; ++i)
+                mix.ch[(std::size_t) c][i] += voice[i];
+        const Audio key = fromChannels (kSr, { voice });
+        dehonk::Params p = upperOnly();
+        const auto plain = render (mix, spec (p, nch));
+        p.dialogueOn = true;
+        RenderSpec keyed = spec (p, nch);
+        keyed.key = &key;
+        const auto withKey = render (mix, keyed);
+        const double formant = meanCutNear (plain, 2500.0, 1.5, settle), formantKeyed = meanCutNear (withKey, 2500.0, 1.5, settle);
+        const double own = meanCutNear (plain, 5000.0, 1.0, settle), ownKeyed = meanCutNear (withKey, 5000.0, 1.0, settle);
+        check (formant >= 1.5 && formantKeyed <= 0.1 && ownKeyed >= 2.0 && ownKeyed >= own - 0.5,
+               fmt ("%s, a voice with a formant at 2.5 kHz over a bed with a resonance at 5 kHz: without the key the formant is cut %.2f dB (need 1.5); with the voice as the key %.3f dB (limit 0.1), and the bed's resonance %.2f dB (%.2f without the key; need 2 and no more than 0.5 less)",
+                    channelsName (nch), formant, formantKeyed, ownKeyed, own));
+    }
+
+    // A bright impact keeps its front, body and tail. Bursts of white noise that land in a
+    // millisecond and die away over 120 ms, every 1.6 s, over a steady 2.96 kHz tone (and quiet
+    // noise) that keeps a notch open; measured from 1.5 to 6 kHz with the harness's own filters: the
+    // first 30 ms (front: the largest sample), the first 400 ms (body: the energy) and the decay
+    // time of the band (tail).
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const double len = 16.0;
+        Audio in = toneOverNoise (len, nch, 2959.96, -40.0, -60.0, 2341 + (std::uint64_t) nch);
+        Rng rng (2342);
+        std::vector<std::size_t> starts;
+        for (double at = 3.0; at + 1.5 < len; at += 1.6)
+        {
+            starts.push_back (S (at));
+            for (std::size_t i = 0; i < S (1.2); ++i)
+            {
+                const double sec = (double) i / kSr;
+                const auto v = (float) (0.35 * rng.gauss() * std::min (1.0, sec / 0.001) * std::exp (-sec / 0.120));
+                for (auto& ch : in.ch)
+                    ch[S (at) + i] += v;
+            }
+        }
+        const auto r = render (in, spec (upperOnly(), nch));
+        const BandPair bp = bandPair (channelOf (in, 0), channelOf (r.out, 0), 1500.0, 6000.0);
+        ImpactSpec is;
+        is.bodySec = 0.4;
+        is.loHz = 1500.0;
+        is.hiHz = 6000.0;
+        double worstFront = 0.0, worstBody = 0.0, worstTail = 0.0, guardUp = 0.0, openBefore = 0.0;
+        for (std::size_t i = 0; i < starts.size(); ++i)
+        {
+            const auto f = impactFigures (bp, starts[i], i + 1 < starts.size() ? starts[i + 1] : 0, is);
+            if (std::abs (f.frontDb) > std::abs (worstFront)) worstFront = f.frontDb;
+            if (std::abs (f.bodyDb) > std::abs (worstBody)) worstBody = f.bodyDb;
+            if (f.tailMeasurable && std::abs (f.tailChangePct) > std::abs (worstTail)) worstTail = f.tailChangePct;
+        }
+        for (const auto& f : r.frames)
+        {
+            guardUp = std::max (guardUp, (double) f.upperGuard);
+            if (f.timeSec > 2.5 && f.timeSec < 3.0)
+                openBefore = std::max (openBefore, (double) f.upperCutDb[0] + (double) f.upperCutDb[1]);
+        }
+        // (The tail's limit is the one the low-mid impacts have while always acting: the guard
+        // lets the tone under the burst back up while the burst sounds, and that is in the figure.)
+        check (std::abs (worstFront) <= 1.0 && std::abs (worstBody) <= 1.0 && std::abs (worstTail) <= 25.0 && guardUp >= 0.9 && openBefore >= 2.0,
+               fmt ("%s, %zu bright bursts over a tone with a notch open at 3 kHz (%.1f dB before the first): 1.5 to 6 kHz front %+.2f dB, body %+.2f dB (limit 1 each), tail %+.1f%% (limit 25) at worst; the upper ranges' guard came up to %.2f (need 0.9)",
+                    channelsName (nch), starts.size(), openBefore, worstFront, worstBody, worstTail, guardUp));
+    }
+
+    // Snap and the upper ranges do not fight: each listens to the untreated signal. With clicks
+    // at 2.5 kHz over a bed, Snap takes off the clicks what it takes with the upper ranges off, and
+    // the upper ranges do not open on the clicks.
+    {
+        const auto sig = clickSignal (kSr, 2500.0, 3.0, 2);
+        dehonk::Params snap = clickOnly();
+        snap.thresholdDb = kAlwaysDb;
+        dehonk::Params both = snap;
+        both.upperOn[0] = both.upperOn[1] = true;
+        RenderSpec a = spec (snap, 2), b = spec (both, 2);
+        a.frameEveryTick = b.frameEveryTick = true;
+        const auto ra = render (sig.in, a), rb = render (sig.in, b);
+        const auto ca = burstChange (sig, ra.out), cb = burstChange (sig, rb.out);
+        const double upperMax = maxCutBetween (rb, 0.0, 1.0e9, 1.0) ;
+        double upperCut = 0.0;
+        for (const auto& f : rb.frames)
+            if (f.timeSec > 1.0)
+                upperCut = std::max (upperCut, (double) std::max (f.upperCutDb[0], f.upperCutDb[1]));
+        check (std::abs (cb.bandMean - ca.bandMean) <= 0.5 && ca.bandMean <= -3.0 && upperCut <= 1.0,
+               fmt ("2.5 kHz clicks over a bed, Snap on: the clicks' band peak falls %.2f dB with the upper ranges on and %.2f dB with them off (within 0.5 dB), and the upper ranges' deepest notch is %.2f dB (limit 1)", -cb.bandMean, -ca.bandMean, upperCut));
+        (void) upperMax;
+    }
+
+    // Block sizes, sample rates, and switching without a click (nothing above 12 kHz that the
+    // ranges left on all the time does not have).
+    {
+        const Audio in = peaksOverPink (kSr, 8.0, 2, { 2000.0, 5000.0 }, 10.0, 1.0 / 6.0, -18.0, 2351);
+        RenderSpec a = spec (upperOnly(), 2), b = a;
+        b.blockSize = 7;
+        const auto ra = render (in, a), rb = render (in, b);
+        const double res = differenceDb (ra.out, rb.out, ra.out, 0);
+        check (res < -90.0, fmt ("upper ranges on, blocks of 512 and of 7: outputs differ by %s dB (limit -90)", dbStr (res).c_str()));
+        std::string rates;
+        double lo = 1e9, hi = 0.0;
+        for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            const Audio x = peaksOverPink (sr, 8.0, 1, { 3000.0 }, 10.0, 1.0 / 6.0, -18.0, 2352);
+            const auto r = render (x, spec (upperOnly(), 1));
+            const double cut = meanCutNear (r, 3000.0, 1.0, settle);
+            lo = std::min (lo, cut);
+            hi = std::max (hi, cut);
+            rates += fmt ("%s%.1f kHz %.2f dB", rates.empty() ? "" : ", ", sr / 1000.0, cut);
+        }
+        check (hi - lo <= 1.0 && lo >= 2.0, fmt ("the cut on a 3 kHz resonance at four sample rates: %s (within 1 dB of one another, each at least 2)", rates.c_str()));
+
+        const Audio tone = toneOverNoise (14.0, 2, 2959.96, -14.0, -40.0, 2353);
+        RenderSpec steady = spec (upperOnly(), 2), switched = steady;
+        switched.blockSize = steady.blockSize = 32;
+        switched.automate = [] (std::int64_t pos, dehonk::Params& p) {
+            const double s = (double) pos / kSr;
+            p.upperOn[0] = std::fmod (s, 3.5) < 2.9;      // (long enough on for the notch to be earned and open when it goes)
+            p.upperOn[1] = std::fmod (s + 0.3, 1.0) < 0.5;
+            p.upperEdgeHz[0] = (float) (2500.0 * std::pow (4000.0 / 2500.0, 0.5 + 0.5 * std::sin (2.0 * s)));
+            p.rangeAmountLocked[dehonk::kUpperA] = false;
+            p.rangeMaxCutDb[dehonk::kUpperA] = 3.0f + 9.0f * (float) (0.5 + 0.5 * std::sin (3.1 * s));
+            p.rangeDepth[dehonk::kUpperA] = (float) (0.75 + 0.25 * std::sin (2.3 * s));
+        };
+        const auto rs = render (tone, steady), rw = render (tone, switched);
+        const double quiet = loudestHighWindowDb (rs.out, 12000.0, 1.0), moved = loudestHighWindowDb (rw.out, 12000.0, 1.0);
+        check (moved <= quiet + 3.0 && maxCutBetween (rs, 0.0, 1.0e9, 1.0) >= 2.0 && maxCutBetween (rw, 0.0, 1.0e9, 1.0) >= 2.0,
+               fmt ("a 3 kHz tone with its notch open, the first upper range switched off for 0.6 s every 3.5 s and the second every 0.5 s, with an edge, a Max Cut and a Depth of their own moving: the loudest 10 ms above 12 kHz is %.1f dBFS, against %.1f dBFS with nothing moving (limit 3 dB more); deepest notch %.1f dB while switching", moved, quiet, maxCutBetween (rw, 0.0, 1.0e9, 1.0)));
+    }
+    testUpperRangesMore (t, wrong);
+    t.headline = fmt ("%d checks wrong; resonances 10 dB proud cut %s (stereo), plain noise left alone, keyed speech left alone, bright impacts keep front, body and tail; mono to 7.1.4", wrong, cutsAt.c_str());
+}
+
+void testRangeAmount (Ctx& t)
+{
+    // Peaks at 151 Hz (Tub) and 247 Hz (Fog) over the bass-heavy bed, each cut to the ceiling at
+    // Depth 100%. Fog's amount is unlocked; Tub stays with Depth, Focus and Max Cut.
+    int wrong = 0;
+    auto check = [&] (bool ok, const std::string& what) { wrong += ok ? 0 : 1; t.check (ok, what); };
+    const double settle = 3.0;
+    double fogOwn = 0.0, tubKept = 0.0;
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        const Audio in = peaksSignal (kSr, 8.0, nch, { 151.0, 247.0 }, -12.0, 2401 + (std::uint64_t) nch, nullptr, 14.0);
+        auto spec = [&] (const dehonk::Params& p) {
+            RenderSpec s = specForChannels (p, nch);
+            s.collectFrames = true;
+            return s;
+        };
+        dehonk::Params base = alwaysOn();
+        base.depth = 1.0f;
+        const auto plain = render (in, spec (base));
+        const double tub0 = meanCutNear (plain, 151.0, 1.0, settle), fog0 = meanCutNear (plain, 247.0, 1.0, settle);
+
+        // Locked: a range's own three values do nothing, whatever they are.
+        {
+            dehonk::Params p = base;
+            for (int r = 0; r < dehonk::kNumModules; ++r)
+            {
+                p.rangeDepth[r] = 0.1f * (float) (r + 1);
+                p.rangeSharpness[r] = 0.9f - 0.2f * (float) r;
+                p.rangeMaxCutDb[r] = 3.0f + (float) r;
+            }
+            const std::size_t d = differingSamples (render (in, spec (p)).out, plain.out);
+            check (d == 0, fmt ("%s: every range's amount locked, with other values of its own set: bit-identical to the defaults (%zu samples differ)", channelsName (nch), d));
+        }
+        // Unlocked with the same three values as everyone's: still the same.
+        {
+            dehonk::Params p = base;
+            p.rangeAmountLocked[dehonk::Fog] = false;
+            p.rangeDepth[dehonk::Fog] = base.depth;
+            p.rangeSharpness[dehonk::Fog] = base.sharpness;
+            p.rangeMaxCutDb[dehonk::Fog] = base.maxCutDb;
+            const std::size_t d = differingSamples (render (in, spec (p)).out, plain.out);
+            check (d == 0, fmt ("%s: Fog's amount unlocked at the same Depth, Focus and Max Cut as everyone's: bit-identical (%zu samples differ)", channelsName (nch), d));
+        }
+        // Fog's own Max Cut of 3 dB: Fog's notch stops there, Tub's goes on to everyone's 6.
+        {
+            dehonk::Params p = base;
+            p.rangeAmountLocked[dehonk::Fog] = false;
+            p.rangeDepth[dehonk::Fog] = 1.0f;
+            p.rangeSharpness[dehonk::Fog] = base.sharpness;
+            p.rangeMaxCutDb[dehonk::Fog] = 3.0f;
+            const auto r = render (in, spec (p));
+            const double fog = maxCutBetween (r, 200.0, 400.0, 0.0), fogMean = meanCutNear (r, 247.0, 1.0, settle), tub = meanCutNear (r, 151.0, 1.0, settle);
+            fogOwn = fogMean;
+            tubKept = tub;
+            check (fog <= 3.0 + 1.0e-3 && fogMean >= 2.5 && std::abs (tub - tub0) <= 0.05 && tub0 >= 4.0,
+                   fmt ("%s, Max Cut 6 dB, Fog's own 3 dB: Fog's deepest notch %.3f dB in any frame (limit 3), %.2f dB on average (need 2.5); Tub's %.2f dB as with everything locked (%.2f, within 0.05)", channelsName (nch), fog, fogMean, tub, tub0));
+        }
+        // Fog's own Depth of 0: Fog cuts nothing, Tub as before.
+        {
+            dehonk::Params p = base;
+            p.rangeAmountLocked[dehonk::Fog] = false;
+            p.rangeDepth[dehonk::Fog] = 0.0f;
+            const auto r = render (in, spec (p));
+            const double fog = maxCutBetween (r, 200.0, 400.0, 0.0), tub = meanCutNear (r, 151.0, 1.0, settle);
+            check (fog == 0.0 && std::abs (tub - tub0) <= 0.05, fmt ("%s, Fog's own Depth 0%%: no cut in Fog in any frame (%.3f dB; locked it was %.2f), Tub's %.2f dB unchanged", channelsName (nch), fog, fog0, tub));
+        }
+        // Everyone's Depth at 0 and Fog's own at 100%: only Fog cuts.
+        {
+            dehonk::Params p = base;
+            p.depth = 0.0f;
+            p.rangeAmountLocked[dehonk::Fog] = false;
+            p.rangeDepth[dehonk::Fog] = 1.0f;
+            p.rangeMaxCutDb[dehonk::Fog] = 9.0f;
+            const auto r = render (in, spec (p));
+            const double fog = meanCutNear (r, 247.0, 1.0, settle), tub = maxCutBetween (r, 0.0, 200.0, 0.0), deepest = maxCutBetween (r, 200.0, 400.0, 0.0);
+            check (fog >= fog0 + 1.0 && tub == 0.0 && deepest <= 9.0 + 1.0e-3 && deepest > 6.5, fmt ("%s, Depth 0%%, Fog's own Depth 100%% and Max Cut 9 dB: Fog cuts %.2f dB on average and %.2f at most (over everyone's 6, under its own 9), Tub nothing (%.3f dB)", channelsName (nch), fog, deepest, tub));
+        }
+    }
+    // Focus of its own: a bump an octave wide at 280 Hz is treated at Focus 0 (broad) and not at 100% (narrow).
+    {
+        HonkShape shape;
+        shape.bump = true;
+        shape.bumpHz = 280.0;
+        shape.bumpDb = 10.0;
+        shape.bumpFwhmOct = 0.8;
+        shape.resonanceHz = { 151.0 };
+        shape.resonanceDb = 10.0;
+        const Audio in = honkSignal (kSr, 8.0, 2, shape, -14.0, 2411);
+        auto fogCut = [&] (float everyone, bool unlocked, float own, double& tub) {
+            dehonk::Params p = alwaysOn();
+            p.depth = 1.0f;
+            p.sharpness = everyone;
+            p.rangeAmountLocked[dehonk::Fog] = ! unlocked;
+            p.rangeSharpness[dehonk::Fog] = own;
+            p.rangeDepth[dehonk::Fog] = 1.0f;
+            RenderSpec s;
+            s.params = p;
+            s.collectFrames = true;
+            const auto r = render (in, s);
+            tub = meanCutNear (r, 151.0, 1.0, settle);
+            double sum = 0.0;
+            std::size_t n = 0;
+            for (const auto& f : r.frames)
+                if (f.timeSec >= settle)
+                {
+                    sum += f.moduleCutDb[dehonk::Fog];
+                    ++n;
+                }
+            return sum / (double) std::max<std::size_t> (1, n);
+        };
+        double tubA = 0.0, tubB = 0.0, tubC = 0.0, tubD = 0.0;
+        const double broad = fogCut (0.0f, false, 0.0f, tubA), narrow = fogCut (1.0f, false, 0.0f, tubB);
+        const double ownBroad = fogCut (1.0f, true, 0.0f, tubC), ownNarrow = fogCut (0.0f, true, 1.0f, tubD);
+        check (broad >= narrow + 1.0 && std::abs (ownBroad - broad) <= 0.3 && std::abs (ownNarrow - narrow) <= 0.3 && std::abs (tubC - tubB) <= 0.05 && std::abs (tubD - tubA) <= 0.05,
+               fmt ("a bump 0.8 octave wide at 280 Hz: Fog's deepest notch is %.2f dB at Focus 0%% and %.2f dB at 100%%; with Focus 100%% and Fog's own 0%% it is %.2f dB, and with Focus 0%% and Fog's own 100%% %.2f dB (each within 0.3 of the same Focus for everyone); Tub's notch follows everyone's Focus both times (%.2f and %.2f dB against %.2f and %.2f)",
+                    broad, narrow, ownBroad, ownNarrow, tubC, tubD, tubB, tubA));
+    }
+    // Switching the lock and sweeping the three makes no click: a 247 Hz tone with its notch open.
+    {
+        const Audio tone = toneOverNoise (8.0, 2, 246.94, -12.0, -40.0, 2421);
+        RenderSpec steady;
+        steady.params = alwaysOn();
+        steady.params.depth = 1.0f;
+        steady.useTuning = true;
+        steady.tuning = noParentTuning();
+        steady.blockSize = 32;
+        steady.collectFrames = true;
+        RenderSpec moved = steady;
+        moved.automate = [] (std::int64_t pos, dehonk::Params& p) {
+            const double s = (double) pos / kSr;
+            p.rangeAmountLocked[dehonk::Fog] = std::fmod (s, 1.4) < 0.7;
+            p.rangeMaxCutDb[dehonk::Fog] = 3.0f + 9.0f * (float) (0.5 + 0.5 * std::sin (3.1 * s));
+            p.rangeDepth[dehonk::Fog] = (float) (0.5 + 0.5 * std::sin (2.3 * s));
+            p.rangeSharpness[dehonk::Fog] = (float) (0.5 + 0.5 * std::sin (1.7 * s));
+        };
+        const auto rs = render (tone, steady), rm = render (tone, moved);
+        const double quiet = loudestHighWindowDb (rs.out, 6000.0, 1.0), loud = loudestHighWindowDb (rm.out, 6000.0, 1.0);
+        check (loud <= quiet + 3.0 && maxCutBetween (rs, 200.0, 400.0, 1.0) >= 5.0,
+               fmt ("a 247 Hz tone with its notch open, Fog's amount lock switched every 0.7 s with its own Depth, Focus and Max Cut moving: the loudest 10 ms above 6 kHz is %.1f dBFS, against %.1f dBFS with nothing moving (limit 3 dB more)", loud, quiet));
+    }
+    t.headline = fmt ("%d checks wrong; locked, a range's own Depth, Focus and Max Cut change nothing (bit-identical); unlocked, Fog at its own Max Cut 3 dB cuts %.2f dB while Tub stays at %.2f dB; mono to 7.1.4", wrong, fogOwn, tubKept);
+}
+
+void testRangeDelta (Ctx& t)
+{
+    int wrong = 0;
+    auto check = [&] (bool ok, const std::string& what) { wrong += ok ? 0 : 1; t.check (ok, what); };
+    // Every range has something to cut: peaks at 34, 80, 151, 247, 620, 2000 and 4500 Hz, and
+    // 2.5 kHz clicks for Snap. Woof reaches down to 20 Hz and both upper ranges are on.
+    const double seconds = 9.0;
+    const char* rangeNames[] = { "Woof", "Tub", "Fog", "Bark", "upper A", "upper B", "Snap" };
+    auto everything = [] {
+        dehonk::Params p = alwaysOn();
+        for (auto& on : p.moduleOn)
+            on = true;
+        p.edgeHz[0] = 20.0f;
+        p.upperOn[0] = p.upperOn[1] = true;
+        p.snapOn = true;
+        p.impactGuard = 0.0f;
+        return p;
+    };
+    auto onlyRange = [&] (int range) {
+        dehonk::Params p = everything();
+        for (int m = 0; m < dehonk::kNumModules; ++m)
+            p.moduleOn[m] = m == range;
+        p.upperOn[0] = range == dehonk::kUpperA;
+        p.upperOn[1] = range == dehonk::kUpperB;
+        p.snapOn = range == dehonk::kSoloSnap;
+        return p;
+    };
+    double worstDef = -400.0, worstSum = -400.0;
+    for (int nch : { 1, 2, 6, 12 })
+    {
+        Audio in = peaksOverPink (kSr, seconds, nch, { 34.0, 80.0, 151.0, 247.0, 620.0, 2000.0, 4500.0 }, 12.0, 1.0 / 6.0, -16.0, 2501 + (std::uint64_t) nch);
+        const auto clicks = clickSignal (kSr, 2500.0, 3.0, nch, seconds, 2502);
+        for (int c = 0; c < nch; ++c)
+            for (std::size_t i = 0; i < in.length(); ++i)
+                in.ch[(std::size_t) c][i] += 0.4f * (clicks.in.ch[(std::size_t) c][i] - 0.0f);
+        auto spec = [&] (dehonk::Params p) {
+            RenderSpec s = specForChannels (p, nch);
+            s.useTuning = true;
+            s.tuning = noParentTuning();
+            return s;
+        };
+        const int lfe = nch == 6 || nch == 12 ? 3 : -1;
+        auto withoutLfe = [&] (const Audio& a) {
+            Audio b = a;
+            if (lfe >= 0)
+                b.ch.erase (b.ch.begin() + lfe);
+            return b;
+        };
+        dehonk::Params all = everything();
+        all.soloHonk = true;
+        const Audio delta = withoutLfe (render (in, spec (all)).out);
+
+        // Without Delta the range chosen does nothing; and "every range" is Delta as it was.
+        {
+            dehonk::Params a = everything(), b = a;
+            b.soloRange = dehonk::Fog;
+            const std::size_t d = differingSamples (render (in, spec (a)).out, render (in, spec (b)).out);
+            dehonk::Params c = all;
+            c.soloRange = 99;       // not a range: every range
+            const std::size_t d2 = differingSamples (withoutLfe (render (in, spec (c)).out), delta);
+            check (d == 0 && d2 == 0, fmt ("%s: a range chosen with Delta off changes nothing (%zu samples differ); with Delta on and no valid range the output is the whole Delta bit for bit (%zu differ)", channelsName (nch), d, d2));
+        }
+
+        // One range's Delta is the input less the input with that range's cuts alone: the same
+        // as the whole Delta of a core in which only that range is on.
+        Audio sum = Audio::make (kSr, delta.numChannels(), delta.length());
+        std::string levels;
+        const std::size_t from = S (1.0);
+        for (int range = 0; range <= dehonk::kSoloSnap; ++range)
+        {
+            dehonk::Params solo = all;
+            solo.soloRange = range;
+            const auto one = render (in, spec (solo));
+            dehonk::Params alone = onlyRange (range);
+            alone.soloHonk = true;
+            const Audio ref = withoutLfe (render (in, spec (alone)).out);
+            const Audio got = withoutLfe (one.out);
+            // (From the first sample as well: after reset() the range that is asked for is played at once.)
+            const double res = std::max (differenceDb (got, ref, ref, from), differenceDb (got, ref, ref, 0));
+            const double level = powerToDb (meanSquare (got, from, got.length())), whole = powerToDb (meanSquare (delta, from, delta.length()));
+            worstDef = std::max (worstDef, res);
+            bool lfeSilent = true;
+            if (lfe >= 0)
+                for (std::size_t i = from; i < one.out.length(); ++i)
+                    lfeSilent = lfeSilent && one.out.ch[(std::size_t) lfe][i] == 0.0f;
+            check (res <= -90.0 && level > -120.0 && lfeSilent, fmt ("%s, Delta of %s alone (%.1f dBFS, the whole Delta %.1f): differs from the Delta of a core with only that range on by %s dB of it, from 1 s on or from the first sample (limit -90)%s",
+                                                                     channelsName (nch), rangeNames[range], level, whole, dbStr (res).c_str(), lfe >= 0 ? "; the LFE silent" : ""));
+            for (int c = 0; c < got.numChannels(); ++c)
+                for (std::size_t i = 0; i < got.length(); ++i)
+                    sum.ch[(std::size_t) c][i] += got.ch[(std::size_t) c][i];
+            levels += fmt ("%s%s %.0f", levels.empty() ? "" : ", ", rangeNames[range], level);
+        }
+        // The seven add up to the whole Delta, but for what two cuts have in common (the
+        // bells are in a row, so each works on what the others left).
+        const double res = differenceDb (sum, delta, delta, from);
+        worstSum = std::max (worstSum, res);
+        check (res <= -15.0, fmt ("%s: the seven Deltas added together differ from the whole Delta by %.1f dB of it (limit -15): %s dBFS", channelsName (nch), res, levels.c_str()));
+    }
+
+    // Switching is a cross-fade. A 247 Hz tone (Fog) and a 151 Hz tone (Tub), notches open; the
+    // range goes round Fog, Tub, every range, Snap, upper A every 0.3 s. Above 6 kHz the Delta of
+    // these has next to nothing, so a click would stand out there.
+    {
+        Audio tone = toneOverNoise (8.0, 2, 246.94, -12.0, -40.0, 2511);
+        const Audio second = toneOverNoise (8.0, 2, 155.56, -12.0, -90.0, 2512);
+        for (int c = 0; c < 2; ++c)
+            for (std::size_t i = 0; i < tone.length(); ++i)
+                tone.ch[(std::size_t) c][i] += second.ch[(std::size_t) c][i];
+        RenderSpec steady;
+        steady.params = alwaysOn();
+        steady.params.depth = 1.0f;
+        steady.params.soloHonk = true;
+        steady.params.upperOn[0] = true;
+        steady.useTuning = true;
+        steady.tuning = noParentTuning();
+        steady.blockSize = 32;
+        RenderSpec moved = steady;
+        moved.automate = [] (std::int64_t pos, dehonk::Params& p) {
+            const int order[] = { dehonk::Fog, dehonk::Tub, dehonk::kSoloAll, dehonk::kSoloSnap, dehonk::kUpperA };
+            p.soloRange = order[(int) ((double) pos / kSr / 0.3) % 5];
+        };
+        RenderSpec fast = steady;
+        fast.automate = [] (std::int64_t pos, dehonk::Params& p) {
+            const int order[] = { dehonk::Fog, dehonk::Tub, dehonk::kSoloAll };
+            p.soloRange = order[(int) ((double) pos / kSr / 0.011) % 3];      // inside the cross-fade
+        };
+        const auto rs = render (tone, steady), rm = render (tone, moved), rf = render (tone, fast);
+        const double quiet = loudestHighWindowDb (rs.out, 6000.0, 1.0), loud = loudestHighWindowDb (rm.out, 6000.0, 1.0), loudFast = loudestHighWindowDb (rf.out, 6000.0, 1.0);
+        const double level = powerToDb (meanSquare (rs.out, S (1.0), rs.out.length()));
+        check (loud <= quiet + 3.0 && loudFast <= quiet + 3.0 && level > -40.0,
+               fmt ("Delta (%.1f dBFS) of two tones with their notches open, the range changed every 0.3 s: the loudest 10 ms above 6 kHz is %.1f dBFS; changed every 11 ms (inside the cross-fade): %.1f dBFS; with nothing changing %.1f dBFS (limit 3 dB more)", level, loud, loudFast, quiet));
+        // Delta itself switched every half second: no worse with a range chosen and changing than with every range.
+        RenderSpec deltaOnly = steady, deltaAndRange = steady;
+        deltaOnly.automate = [] (std::int64_t pos, dehonk::Params& p) { p.soloHonk = std::fmod ((double) pos / kSr, 0.5) < 0.25; };
+        deltaAndRange.automate = [] (std::int64_t pos, dehonk::Params& p) {
+            const int order[] = { dehonk::Fog, dehonk::Tub, dehonk::kSoloSnap };
+            p.soloHonk = std::fmod ((double) pos / kSr, 0.5) < 0.25;
+            p.soloRange = order[(int) ((double) pos / kSr / 0.17) % 3];
+        };
+        Audio pure = tone;      // the tones without the noise, so that what is above 6 kHz is the switching alone
+        {
+            const Audio a = toneOverNoise (8.0, 2, 246.94, -12.0, -120.0, 2511), b = toneOverNoise (8.0, 2, 155.56, -12.0, -120.0, 2512);
+            for (int c = 0; c < 2; ++c)
+                for (std::size_t i = 0; i < pure.length(); ++i)
+                    pure.ch[(std::size_t) c][i] = a.ch[(std::size_t) c][i] + b.ch[(std::size_t) c][i];
+        }
+        const double plainSwitch = loudestHighWindowDb (render (pure, deltaOnly).out, 6000.0, 1.0), rangeSwitch = loudestHighWindowDb (render (pure, deltaAndRange).out, 6000.0, 1.0);
+        check (rangeSwitch <= std::max (plainSwitch + 3.0, -80.0), fmt ("Delta switched every 0.25 s on two pure tones at -12 dBFS: the loudest 10 ms above 6 kHz is %.1f dBFS with the range changing as well, %.1f dBFS with every range (limit -80 dBFS, or 3 dB more than that)", rangeSwitch, plainSwitch));
+        // And a range's Delta does not depend on the block size.
+        RenderSpec a = steady, b = steady;
+        a.params.soloRange = b.params.soloRange = dehonk::Fog;
+        b.blockSize = 7;
+        const double res = differenceDb (render (tone, a).out, render (tone, b).out, rs.out, 0);
+        check (res < -90.0, fmt ("Delta of Fog alone, blocks of 32 and of 7: outputs differ by %s dB of the Delta (limit -90)", dbStr (res).c_str()));
+    }
+    t.headline = fmt ("%d checks wrong; one range's Delta is the Delta of that range on its own within %s dB; the seven add up to the whole Delta within %.1f dB; switching is click-free; mono to 7.1.4", wrong, dbStr (worstDef).c_str(), worstSum);
+}
+
 const std::vector<TestDef>& allTests()
 {
     static const std::vector<TestDef> tests = {
@@ -7132,6 +8791,10 @@ const std::vector<TestDef>& allTests()
         { "range_timing", "Each range's own timing: locked it changes nothing (bit-identical); unlocked, that range's notch lets go at its own release within 2% and comes in at its own attack while the other ranges still follow Speed and Release; Snap is not affected; switching and sweeping makes no click; 1, 2, 6 and 12 channels", testRangeTiming },
         { "dialogue_sidechain", "Dialogue sidechain: a band the key accounts for loses its cut (0.1 dB left, within 100 ms) and a tone 15 dB over the key keeps it; the mix's own tone is cut again once the dialogue has left; off or with a silent key it is bit-identical to no key; a key 6 dB hot, 24 dB hot or 12 dB quiet is taken at the level the dialogue has in the mix; an unrelated key is not found and the mix itself as the key is flagged; Snap leaves a click that is in the key alone and still cuts one that is not; in 5.1 Unlinked and Grouped a channel without the dialogue keeps its cut; Amount, a stereo key, block sizes, a hostile key, no clicks when switched; 1, 2, 6 and 12 channels", testDialogueSidechain },
         { "steady_detection", "Detection Steady (SPEC 13.19): peaks still cut at 1, 2, 6 and 12 channels; Unlinked exact against mono and Grouped against stereo; block-size invariant; switching Fast and Steady makes no click", testSteadyDetection },
+        { "low_extension", "SPEC 13.22: with Woof's edge at 20 Hz a peak at 25 and at 30 Hz is cut, and not with the edge at 45; nothing under the edge is touched; no bell under 58 Hz rings longer than the one at 58 Hz; how long a 24.5 Hz tone takes to be read and cut; block sizes and sample rates; 1, 2, 6 and 12 channels", testLowExtension },
+        { "upper_ranges", "SPEC 13.22: the upper ranges cut a resonance at 2, 3 and 5 kHz and leave plain noise alone; off they are bit-identical to never there; each works inside its own edges; with the dialogue key keyed speech is left alone; a bright impact keeps front, body and tail; Snap is not disturbed; block sizes, sample rates, no click when switched; 1, 2, 6 and 12 channels", testUpperRanges },
+        { "range_amount", "SPEC 13.22: each range's own Depth, Focus and Max Cut: locked they change nothing (bit-identical); unlocked, that range uses its own while the others follow everyone's; switching and sweeping makes no click; 1, 2, 6 and 12 channels", testRangeAmount },
+        { "range_delta", "SPEC 13.22: Delta of one range: nothing without Delta, the whole Delta bit for bit with every range; one range's Delta is the Delta of a core with only that range on; the seven add up to the whole; the LFE silent; switching is a cross-fade; 1, 2, 6 and 12 channels", testRangeDelta },
         { "wav_io", "Harness self-check: WAV writer and reader round trip (16/24-bit, float, extensible)", testWavIo },
         { "tuning_fields", "Harness self-check: every dehonk::Tuning field can be set by name with --set", testTuningFields },
     };

@@ -185,11 +185,20 @@ DeHonkAudioProcessor::DeHonkAudioProcessor()
     linkModeValue  = parameters.getRawParameterValue (ParamIDs::linkMode);
     dialogueValue  = parameters.getRawParameterValue (ParamIDs::dialogue);
     dialogueAmountValue = parameters.getRawParameterValue (ParamIDs::dialogueAmount);
-    for (size_t m = 0; m < dehonk::kNumModules; ++m)
+    for (size_t u = 0; u < dehonk::kNumUpper; ++u)
     {
-        timingLockedValues[m] = parameters.getRawParameterValue (ParamIDs::timingLocked[m]);
-        rangeAttackValues[m]  = parameters.getRawParameterValue (ParamIDs::rangeAttack[m]);
-        rangeReleaseValues[m] = parameters.getRawParameterValue (ParamIDs::rangeRelease[m]);
+        upperOnValues[u]   = parameters.getRawParameterValue (ParamIDs::rangeOn[dehonk::kNumModules + u]);
+        upperEdgeValues[u] = parameters.getRawParameterValue (ParamIDs::allEdges[dehonk::kNumEdges + u]);
+    }
+    for (size_t r = 0; r < dehonk::kNumRanges; ++r)
+    {
+        timingLockedValues[r] = parameters.getRawParameterValue (ParamIDs::timingLocked[r]);
+        rangeAttackValues[r]  = parameters.getRawParameterValue (ParamIDs::rangeAttack[r]);
+        rangeReleaseValues[r] = parameters.getRawParameterValue (ParamIDs::rangeRelease[r]);
+        amountLockedValues[r] = parameters.getRawParameterValue (ParamIDs::amountLocked[r]);
+        rangeDepthValues[r]   = parameters.getRawParameterValue (ParamIDs::rangeDepth[r]);
+        rangeFocusValues[r]   = parameters.getRawParameterValue (ParamIDs::rangeFocus[r]);
+        rangeMaxCutValues[r]  = parameters.getRawParameterValue (ParamIDs::rangeMaxCut[r]);
     }
     detectionValue = parameters.getRawParameterValue (ParamIDs::detection);
     lookaheadValue = parameters.getRawParameterValue (ParamIDs::lookahead);
@@ -200,6 +209,9 @@ DeHonkAudioProcessor::DeHonkAudioProcessor()
 
     parameters.addParameterListener (ParamIDs::lookahead, this);
 
+    // A new instance opens with the picture last chosen in any window.
+    view.store (ViewChoice::readDefault(), std::memory_order_relaxed);
+
     // Picks up Lookahead changes made off the message thread (host automation).
     startTimerHz (10);
 }
@@ -208,6 +220,7 @@ DeHonkAudioProcessor::~DeHonkAudioProcessor()
 {
     stopTimer();
     parameters.removeParameterListener (ParamIDs::lookahead, this);
+    delete[] inputRing.exchange (nullptr);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout DeHonkAudioProcessor::createParameterLayout()
@@ -215,6 +228,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout DeHonkAudioProcessor::create
     using namespace ParamRanges;
     const auto id = [] (const char* name) { return juce::ParameterID { name, ParamIDs::versionHint }; };
     const auto added = [] (const char* name) { return juce::ParameterID { name, ParamIDs::versionHintSecond }; };
+    const auto fourth = [] (const char* name) { return juce::ParameterID { name, ParamIDs::versionHintFourth }; };
+    const auto decibels = []
+    {
+        return juce::AudioParameterFloatAttributes()
+            .withLabel ("dB")
+            .withStringFromValueFunction ([] (float v, int) { return juce::String (v, 1) + " dB"; })
+            .withValueFromStringFunction ([] (const juce::String& s) { return s.retainCharacters ("0123456789.").getFloatValue(); });
+    };
 
     // The first test build's parameters, in its order and with its version hint, then everything
     // added since with a higher one (see Parameters.h: that is what keeps an AU's indices where
@@ -257,7 +278,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout DeHonkAudioProcessor::create
                         })));
 
     for (int m = 0; m < dehonk::kNumModules; ++m)
-        layout.add (std::make_unique<juce::AudioParameterBool> (id (ParamIDs::moduleOn[m]), moduleOnNames[m],
+        layout.add (std::make_unique<juce::AudioParameterBool> (id (ParamIDs::moduleOn[m]), rangeName (m) + " On",
                                                                 coreDefaults.moduleOn[m]));
     layout.add (std::make_unique<juce::AudioParameterBool> (id (ParamIDs::snapOn), "Snap On", coreDefaults.snapOn));
 
@@ -332,7 +353,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout DeHonkAudioProcessor::create
     // Each range's own timing: the lock, then the attack and release it uses when unlocked.
     for (int m = 0; m < dehonk::kNumModules; ++m)
     {
-        const juce::String range (moduleNames[m]);
+        const juce::String range (rangeName (m));
         layout.add (std::make_unique<juce::AudioParameterBool> (added (ParamIDs::timingLocked[m]), range + " Timing Locked",
                                                                 coreDefaults.rangeTimingLocked[m]));
         layout.add (std::make_unique<juce::AudioParameterFloat> (added (ParamIDs::rangeAttack[m]), range + " Attack",
@@ -344,6 +365,37 @@ juce::AudioProcessorValueTreeState::ParameterLayout DeHonkAudioProcessor::create
     // How long a peak must stand before it is cut (SPEC 13.19).
     layout.add (std::make_unique<juce::AudioParameterChoice> (added (ParamIDs::detection), "Detection",
                     juce::StringArray { detectionNames, numDetectionModes }, detectionDefault));
+
+    // Added for the fourth test build (SPEC 13.22), all with its version hint. The two upper
+    // ranges: their switches, their upper edges (the first one's lower edge is edge4) and their
+    // own timing.
+    for (int u = 0; u < dehonk::kNumUpper; ++u)
+    {
+        const int r = dehonk::kNumModules + u, e = dehonk::kNumEdges + u;
+        const juce::String range (rangeName (r));
+        layout.add (std::make_unique<juce::AudioParameterBool> (fourth (ParamIDs::rangeOn[r]), range + " On", coreDefaults.upperOn[u]));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::allEdges[e]), edgeName (e),
+                                                                 edgeRange (e), dehonk::kDefaultUpperEdgesHz[u], hertz()));
+        layout.add (std::make_unique<juce::AudioParameterBool> (fourth (ParamIDs::timingLocked[r]), range + " Timing Locked",
+                                                                coreDefaults.rangeTimingLocked[r]));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::rangeAttack[r]), range + " Attack",
+                                                                 rangeAttackRange(), coreDefaults.rangeAttackMs[r], milliseconds()));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::rangeRelease[r]), range + " Release",
+                                                                 releaseRange(), coreDefaults.rangeReleaseMs[r], milliseconds()));
+    }
+    // Each range's own amount: the lock, then the Depth, Focus and Max Cut it uses when unlocked.
+    for (int r = 0; r < dehonk::kNumRanges; ++r)
+    {
+        const juce::String range (rangeName (r));
+        layout.add (std::make_unique<juce::AudioParameterBool> (fourth (ParamIDs::amountLocked[r]), range + " Amount Locked",
+                                                                coreDefaults.rangeAmountLocked[r]));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::rangeDepth[r]), range + " Depth",
+                        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), coreDefaults.rangeDepth[r] * 100.0f, percent()));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::rangeFocus[r]), range + " Focus",
+                        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), coreDefaults.rangeSharpness[r] * 100.0f, namedEnds ("Broad", "Narrow")));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (fourth (ParamIDs::rangeMaxCut[r]), range + " Max Cut",
+                        juce::NormalisableRange<float> (maxCutMin, maxCutMax, 0.1f), coreDefaults.rangeMaxCutDb[r], decibels()));
+    }
 
     return layout;
 }
@@ -451,21 +503,31 @@ dehonk::Params DeHonkAudioProcessor::readParams (bool bypassed) const noexcept
         p.moduleOn[m] = moduleOnValues[m]->load() >= 0.5f;
     p.snapOn = clickOnValue->load() >= 0.5f;
     for (size_t e = 0; e < dehonk::kNumEdges; ++e)
-        p.edgeHz[e] = juce::jlimit (dehonk::kEdgeMinHz[e], dehonk::kEdgeMaxHz[e], edgeValues[e]->load());
+        p.edgeHz[e] = juce::jlimit (ParamRanges::edgeMinHz ((int) e), ParamRanges::edgeMaxHz ((int) e), edgeValues[e]->load());
+    for (size_t u = 0; u < dehonk::kNumUpper; ++u)
+    {
+        p.upperOn[u] = upperOnValues[u]->load() >= 0.5f;
+        p.upperEdgeHz[u] = juce::jlimit (dehonk::kUpperEdgeMinHz[u], dehonk::kUpperEdgeMaxHz[u], upperEdgeValues[u]->load());
+    }
     p.linkMode = static_cast<dehonk::LinkMode> (juce::jlimit (0, ParamRanges::numLinkModes - 1, juce::roundToInt (linkModeValue->load())));
     p.dialogueOn = dialogueValue->load() >= 0.5f;
     p.dialogueAmount = juce::jlimit (0.0f, 1.0f, dialogueAmountValue->load() * 0.01f);
-    for (size_t m = 0; m < dehonk::kNumModules; ++m)
+    for (size_t m = 0; m < dehonk::kNumRanges; ++m)
     {
         p.rangeTimingLocked[m] = timingLockedValues[m]->load() >= 0.5f;
         p.rangeAttackMs[m] = juce::jlimit (ParamRanges::rangeAttackMin, ParamRanges::rangeAttackMax, rangeAttackValues[m]->load());
         p.rangeReleaseMs[m] = juce::jlimit (ParamRanges::releaseMin, ParamRanges::releaseMax, rangeReleaseValues[m]->load());
+        p.rangeAmountLocked[m] = amountLockedValues[m]->load() >= 0.5f;
+        p.rangeDepth[m] = juce::jlimit (0.0f, 1.0f, rangeDepthValues[m]->load() * 0.01f);
+        p.rangeSharpness[m] = juce::jlimit (0.0f, 1.0f, rangeFocusValues[m]->load() * 0.01f);
+        p.rangeMaxCutDb[m] = juce::jlimit (ParamRanges::maxCutMin, ParamRanges::maxCutMax, rangeMaxCutValues[m]->load());
     }
     p.detection = juce::roundToInt (detectionValue->load()) >= 1 ? dehonk::Detection::steady : dehonk::Detection::fast;
     p.lookaheadMs = ParamRanges::lookaheadMsForIndex (juce::roundToInt (lookaheadValue->load()));
     p.mix = mixValue->load() * 0.01f;
     p.trimDb = trimValue->load();
     p.soloHonk = soloHonk.load (std::memory_order_relaxed);
+    p.soloRange = p.soloHonk ? juce::jlimit ((int) dehonk::kSoloAll, (int) dehonk::kSoloSnap, soloRange.load (std::memory_order_relaxed)) : dehonk::kSoloAll;
     p.diff = diff.load (std::memory_order_relaxed);
     p.bypass = bypassed;
     return p;
@@ -526,8 +588,21 @@ void DeHonkAudioProcessor::render (juce::AudioBuffer<float>& buffer, bool hostBy
     // gives the same output however its input is cut up.)
     const bool showing = editorsOpen.load (std::memory_order_relaxed) > 0;
     if (showing)
+    {
         displayBurst.store (juce::jlimit (1, displayFifoSize - 2, (numSamples + samplesPerDisplayFrame - 1) / samplesPerDisplayFrame),
                             std::memory_order_relaxed);
+    }
+    // The mix going in is kept for the graph's spectrum only while a window is showing the graph
+    // (before the core treats the buffer in place).
+    const bool forGraph = showing && view.load (std::memory_order_relaxed) == ViewChoice::graph
+                          && inputRing.load (std::memory_order_acquire) != nullptr;
+    if (forGraph)
+    {
+        if (! inputWasWritten)      // a new spell of writing: what is in the ring from before is old
+            inputFreshFrom.store (inputWritten.load (std::memory_order_relaxed), std::memory_order_release);
+        pushInput (buffer, numChannels, numSamples);
+    }
+    inputWasWritten = forGraph;
 
     float* channels[dehonk::kMaxChannels] {};
     const float* key[2] {};
@@ -603,8 +678,73 @@ void DeHonkAudioProcessor::pushDisplayFrame (int numSamples) noexcept
     samplesSinceDisplayFrame = juce::jmin (samplesSinceDisplayFrame - samplesPerDisplayFrame, samplesPerDisplayFrame);
 }
 
-void DeHonkAudioProcessor::setEditorOpen (bool open) noexcept
+void DeHonkAudioProcessor::pushInput (const juce::AudioBuffer<float>& buffer, int numChannels, int numSamples) noexcept
 {
+    // The main input's channels summed to one: the mean of one or two, and for more the sum over
+    // the root of how many, so that a sound in one speaker and a sound in all of them both read
+    // about right.
+    const std::uint64_t at = inputWritten.load (std::memory_order_relaxed);   // this thread is the only writer
+    const float gain = numChannels <= 2 ? 1.0f / (float) juce::jmax (1, numChannels) : 1.0f / std::sqrt ((float) numChannels);
+    const float* in[dehonk::kMaxChannels] {};
+    const int n = juce::jmin (numChannels, (int) dehonk::kMaxChannels);
+    for (int ch = 0; ch < n; ++ch)
+        in[ch] = buffer.getReadPointer (ch);
+    constexpr std::uint64_t mask = (std::uint64_t) inputRingSize - 1;
+    auto* const ring = inputRing.load (std::memory_order_acquire);
+    if (ring == nullptr)
+        return;
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float sum = 0.0f;
+        for (int ch = 0; ch < n; ++ch)
+            sum += in[ch][i];
+        ring[(size_t) ((at + (std::uint64_t) i) & mask)].store (sum * gain, std::memory_order_relaxed);
+    }
+    inputWritten.store (at + (std::uint64_t) numSamples, std::memory_order_release);
+}
+
+std::uint64_t DeHonkAudioProcessor::readInputTail (float* dest, int numSamples) const noexcept
+{
+    // (The count of what is fresh is read first: if a new spell begins in between, a few old
+    // samples more are left out, never any taken for new.)
+    const std::uint64_t freshFrom = inputFreshFrom.load (std::memory_order_acquire);
+    const std::uint64_t written = inputWritten.load (std::memory_order_acquire);
+    const auto* const ring = inputRing.load (std::memory_order_acquire);
+    numSamples = juce::jmin (numSamples, inputRingSize / 2);
+    constexpr std::uint64_t mask = (std::uint64_t) inputRingSize - 1;
+    const std::uint64_t fresh = written > freshFrom ? written - freshFrom : 0;
+    const std::uint64_t have = ring != nullptr ? juce::jmin (fresh, (std::uint64_t) numSamples) : 0;
+    const int missing = numSamples - (int) have;
+    for (int i = 0; i < missing; ++i)
+        dest[i] = 0.0f;
+    const std::uint64_t from = written - have;
+    for (std::uint64_t i = 0; i < have; ++i)
+        dest[missing + (int) i] = ring[(size_t) ((from + i) & mask)].load (std::memory_order_relaxed);
+    return written;
+}
+
+void DeHonkAudioProcessor::makeInputRing()
+{
+    if (inputRing.load (std::memory_order_acquire) != nullptr)
+        return;
+    auto* fresh = new (std::nothrow) std::atomic<float>[(size_t) inputRingSize] {};
+    std::atomic<float>* none = nullptr;
+    if (fresh != nullptr && ! inputRing.compare_exchange_strong (none, fresh, std::memory_order_acq_rel))
+        delete[] fresh;
+}
+
+void DeHonkAudioProcessor::setView (ViewChoice::View v)
+{
+    if (view.exchange (v, std::memory_order_relaxed) == v)
+        return;
+    ViewChoice::writeDefault (v);
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void DeHonkAudioProcessor::setEditorOpen (bool open)
+{
+    if (open)
+        makeInputRing();        // before the audio thread is told that a window is showing
     editorsOpen.fetch_add (open ? 1 : -1);
 }
 
@@ -737,6 +877,7 @@ void DeHonkAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = parameters.copyState();
     state.setProperty (stateVersionAttr, stateVersion, nullptr);
+    state.setProperty (ViewChoice::stateAttribute, ViewChoice::names[getView()], nullptr);
     presetManager.writeToState (state);
 
     if (auto xml = state.createXml())
@@ -747,11 +888,15 @@ void DeHonkAudioProcessor::setStateInformation (const void* data, int sizeInByte
 {
     // The listening tools are never recalled as on (SPEC 4.1).
     soloHonk.store (false);
+    soloRange.store (dehonk::kSoloAll);
     diff.store (false);
 
     const auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (parameters.state.getType()))
         return;
+
+    // The window's picture: a state saved before there was a choice opens with the pond.
+    view.store (ViewChoice::fromName (xml->getStringAttribute (ViewChoice::stateAttribute)), std::memory_order_relaxed);
 
     presetManager.restoreState (*xml, [this, &xml]
     {
@@ -766,8 +911,10 @@ void DeHonkAudioProcessor::setStateInformation (const void* data, int sizeInByte
         latencyDirty.store (true);
 }
 
-/** Brings a saved state up to date before it replaces the parameters. A state from the first test
-    build has Link as a percentage ("link") and none of the parameters added since: Link becomes
+/** Brings a saved state up to date before it replaces the parameters. A state from any earlier
+    test build has none of the parameters added after it: each takes its default (the upper ranges
+    off, every range's amount locked), so that such a state sounds as it did. A state from the first test
+    build has Link as a percentage ("link") as well: Link becomes
     Linked from 50 % up and Unlinked below, and every parameter the state does not have takes its
     default (left out, it would keep whatever this instance happened to be set to). The "link"
     parameter itself, which does nothing now, goes back to its default either way. */

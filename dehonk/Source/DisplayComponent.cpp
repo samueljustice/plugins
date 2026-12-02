@@ -124,11 +124,19 @@ public:
     /** The number of the last request the drawing has started on. */
     std::uint32_t started() const noexcept  { return startedOn.load (std::memory_order_acquire); }
 
-    /** Draws a first picture straight away, before the thread runs. */
+    /** Draws a first picture straight away, before the thread runs: it is the one shown(). */
     void drawFirst (const Request& r)
     {
         jassert (! isThreadRunning());
-        draw (r, pictures.slot (1));
+        draw (r, pictures.reading());
+    }
+
+    /** With the thread stopped: the pictures' images are freed (drawFirst makes one again). */
+    void letGoOfPictures()
+    {
+        jassert (! isThreadRunning());
+        for (int i = 0; i < 4; ++i)
+            pictures.slot (i).image = juce::Image();
     }
 
 private:
@@ -193,15 +201,22 @@ DisplayComponent::DisplayComponent (DeHonkAudioProcessor& p)
     : processor (p)
 {
     auto& apvts = p.getParameters();
-    for (int e = 0; e < dehonk::kNumEdges; ++e)
-        edges[(size_t) e] = apvts.getParameter (ParamIDs::edges[e]);
-    for (int m = 0; m < dehonk::kNumModules; ++m)
-        switches[(size_t) m] = apvts.getParameter (ParamIDs::moduleOn[m]);
+    static_assert (dehonk::scene::kNumAllEdges == ParamIDs::numAllEdges);
+    for (int e = 0; e < ParamIDs::numAllEdges; ++e)
+        edges[(size_t) e] = apvts.getParameter (ParamIDs::allEdges[e]);
+    for (int r = 0; r < dehonk::kNumRanges; ++r)
+    {
+        switches[(size_t) r] = apvts.getParameter (ParamIDs::rangeOn[r]);
+        amountLocks[(size_t) r] = apvts.getParameter (ParamIDs::amountLocked[r]);
+        ownMaxCuts[(size_t) r] = apvts.getParameter (ParamIDs::rangeMaxCut[r]);
+    }
     snapSwitch = apvts.getParameter (ParamIDs::snapOn);
     threshold = apvts.getParameter (ParamIDs::threshold);
     bypass = apvts.getParameter (ParamIDs::bypass);
     maxCut = apvts.getParameter (ParamIDs::maxCut);
     impactGuard = apvts.getParameter (ParamIDs::impactGuard);
+    mix = apvts.getParameter (ParamIDs::mix);
+    linkMode = apvts.getParameter (ParamIDs::linkMode);
 
     canvas = std::make_unique<Canvas> (*this);
     addAndMakeVisible (*canvas);
@@ -261,6 +276,36 @@ void DisplayComponent::setActive (bool shouldBeActive)
     }
 }
 
+void DisplayComponent::setPictureShown (bool shouldBeShown)
+{
+    if (shouldBeShown == pictureShown)
+        return;
+    pictureShown = shouldBeShown;
+    if (pictureShown)
+    {
+        // Its pictures were let go: one is drawn here first, so the card is never empty.
+        Renderer::Request first;
+        first.in = gatherInput();
+        first.width = PondScene::kWidth;
+        first.height = PondScene::kHeight;
+        renderer->drawFirst (first);
+        renderer->start();
+        lastPictureMs = 0.0;       // a picture at once
+        poked = true;
+    }
+    else
+    {
+        // The pond's pictures are let go with its thread (they are made again when it is next
+        // shown), and the clock starts at its full rate for whatever is shown in its place.
+        renderer->stop();
+        renderer->letGoOfPictures();
+        snapWaiting = snapSent = 0.0f;
+        snapSentWith = 0;
+        poked = true;
+        lastBusyMs = 0.0;
+    }
+}
+
 void DisplayComponent::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -272,7 +317,7 @@ void DisplayComponent::setFollowerRateHz (int hz) { followerHz = hz <= 0 ? 0 : j
 
 void DisplayComponent::setFocusModule (int module)
 {
-    module = module >= 0 && module <= dehonk::kNumModules ? module : -1;
+    module = module >= 0 && module <= dehonk::scene::kSnapRange ? module : -1;
     if (module == focusModule)
         return;
     focusModule = module;
@@ -282,9 +327,9 @@ void DisplayComponent::setFocusModule (int module)
 float DisplayComponent::value (const juce::RangedAudioParameter& p) const noexcept { return p.convertFrom0to1 (p.getValue()); }
 bool DisplayComponent::moduleOn (int m) const noexcept { return switches[(size_t) m]->getValue() >= 0.5f; }
 
-std::array<float, dehonk::kNumEdges> DisplayComponent::edgesAsUsed() const noexcept
+std::array<float, dehonk::scene::kNumAllEdges> DisplayComponent::edgesAsUsed() const noexcept
 {
-    std::array<float, dehonk::kNumEdges> raw {};
+    ParamRanges::AllEdges raw {};
     for (size_t i = 0; i < raw.size(); ++i)
         raw[i] = value (*edges[i]);
     return ParamRanges::edgesAsUsed (raw);
@@ -315,7 +360,11 @@ dehonk::scene::SceneInput DisplayComponent::gatherInput() const
     in.diff = processor.isDiff();
     in.bypass = bypass->getValue() >= 0.5f;
     in.calm = false;
-    in.focusModule = focusModule;
+    for (int u = 0; u < dehonk::kNumUpper; ++u)
+        in.upperEdgeHz[u] = used[(size_t) (dehonk::kNumEdges + u)];
+    // (The pond numbers Snap 4 and the upper ranges 5 and 6.)
+    in.focusModule = focusModule < dehonk::kNumModules ? focusModule
+                   : focusModule == dehonk::scene::kSnapRange ? (int) dehonk::kNumModules : focusModule + 1;
     in.axisLeft = axisLeft;
     in.axisRight = axisRight;
     return in;
@@ -325,13 +374,18 @@ std::array<float, DisplayComponent::numWatched> DisplayComponent::watchedValues(
 {
     std::array<float, numWatched> now {};
     size_t i = 0;
-    for (auto* p : edges)    now[i++] = p->getValue();
-    for (auto* p : switches) now[i++] = p->getValue();
+    for (auto* p : edges)       now[i++] = p->getValue();
+    for (auto* p : switches)    now[i++] = p->getValue();
+    for (auto* p : amountLocks) now[i++] = p->getValue();
+    for (auto* p : ownMaxCuts)  now[i++] = p->getValue();
+    now[i++] = (float) processor.getSoloRange();
     now[i++] = snapSwitch->getValue();
     now[i++] = threshold->getValue();
     now[i++] = bypass->getValue();
     now[i++] = maxCut->getValue();
     now[i++] = impactGuard->getValue();
+    now[i++] = mix->getValue();
+    now[i++] = linkMode->getValue();
     now[i++] = processor.isSoloHonk() ? 1.0f : 0.0f;
     now[i] = processor.isDiff() ? 1.0f : 0.0f;
     return now;
@@ -472,6 +526,10 @@ bool DisplayComponent::settleHeldFrame (double seconds)
     }
     for (auto& db : frame.moduleCutDb)
         decay (db);
+    for (auto& db : frame.upperCutDb)
+        decay (db);
+    decay (frame.upperGuard);
+    decay (frame.lowGuard);
     decay (frame.totalCutDb);
     decay (frame.guard);
     decay (frame.activity);
@@ -505,7 +563,8 @@ void DisplayComponent::tick (double nowMs, bool fromRefresh)
     lastTickMs = nowMs;
 
     // Every refresh: put up the picture drawn since the last one, if there is one.
-    takePicture();
+    if (pictureShown)
+        takePicture();
     if (snapSentWith != 0 && renderer->started() - snapSentWith < 0x80000000u)
     {
         snapSent = 0.0f;           // the scene has it
@@ -518,7 +577,8 @@ void DisplayComponent::tick (double nowMs, bool fromRefresh)
         hasFrame = true;
         frameForFollowers = true;
         lastNewFrameMs = nowMs;
-        snapWaiting = juce::jmax (snapWaiting, frame.snapCutDb);
+        if (pictureShown)
+            snapWaiting = juce::jmax (snapWaiting, frame.snapCutDb);
         followerSnap = juce::jmax (followerSnap, frame.snapCutDb);
         freshNews = frameMatters (frame) || freshNews;
     }
@@ -560,11 +620,14 @@ void DisplayComponent::tick (double nowMs, bool fromRefresh)
 
     const bool settling = hasFrame && (nowMs - lastNewFrameMs) * 0.001 > settleAfter && settleHeldFrame (seconds);
 
-    if (frameStale && isShowing())
-        makeFrame();
+    if (pictureShown)
+    {
+        if (frameStale && isShowing())
+            makeFrame();
 
-    // The picture asked for now is put up at the next refresh: it shows the scene as it will be then.
-    askForPicture (seconds, nowMs + juce::jlimit (4.0, 34.0, refreshMs));
+        // The picture asked for now is put up at the next refresh: it shows the scene as it will be then.
+        askForPicture (seconds, nowMs + juce::jlimit (4.0, 34.0, refreshMs));
+    }
     stats.seconds += seconds;
 
     tellFollowers (seconds, settling);
@@ -572,8 +635,19 @@ void DisplayComponent::tick (double nowMs, bool fromRefresh)
 
     // Full rate while anything moves or something that shows arrives; a few pictures a second
     // while the pond is still, even with the host sending silent frames.
-    rateHz = (sceneMoving || freshNews || changed || poked || settling || wasSettling) ? fullRateHz
-             : sceneRaining ? rainRateHz : stillRateHz;
+    if (pictureShown)
+    {
+        rateHz = (sceneMoving || freshNews || changed || poked || settling || wasSettling) ? fullRateHz
+                 : sceneRaining ? rainRateHz : stillRateHz;
+    }
+    else
+    {
+        // Without the pond: the full rate while anything arrives or changes or a follower says
+        // it is still moving (keepAwake), and for a second after.
+        if (freshNews || changed || poked || settling || wasSettling || lastBusyMs <= 0.0)
+            lastBusyMs = nowMs;
+        rateHz = nowMs - lastBusyMs < 1000.0 ? fullRateHz : stillRateHz;
+    }
     freshNews = changed = poked = false;
 }
 
@@ -601,16 +675,30 @@ void DisplayComponent::tellFollowers (double seconds, bool settling)
         const auto in = gatherInput();
         s.frame = shown;
         s.hasFrame = hasFrame;
-        for (int m = 0; m < dehonk::kNumModules; ++m)
-            s.moduleOn[m] = in.moduleOn[m];
+        const auto used = edgesAsUsed();
+        for (int e = 0; e < dehonk::scene::kNumAllEdges; ++e)
+            s.edgeHz[e] = used[(size_t) e];
         s.snapOn = in.snapOn;
-        for (int e = 0; e < dehonk::kNumEdges; ++e)
-            s.edgeHz[e] = in.edgeHz[e];
         s.thresholdDb = in.thresholdDb;
         s.maxCutDb = value (*maxCut);
+        // The deepest each range may cut as it is set: its own Max Cut, or what Max Cut comes to
+        // for it (all of it for the four modules, a share of it for an upper range).
+        for (int r = 0; r < dehonk::kNumRanges; ++r)
+        {
+            s.rangeOn[r] = moduleOn (r);
+            s.rangeCapDb[r] = amountLocks[(size_t) r]->getValue() < 0.5f ? value (*ownMaxCuts[(size_t) r])
+                            : r < dehonk::kNumModules ? s.maxCutDb : ParamRanges::lockedUpperMaxCut (s.maxCutDb);
+        }
+        s.lowCapDb = ParamRanges::lowCapDb();
+        s.soloRange = processor.getSoloRange();
         s.soloHonk = in.soloHonk;
         s.diff = in.diff;
         s.bypass = in.bypass;
+        s.mix = juce::jlimit (0.0f, 1.0f, value (*mix) * 0.01f);
+        // (With one or two channels Grouped is the same as Linked.)
+        const int link = juce::roundToInt (value (*linkMode));
+        s.channelsApart = link == (int) dehonk::LinkMode::unlinked
+                          || (link == (int) dehonk::LinkMode::grouped && processor.getMainBusNumInputChannels() > 2);
         onTick (s, followerSeconds);
     }
     followerSeconds = 0.0;

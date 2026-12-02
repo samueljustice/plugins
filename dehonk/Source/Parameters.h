@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include "DeHonkCore.h"
+#include "RangeNames.h"
 
 #include <array>
 #include <cmath>
@@ -15,7 +16,8 @@
     So a parameter added after a release must carry a higher version hint than every parameter
     that release had (it then comes after all of them), and a parameter a release had is never
     taken out. The first test build's parameters have hint 1 (versionHint); everything added for
-    the second has hint 2 (versionHintSecond).
+    the second and the third has hint 2 (versionHintSecond); everything added for the fourth (the
+    upper ranges, each range's own amount) has hint 3 (versionHintFourth).
 
     "link" (a percentage) was replaced by "linkMode" (a choice) after the first test build. "link"
     is still a parameter, for its place in that order only: no control sets it, a host cannot
@@ -61,18 +63,39 @@ namespace ParamIDs
     inline constexpr const char* barkAttack  = "barkAttack";
     inline constexpr const char* barkRelease = "barkRelease";
     inline constexpr const char* detection  = "detection";
+    // The two upper ranges (the core's kUpperA and kUpperB). Their IDs do not carry their names.
+    inline constexpr const char* upperAOn   = "upperAOn";
+    inline constexpr const char* upperBOn   = "upperBOn";
+    inline constexpr const char* edge5      = "edge5";       // between the two upper ranges
+    inline constexpr const char* edge6      = "edge6";       // the top of the second
 
     /** Indexed by dehonk::Module and by edge number (module m spans edge m to edge m + 1). */
     inline constexpr const char* moduleOn[dehonk::kNumModules] { woofOn, tubOn, fogOn, barkOn };
     inline constexpr const char* edges[dehonk::kNumEdges] { edge0, edge1, edge2, edge3, edge4 };
+
+    /** Every range (the four modules, then the two upper ranges) and every edge (range r spans
+        edge r to edge r + 1). */
+    inline constexpr int numAllEdges = dehonk::kNumRanges + 1;
+    inline constexpr const char* rangeOn[dehonk::kNumRanges] { woofOn, tubOn, fogOn, barkOn, upperAOn, upperBOn };
+    inline constexpr const char* allEdges[numAllEdges] { edge0, edge1, edge2, edge3, edge4, edge5, edge6 };
+
     /** Each range's own timing: the lock (on = the range follows Speed and Release), and the
         attack and release it uses when unlocked. */
-    inline constexpr const char* timingLocked[dehonk::kNumModules] { woofTimingLocked, tubTimingLocked, fogTimingLocked, barkTimingLocked };
-    inline constexpr const char* rangeAttack[dehonk::kNumModules] { woofAttack, tubAttack, fogAttack, barkAttack };
-    inline constexpr const char* rangeRelease[dehonk::kNumModules] { woofRelease, tubRelease, fogRelease, barkRelease };
+    inline constexpr const char* timingLocked[dehonk::kNumRanges] { woofTimingLocked, tubTimingLocked, fogTimingLocked, barkTimingLocked,
+                                                                    "upperATimingLocked", "upperBTimingLocked" };
+    inline constexpr const char* rangeAttack[dehonk::kNumRanges] { woofAttack, tubAttack, fogAttack, barkAttack, "upperAAttack", "upperBAttack" };
+    inline constexpr const char* rangeRelease[dehonk::kNumRanges] { woofRelease, tubRelease, fogRelease, barkRelease, "upperARelease", "upperBRelease" };
+    /** Each range's own amount: the lock (on = the range follows Depth, Focus and Max Cut), and
+        the three it uses when unlocked. */
+    inline constexpr const char* amountLocked[dehonk::kNumRanges] { "woofAmountLocked", "tubAmountLocked", "fogAmountLocked", "barkAmountLocked",
+                                                                    "upperAAmountLocked", "upperBAmountLocked" };
+    inline constexpr const char* rangeDepth[dehonk::kNumRanges] { "woofDepth", "tubDepth", "fogDepth", "barkDepth", "upperADepth", "upperBDepth" };
+    inline constexpr const char* rangeFocus[dehonk::kNumRanges] { "woofFocus", "tubFocus", "fogFocus", "barkFocus", "upperAFocus", "upperBFocus" };
+    inline constexpr const char* rangeMaxCut[dehonk::kNumRanges] { "woofMaxCut", "tubMaxCut", "fogMaxCut", "barkMaxCut", "upperAMaxCut", "upperBMaxCut" };
 
     inline constexpr int versionHint = 1;         // the parameters of the first test build
-    inline constexpr int versionHintSecond = 2;   // those added for the second
+    inline constexpr int versionHintSecond = 2;   // those added for the second and the third
+    inline constexpr int versionHintFourth = 3;   // those added for the fourth (0.0.4)
 }
 
 namespace ParamRanges
@@ -135,10 +158,25 @@ namespace ParamRanges
 
     inline constexpr float dialogueAmountDefault = coreDefaults.dialogueAmount * 100.0f;   // percent
 
-    inline constexpr const char* moduleNames[dehonk::kNumModules] { "Woof", "Tub", "Fog", "Bark" };
-    /** The host's names for the range switches and the edges. */
-    inline constexpr const char* moduleOnNames[dehonk::kNumModules] { "Woof On", "Tub On", "Fog On", "Bark On" };
+    /** The ranges' names (RangeNames.h is the one place they are written). */
+    static_assert (sizeof (dehonk::names::range) / sizeof (dehonk::names::range[0]) == dehonk::kNumRanges);
+    inline juce::String rangeName (int range) { return dehonk::names::range[juce::jlimit (0, dehonk::kNumRanges - 1, range)]; }
+    /** The host's names for the first five edges, as they have always been; the two above them are
+        named from the ranges they part (edgeName). */
     inline constexpr const char* edgeNames[dehonk::kNumEdges] { "Edge Woof Low", "Edge Woof/Tub", "Edge Tub/Fog", "Edge Fog/Bark", "Edge Bark High" };
+    inline juce::String edgeName (int e)
+    {
+        if (e < dehonk::kNumEdges)
+            return edgeNames[e];
+        return e + 1 < ParamIDs::numAllEdges ? "Edge " + rangeName (e - 1) + "/" + rangeName (e) : "Edge " + rangeName (e - 1) + " High";
+    }
+
+    /** The lowest bell with the full Q, and the deepest any cut under it may go (the core's
+        Tuning::lowMaxCutDb), for what the window shows of it. */
+    inline constexpr float lowCapBelowHz = 58.27f;
+    inline float lowCapDb() noexcept { return dehonk::Tuning().lowMaxCutDb; }
+    /** What a locked upper range's Max Cut comes to. */
+    inline float lockedUpperMaxCut (float maxCutDb) noexcept { return juce::jmax (0.0f, maxCutDb * dehonk::Tuning().upperMaxCutScale); }
 
     /** Attack (the "speed" parameter, 0..100): the attack time a setting gives, in milliseconds,
         on the core's curve (DeHonkCore.cpp): 40 ms at 0 down to 5 ms at 100, in equal ratios.
@@ -168,16 +206,32 @@ namespace ParamRanges
     /** Neighbouring edges never come closer than this ratio (the core enforces the same). */
     inline constexpr float minEdgeRatio = 1.1f;
 
+    /** The lowest and the highest an edge may be set (edge 0 reaches down to kEdgeLowestHz; edges
+        5 and 6 are the upper ranges'). */
+    inline float edgeMinHz (int e) noexcept
+    {
+        return e == 0 ? dehonk::kEdgeLowestHz : e < dehonk::kNumEdges ? dehonk::kEdgeMinHz[e] : dehonk::kUpperEdgeMinHz[e - dehonk::kNumEdges];
+    }
+    inline float edgeMaxHz (int e) noexcept
+    {
+        return e < dehonk::kNumEdges ? dehonk::kEdgeMaxHz[e] : dehonk::kUpperEdgeMaxHz[e - dehonk::kNumEdges];
+    }
+    inline float edgeDefaultHz (int e) noexcept
+    {
+        return e < dehonk::kNumEdges ? dehonk::kDefaultEdgesHz[e] : dehonk::kDefaultUpperEdgesHz[e - dehonk::kNumEdges];
+    }
+
     /** The edges as the core uses them: each clamped to its own range, then pushed up to at least
         minEdgeRatio above the one below (the same pass as the core). Automation, presets or saved
         state can set neighbours closer than that; the parameters keep those values, and anything
         that shows an edge shows these. */
-    inline std::array<float, dehonk::kNumEdges> edgesAsUsed (const std::array<float, dehonk::kNumEdges>& raw) noexcept
+    using AllEdges = std::array<float, (size_t) ParamIDs::numAllEdges>;
+    inline AllEdges edgesAsUsed (const AllEdges& raw) noexcept
     {
-        std::array<float, dehonk::kNumEdges> used {};
+        AllEdges used {};
         for (size_t e = 0; e < used.size(); ++e)
         {
-            used[e] = juce::jlimit (dehonk::kEdgeMinHz[e], dehonk::kEdgeMaxHz[e], raw[e]);
+            used[e] = juce::jlimit (edgeMinHz ((int) e), edgeMaxHz ((int) e), raw[e]);
             if (e > 0)
                 used[e] = juce::jmax (used[e], used[e - 1] * minEdgeRatio);
         }
@@ -196,7 +250,7 @@ namespace ParamRanges
     /** Edge e's range, logarithmic: equal distances on a control are equal frequency ratios. */
     inline juce::NormalisableRange<float> edgeRange (int e)
     {
-        const float lo = dehonk::kEdgeMinHz[e], hi = dehonk::kEdgeMaxHz[e];
+        const float lo = edgeMinHz (e), hi = edgeMaxHz (e);
         return { lo, hi,
                  [] (float start, float end, float t) { return start * std::pow (end / start, t); },
                  [] (float start, float end, float v)

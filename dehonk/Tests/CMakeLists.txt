@@ -89,9 +89,22 @@ target_link_libraries (dehonk_golden PRIVATE dehonk_core)
 target_compile_options (dehonk_golden PRIVATE ${DEHONK_WARNINGS} ${DEHONK_OPT})
 target_compile_definitions (dehonk_golden PRIVATE DEHONK_GOLDEN_SURROUND=1)
 target_compile_definitions (dehonk_tests PRIVATE DEHONK_GOLDEN_SURROUND=1)
+# The current core has bands below and above the 73 the older cores had. The hashes are taken on
+# those 73, laid out as the older cores laid them out, so that they can be compared with theirs.
+target_compile_definitions (dehonk_golden PRIVATE DEHONK_GOLDEN_LEGACY_VIEW=1)
+target_compile_definitions (dehonk_tests PRIVATE DEHONK_GOLDEN_LEGACY_VIEW=1)
 
-foreach (REF IN ITEMS "ref" "ref2" "ref3" "ref4")
-    if (REF STREQUAL "ref")
+foreach (REF IN ITEMS "ref" "ref2" "ref3" "ref4" "ref5")
+    if (REF STREQUAL "ref5")
+        # The core before the low extension, the upper ranges, each range's own amount and the
+        # range Delta (SPEC 13.22). Nothing is kept from it in Tests/golden/: with those at their
+        # defaults the current core must give what it gives, checked by running dehonk_golden_ref5
+        # and dehonk_golden with the same arguments (--defaults, --compat --surround, --steady
+        # with either) and comparing the two files (see Tests/README.md).
+        set (DEHONK_REF_DSP_DIR "${CMAKE_CURRENT_BINARY_DIR}/ref-dsp5")
+        set (DEHONK_REF_ARGS "--defaults")
+        set (DEHONK_REF_SURROUND 1)
+    elseif (REF STREQUAL "ref")
         set (DEHONK_REF_DSP_DIR "${CMAKE_CURRENT_BINARY_DIR}/ref-dsp")
         set (DEHONK_REF_ARGS "")
         set (DEHONK_REF_SURROUND 0)

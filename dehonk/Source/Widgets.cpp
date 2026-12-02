@@ -11,11 +11,6 @@ namespace
         return juce::GlyphArrangement::getStringWidth (font, text);
     }
 
-    juce::String milliseconds (double ms)
-    {
-        return (ms < 9.95 ? juce::String (ms, 1) : juce::String (juce::roundToInt (ms))) + " ms";
-    }
-
     /** A frequency the way the tabs show it: "110", "1.5 k" (the unit is added by the caller). */
     juce::String hzNumber (float hz)
     {
@@ -136,13 +131,14 @@ juce::Rectangle<float> RangeTab::lampBounds() const noexcept
 {
     const float top = selected ? 0.0f : (float) rise;
     const float cy = top + ((float) getHeight() - top) * 0.5f;
-    return juce::Rectangle<float> (13.0f, 13.0f).withCentre ({ 20.0f, cy });
+    const float d = compact() ? 12.0f : 13.0f;
+    return juce::Rectangle<float> (d, d).withCentre ({ compact() ? 13.5f : 20.0f, cy });
 }
 
 bool RangeTab::overLamp (juce::Point<float> at) const noexcept
 {
     // Generous: the whole left end of the tab.
-    return at.x < lampBounds().getRight() + 8.0f;
+    return at.x < lampBounds().getRight() + (compact() ? 4.0f : 8.0f);
 }
 
 void RangeTab::paint (juce::Graphics& g)
@@ -180,9 +176,12 @@ void RangeTab::paint (juce::Graphics& g)
 
     // The name, and under it the frequencies the range covers now.
     const auto text = name.toLowerCase();
-    const auto font = fonts->name (12.0f);
-    const auto small = fonts->body (10.0f);
-    const auto textArea = juce::Rectangle<float> (lampBounds().getRight() + 9.0f, top, r.getRight() - lampBounds().getRight() - 15.0f, r.getHeight());
+    // (With seven tabs in a narrow window everything sits a little closer.)
+    const bool tight = compact();
+    const auto font = fonts->name (tight ? 11.5f : 12.0f);
+    const auto small = fonts->body (tight ? 9.5f : 10.0f);
+    const float textLeft = lampBounds().getRight() + (tight ? 6.0f : 9.0f);
+    const auto textArea = juce::Rectangle<float> (textLeft, top, r.getRight() - textLeft - (tight ? 3.0f : 6.0f), r.getHeight());
     const float nameHeight = 14.0f, gapBelowName = 3.0f, rangeHeight = 12.0f;
     const float y0 = textArea.getCentreY() - (nameHeight + gapBelowName + rangeHeight) * 0.5f;
     const auto nameArea = textArea.withY (y0).withHeight (nameHeight);
@@ -195,7 +194,7 @@ void RangeTab::paint (juce::Graphics& g)
         g.setFont (small);
         g.setColour (toy::ink.withAlpha (on ? 0.72f : 0.4f));
         g.drawFittedText (rangeText, textArea.withY (nameArea.getBottom() + gapBelowName).withHeight (rangeHeight).toNearestInt(),
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 0.75f);
     }
 
     if (selected)
@@ -267,12 +266,12 @@ std::unique_ptr<juce::AccessibilityHandler> RangeTab::createAccessibilityHandler
 }
 
 //============================================================================== RangeShelf
-/** A bar for a range's attack or release. While the range is locked it is greyed, cannot be moved,
-    and shows what Attack or Release comes to. */
-class RangeShelf::TimingBar : public juce::Slider
+/** A bar for one of a range's own values. While its group is locked it is greyed, cannot be moved,
+    and shows what the main knob comes to. */
+class RangeShelf::RangeBar : public juce::Slider
 {
 public:
-    TimingBar()
+    RangeBar()
     {
         setSliderStyle (juce::Slider::LinearBar);
         setTextBoxStyle (juce::Slider::TextBoxLeft, false, 80, 20);
@@ -281,30 +280,33 @@ public:
     }
 
     /** After the attachment is made (it sets the slider's own text function): wraps that function
-        so that a locked bar reads the global value. */
+        so that a locked bar reads the main knob's value. */
     void adoptTextFunction()
     {
         ownText = textFromValueFunction;
+        locked = false;
+        lockedText.clear();
         textFromValueFunction = [this] (double v)
         {
             if (locked)
                 return lockedText;
-            return ownText != nullptr ? ownText (v) : milliseconds (v);
+            return ownText != nullptr ? ownText (v) : juce::String (v, 1);
         };
         updateText();
     }
 
-    void showLocked (bool isLocked, double globalValue)
+    void showLocked (bool isLocked, double mainValue)
     {
-        const auto text = milliseconds (globalValue);
-        if (isLocked == locked && (! isLocked || text == lockedText))
+        const double shown = juce::jlimit (getMinimum(), getMaximum(), mainValue);
+        const auto text = ownText != nullptr ? ownText (shown) : juce::String (shown, 1);
+        if (isLocked == locked && isEnabled() == ! isLocked && (! isLocked || text == lockedText))
             return;
 
         locked = isLocked;
         lockedText = text;
         setEnabled (! locked);
         if (locked)
-            getProperties().set ("shownProportion", valueToProportionOfLength (juce::jlimit (getMinimum(), getMaximum(), globalValue)));
+            getProperties().set ("shownProportion", valueToProportionOfLength (shown));
         else
             getProperties().remove ("shownProportion");
         updateText();
@@ -317,14 +319,20 @@ private:
     bool locked = false;
 };
 
-/** The lock on a range's timing: a pill with a padlock. Shut, the range follows Attack and Release. */
+/** The lock on one group of a range's own controls: a pill with a padlock and the group's name.
+    Shut, the group follows the main knobs. */
 class RangeShelf::LockButton : public juce::Button
 {
 public:
-    explicit LockButton (const Theme::Fonts& f) : juce::Button ("Timing lock"), fonts (f)
+    LockButton (const juce::String& group, const Theme::Fonts& f) : juce::Button (group + " lock"), word (group), fonts (f)
     {
         setClickingTogglesState (true);
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    int widthNeeded() const
+    {
+        return juce::roundToInt (std::ceil (textWidth (fonts.name (10.5f), word))) + 40;
     }
 
     void paintButton (juce::Graphics& g, bool isMouseOver, bool isButtonDown) override
@@ -340,7 +348,7 @@ public:
                 look->drawFocus (g, *this, r, 100.0f);
 
         // The padlock: a body and a shackle, the shackle lifted clear of the body when unlocked.
-        const float cx = r.getX() + r.getHeight() * 0.5f + 6.0f, cy = r.getCentreY() + 1.0f;
+        const float cx = r.getX() + r.getHeight() * 0.5f + 4.0f, cy = r.getCentreY() + 1.0f;
         const juce::Rectangle<float> body (cx - 5.0f, cy - 1.0f, 10.0f, 7.5f);
         juce::Path shackle;
         const float lift = locked ? 0.0f : 3.0f;
@@ -353,49 +361,73 @@ public:
         g.fillRoundedRectangle (body, 2.0f);
 
         g.setFont (fonts.name (10.5f));
-        const float left = cx + 11.0f;
-        g.drawText (locked ? "locked" : "unlocked", juce::Rectangle<float> (left, r.getY(), r.getRight() - left - 6.0f, r.getHeight()),
+        const float left = cx + 10.0f;
+        g.drawText (word, juce::Rectangle<float> (left, r.getY(), r.getRight() - left - 4.0f, r.getHeight()),
                     juce::Justification::centredLeft, false);
     }
 
 private:
+    const juce::String word;
     const Theme::Fonts& fonts;
 };
 
+namespace
+{
+    // The drawer's bars, in order: the timing group, then the amount group.
+    struct BarSpec { const char* caption; const char* const* ids; };
+    const BarSpec barSpecs[] { { "attack", ParamIDs::rangeAttack }, { "release", ParamIDs::rangeRelease },
+                               { "depth", ParamIDs::rangeDepth }, { "focus", ParamIDs::rangeFocus }, { "max cut", ParamIDs::rangeMaxCut } };
+}
+
 RangeShelf::RangeShelf (juce::AudioProcessorValueTreeState& state, const Theme::Fonts& f) : apvts (state), fonts (f)
 {
-    for (int m = 0; m <= kNumModules; ++m)
+    for (int m = 0; m < numTabs; ++m)
     {
-        const bool snap = m == kNumModules;
-        auto* param = apvts.getParameter (snap ? ParamIDs::snapOn : ParamIDs::moduleOn[m]);
+        const bool snap = m == snapTab;
+        auto* param = apvts.getParameter (snap ? ParamIDs::snapOn : ParamIDs::rangeOn[m]);
         jassert (param != nullptr);
         auto& tab = tabs[(size_t) m];
-        tab = std::make_unique<RangeTab> (snap ? "Snap" : ParamRanges::moduleNames[m], snap ? toy::click : toy::module[m], *param);
+        tab = std::make_unique<RangeTab> (snap ? juce::String (names::snap) : ParamRanges::rangeName (m), snap ? toy::click : toy::range (m), *param);
         tab->onSelect = [this, m] { select (selectedRange == m ? -1 : m); };
         addAndMakeVisible (*tab);
     }
     shownEdges.fill (-1.0f);
     updateRangeTexts();
 
-    lock = std::make_unique<LockButton> (fonts);
-    lock->setTooltip ("Locked: this range goes in and lets go as Attack and Release say, like every other locked range. "
-                      "Unlocked: it uses its own attack and release, set with the two bars beside this.");
-    attack = std::make_unique<TimingBar>();
-    attack->setTooltip ("This range's own attack: how quickly a cut goes in here, from 2 to 100 ms. "
-                        "While the range is locked it shows what Attack is set to and cannot be moved.");
-    release = std::make_unique<TimingBar>();
-    release->setTooltip ("This range's own release: how slowly a cut lets go here, from 50 ms to 1.5 s. "
-                         "While the range is locked it shows Release and cannot be moved.");
-    for (auto* c : std::initializer_list<juce::Component*> { lock.get(), attack.get(), release.get() })
-        addChildComponent (c);
-
-    for (auto [label, text] : { std::pair<juce::Label*, const char*> { &attackCaption, "attack" }, { &releaseCaption, "release" } })
+    timingLock = std::make_unique<LockButton> ("timing", fonts);
+    timingLock->setTooltip ("The lock on this range's timing. Locked: the range goes in and lets go as Attack and Release say, like every other locked range. "
+                            "Unlocked: it uses its own attack and release, set with the two bars beside this.");
+    amountLock = std::make_unique<LockButton> ("amount", fonts);
+    amountLock->setTooltip ("The lock on how much this range cuts. Locked: it follows Depth, Focus and Max Cut, like every other locked range. "
+                            "Unlocked: it uses its own depth, focus and max cut, set with the three bars beside this.");
+    static const char* const tips[numBars]
     {
-        label->setText (text, juce::dontSendNotification);
-        label->setFont (fonts.name (11.0f));
-        label->setColour (juce::Label::textColourId, toy::ink);
-        label->setJustificationType (juce::Justification::centredRight);
-        label->setInterceptsMouseClicks (false, false);
+        "This range's own attack: how quickly a cut goes in here, from 2 to 100 ms. "
+        "While the timing is locked it shows what Attack is set to and cannot be moved.",
+        "This range's own release: how slowly a cut lets go here, from 50 ms to 1.5 s. "
+        "While the timing is locked it shows Release and cannot be moved.",
+        "This range's own depth: how much of the excess found here is removed. At 0 this range cuts nothing. "
+        "While the amount is locked it shows Depth and cannot be moved.",
+        "This range's own focus: how narrow a build-up has to be to count here, from Broad to Narrow. "
+        "While the amount is locked it shows Focus and cannot be moved.",
+        "This range's own max cut: the deepest a cut may go here, from 3 to 12 dB. "
+        "While the amount is locked it shows what Max Cut comes to for this range and cannot be moved.",
+    };
+    for (auto* c : std::initializer_list<juce::Component*> { timingLock.get(), amountLock.get() })
+        addChildComponent (c);
+    for (int b = 0; b < numBars; ++b)
+    {
+        bars[(size_t) b] = std::make_unique<RangeBar>();
+        bars[(size_t) b]->setTooltip (tips[b]);
+        addChildComponent (*bars[(size_t) b]);
+        auto& label = captions[(size_t) b];
+        label.setText (barSpecs[b].caption, juce::dontSendNotification);
+        label.setFont (fonts.name (11.0f));
+        label.setColour (juce::Label::textColourId, toy::ink);
+        label.setJustificationType (juce::Justification::centredRight);
+        label.setMinimumHorizontalScale (1.0f);
+        label.setBorderSize ({});
+        label.setInterceptsMouseClicks (false, false);
         addChildComponent (label);
     }
 
@@ -406,12 +438,12 @@ RangeShelf::~RangeShelf() = default;
 
 void RangeShelf::select (int range)
 {
-    range = juce::jlimit (-1, (int) kNumModules, range);
+    range = juce::jlimit (-1, numTabs - 1, range);
     if (range == selectedRange)
         return;
 
     selectedRange = range;
-    for (int m = 0; m <= kNumModules; ++m)
+    for (int m = 0; m < numTabs; ++m)
         tabs[(size_t) m]->setSelected (m == range);
     showControlsFor (range);
     repaint();
@@ -419,7 +451,7 @@ void RangeShelf::select (int range)
         onSelectionChanged (range);
 }
 
-void RangeShelf::setCutting (const std::array<bool, kNumModules + 1>& cutting)
+void RangeShelf::setCutting (const std::array<bool, numTabs>& cutting)
 {
     for (size_t m = 0; m < tabs.size(); ++m)
         tabs[m]->setCutting (cutting[m]);
@@ -427,27 +459,35 @@ void RangeShelf::setCutting (const std::array<bool, kNumModules + 1>& cutting)
 
 void RangeShelf::showControlsFor (int range)
 {
-    lockAttachment.reset();
-    attackAttachment.reset();
-    releaseAttachment.reset();
+    timingLockAttachment.reset();
+    amountLockAttachment.reset();
+    for (auto& a : barAttachments)
+        a.reset();
 
-    const bool timed = range >= 0 && range < kNumModules;
-    for (auto* c : std::initializer_list<juce::Component*> { lock.get(), attack.get(), release.get(), &attackCaption, &releaseCaption })
-        c->setVisible (timed);
+    const bool own = range >= 0 && range < kNumRanges;
+    timingLock->setVisible (own);
+    amountLock->setVisible (own);
+    for (int b = 0; b < numBars; ++b)
+    {
+        bars[(size_t) b]->setVisible (own);
+        captions[(size_t) b].setVisible (own);
+    }
 
-    if (timed)
+    if (own)
     {
         using State = juce::AudioProcessorValueTreeState;
-        lockAttachment = std::make_unique<State::ButtonAttachment> (apvts, ParamIDs::timingLocked[range], *lock);
-        attackAttachment = std::make_unique<State::SliderAttachment> (apvts, ParamIDs::rangeAttack[range], *attack);
-        releaseAttachment = std::make_unique<State::SliderAttachment> (apvts, ParamIDs::rangeRelease[range], *release);
-        attack->adoptTextFunction();
-        release->adoptTextFunction();
-        for (auto [bar, id] : { std::pair<TimingBar*, const char*> { attack.get(), ParamIDs::rangeAttack[range] },
-                                { release.get(), ParamIDs::rangeRelease[range] } })
+        timingLockAttachment = std::make_unique<State::ButtonAttachment> (apvts, ParamIDs::timingLocked[range], *timingLock);
+        amountLockAttachment = std::make_unique<State::ButtonAttachment> (apvts, ParamIDs::amountLocked[range], *amountLock);
+        for (int b = 0; b < numBars; ++b)
+        {
+            const char* id = barSpecs[b].ids[range];
+            auto& bar = *bars[(size_t) b];
+            barAttachments[(size_t) b] = std::make_unique<State::SliderAttachment> (apvts, id, bar);
+            bar.adoptTextFunction();
             if (auto* param = apvts.getParameter (id))
-                bar->setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
-        shownLocked = ! lock->getToggleState();   // so that refresh() sets both bars
+                bar.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
+        }
+        shownLocks = -1;        // so that refresh() sets every bar and caption
         refresh();
     }
     resized();
@@ -458,13 +498,18 @@ double RangeShelf::globalAttackMs() const
     return ParamRanges::attackMsForSpeed (apvts.getRawParameterValue (ParamIDs::speed)->load());
 }
 
+double RangeShelf::globalValue (const char* paramID) const
+{
+    return (double) apvts.getRawParameterValue (paramID)->load();
+}
+
 void RangeShelf::updateRangeTexts()
 {
     // Each tab's frequencies, and its tooltip with them, as the edges are now (as the core uses
     // them). Only when an edge has moved.
-    std::array<float, kNumEdges> raw {};
-    for (int e = 0; e < kNumEdges; ++e)
-        raw[(size_t) e] = apvts.getRawParameterValue (ParamIDs::edges[e])->load();
+    ParamRanges::AllEdges raw {};
+    for (int e = 0; e < ParamIDs::numAllEdges; ++e)
+        raw[(size_t) e] = apvts.getRawParameterValue (ParamIDs::allEdges[e])->load();
     auto used = ParamRanges::edgesAsUsed (raw);
     for (auto& hz : used)
         hz = (float) juce::roundToInt (hz);
@@ -472,22 +517,35 @@ void RangeShelf::updateRangeTexts()
         return;
     shownEdges = used;
 
-    static const char* const tips[kNumModules + 1]
+    // What each range is for, after its name.
+    static const char* const what[numTabs]
     {
-        "Woof: the low end booming on every hit",
-        "Tub: tubby weight just above the bass",
-        "Fog: low mids clouding over when music and effects stack up",
-        "Bark: hard, shouty midrange",
-        "Snap: sharp clicks and pops around 2.5 kHz. Takes the edge off a pop that the rest of the sound does not share, "
+        ": the low end booming on every hit",
+        ": tubby weight just above the bass",
+        ": low mids clouding over when music and effects stack up",
+        ": hard, shouty midrange",
+        ": a narrow peak in the upper mids that keeps coming back, like a ring on one note",
+        ": the same higher up, where a peak that keeps coming back turns piercing",
+        ": sharp clicks and pops around 2.5 kHz. Takes the edge off a pop that the rest of the sound does not share, "
         "and leaves drum hits and steady sounds alone. Works at any level.",
     };
-    static const char* const after[kNumModules] { ".", ". This is where added bass harmonics pile up first.", ".", "." };
-
-    for (int m = 0; m <= kNumModules; ++m)
+    const juce::String lowCap = juce::String (ParamRanges::lowCapDb(), 0) + " dB";
+    const juce::String after[kNumRanges]
     {
-        const bool snap = m == kNumModules;
+        ". Its lower edge can be dragged down to 20 Hz. Under 58 Hz no cut goes deeper than " + lowCap
+            + ", whatever Max Cut says, because a bass note that is held looks the same as build-up there.",
+        ". This is where added bass harmonics pile up first.", ".", ".",
+        ". It waits for a peak to return several times before cutting it, so with a slow attack it takes a few seconds to act and lets passing notes go; "
+        "a faster attack makes it act sooner, on notes as well. While its amount is locked it goes no deeper than two thirds of Max Cut.",
+        ". It waits for a peak to return several times before cutting it, so with a slow attack it takes a few seconds to act and lets passing notes go; "
+        "a faster attack makes it act sooner, on notes as well. While its amount is locked it goes no deeper than two thirds of Max Cut.",
+    };
+
+    for (int m = 0; m < numTabs; ++m)
+    {
+        const bool snap = m == snapTab;
         auto& tab = *tabs[(size_t) m];
-        juce::String tip (tips[m]);
+        juce::String tip = (snap ? juce::String (names::snap) : ParamRanges::rangeName (m)) + what[m];
         if (snap)
         {
             tab.setRangeText ("clicks, 2.5 kHz");
@@ -497,33 +555,33 @@ void RangeShelf::updateRangeTexts()
             const float lo = used[(size_t) m], hi = used[(size_t) m + 1];
             tab.setRangeText (hzRange (lo, hi, "-"));
             tip << ", " << hzRange (lo, hi, " to ") << after[m]
-                << " The handles between the ranges in the band view move its edges.";
+                << " The handles between the ranges in the band view and the graph move its edges.";
         }
         tab.setTooltip (tip + " Its lamp switches it on or off; the dot is red while it is cutting. "
                         "Click the name to work on this range alone"
-                        + (snap ? "." : ", with its own attack and release underneath.") + " Click again for all of them.");
+                        + (snap ? "." : ", with its own controls underneath.") + " Click again for all of them.");
     }
-}
-
-double RangeShelf::globalReleaseMs() const
-{
-    return (double) apvts.getRawParameterValue (ParamIDs::release)->load();
 }
 
 void RangeShelf::refresh()
 {
     updateRangeTexts();
-    if (selectedRange < 0 || selectedRange >= kNumModules)
+    if (selectedRange < 0 || selectedRange >= kNumRanges)
         return;
 
-    const bool locked = lock->getToggleState();
-    attack->showLocked (locked, globalAttackMs());
-    release->showLocked (locked, globalReleaseMs());
-    if (locked != shownLocked)
+    const bool timingLocked = timingLock->getToggleState(), amountLocked = amountLock->getToggleState();
+    const double maxCut = globalValue (ParamIDs::maxCut);
+    const double mains[numBars] { globalAttackMs(), globalValue (ParamIDs::release), globalValue (ParamIDs::depth), globalValue (ParamIDs::sharpness),
+                                  selectedRange < kNumModules ? maxCut : (double) ParamRanges::lockedUpperMaxCut ((float) maxCut) };
+    for (int b = 0; b < numBars; ++b)
+        bars[(size_t) b]->showLocked (b < numTimingBars ? timingLocked : amountLocked, mains[b]);
+
+    const int locks = (timingLocked ? 1 : 0) + (amountLocked ? 2 : 0);
+    if (locks != shownLocks)
     {
-        shownLocked = locked;
-        attackCaption.setColour (juce::Label::textColourId, toy::ink.withAlpha (locked ? 0.55f : 1.0f));
-        releaseCaption.setColour (juce::Label::textColourId, toy::ink.withAlpha (locked ? 0.55f : 1.0f));
+        shownLocks = locks;
+        for (int b = 0; b < numBars; ++b)
+            captions[(size_t) b].setColour (juce::Label::textColourId, toy::ink.withAlpha ((b < numTimingBars ? timingLocked : amountLocked) ? 0.55f : 1.0f));
         repaint();
     }
 }
@@ -535,8 +593,9 @@ juce::Rectangle<int> RangeShelf::drawerBounds() const noexcept
 
 void RangeShelf::resized()
 {
-    // Five tabs of one width along the shelf.
-    constexpr int gap = 8, inset = 10;
+    // Seven tabs of one width along the shelf.
+    const bool narrow = getWidth() < 880;
+    const int gap = narrow ? 5 : 8, inset = narrow ? 8 : 10;
     auto row = getLocalBounds().withHeight (tabHeight + 1).reduced (inset, 0);
     const int n = (int) tabs.size();
     const int w = (row.getWidth() - (n - 1) * gap) / n;
@@ -546,20 +605,39 @@ void RangeShelf::resized()
         row.removeFromLeft (gap);
     }
 
-    // The drawer: the lock, then attack and release, each a name with its bar.
-    auto inner = drawerBounds().reduced (12, 5);
-    lock->setBounds (inner.removeFromLeft (118));
-    inner.removeFromLeft (14);
-    const int captionA = juce::roundToInt (std::ceil (textWidth (attackCaption.getFont(), attackCaption.getText()))) + 8;
-    const int captionR = juce::roundToInt (std::ceil (textWidth (releaseCaption.getFont(), releaseCaption.getText()))) + 8;
-    const int barWidth = juce::jmax (60, (inner.getWidth() - captionA - captionR - 6 - 6 - 14) / 2);
-    attackCaption.setBounds (inner.removeFromLeft (captionA));
-    inner.removeFromLeft (6);
-    attack->setBounds (inner.removeFromLeft (barWidth));
-    inner.removeFromLeft (14);
-    releaseCaption.setBounds (inner.removeFromLeft (captionR));
-    inner.removeFromLeft (6);
-    release->setBounds (inner);
+    // The drawer, in one row: the timing lock with attack and release, a thin rule, then the
+    // amount lock with depth, focus and max cut. Each bar has its name before it; the bars share
+    // what the locks and the names leave, all five the same width.
+    auto inner = drawerBounds().reduced (narrow ? 9 : 12, 5);
+    const auto font = fonts.name (narrow ? 10.0f : 11.0f);
+    const int afterLock = narrow ? 5 : 8, afterCaption = narrow ? 4 : 5, afterBar = narrow ? 7 : 10, betweenGroups = narrow ? 15 : 21;
+    int captionWidth[numBars] {}, fixed = 0;
+    for (int b = 0; b < numBars; ++b)
+    {
+        captions[(size_t) b].setFont (font);
+        captionWidth[b] = juce::roundToInt (std::ceil (textWidth (font, captions[(size_t) b].getText()))) + 2;
+        fixed += captionWidth[b] + afterCaption;
+    }
+    const int lockT = timingLock->widthNeeded(), lockA = amountLock->widthNeeded();
+    fixed += lockT + lockA + 2 * afterLock + betweenGroups + (numBars - 2) * afterBar;
+    const int barWidth = juce::jmax (44, (inner.getWidth() - fixed) / numBars);
+
+    timingLock->setBounds (inner.removeFromLeft (lockT));
+    inner.removeFromLeft (afterLock);
+    for (int b = 0; b < numBars; ++b)
+    {
+        if (b == numTimingBars)
+        {
+            ruleX = (float) inner.getX() + (float) (betweenGroups - afterBar) * 0.5f;
+            inner.removeFromLeft (betweenGroups - afterBar);
+            amountLock->setBounds (inner.removeFromLeft (lockA));
+            inner.removeFromLeft (afterLock);
+        }
+        captions[(size_t) b].setBounds (inner.removeFromLeft (captionWidth[b]));
+        inner.removeFromLeft (afterCaption);
+        bars[(size_t) b]->setBounds (b + 1 < numBars ? inner.removeFromLeft (barWidth) : inner.withWidth (juce::jmin (inner.getWidth(), barWidth + 8)));
+        inner.removeFromLeft (afterBar);
+    }
 }
 
 void RangeShelf::paint (juce::Graphics& g)
@@ -590,15 +668,21 @@ void RangeShelf::paint (juce::Graphics& g)
     {
         g.setFont (fonts.body (11.5f));
         g.setColour (toy::ink.withAlpha (0.62f));
-        g.drawFittedText ("click a range's name to work on it alone and set its own attack and release. its lamp switches it on and off.",
+        g.drawFittedText ("click a range's name to work on it alone and set its own attack, release, depth, focus and max cut. its lamp switches it on and off.",
                           textArea.toNearestInt(), juce::Justification::centredLeft, 2, 0.85f);
     }
-    else if (selectedRange == kNumModules)
+    else if (selectedRange == snapTab)
     {
         g.setFont (fonts.body (11.5f));
         g.setColour (toy::ink.withAlpha (0.8f));
-        g.drawFittedText ("snap works on single clicks, each over in a few milliseconds, so it has no attack or release to set.",
+        g.drawFittedText (juce::String (names::snap).toLowerCase() + " works on single clicks, each over in a few milliseconds, so it has no controls of its own to set.",
                           textArea.toNearestInt(), juce::Justification::centredLeft, 2, 0.85f);
+    }
+    else
+    {
+        // The thin rule between the timing group and the amount group.
+        g.setColour (toy::ink.withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (ruleX - 0.5f, drawer.getY() + 7.0f, 1.0f, drawer.getHeight() - 14.0f));
     }
 }
 

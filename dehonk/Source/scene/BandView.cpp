@@ -12,16 +12,16 @@ namespace
     constexpr float floorDb = -60.0f;
     constexpr float alwaysAtOrBelowDb = -59.9f;   // the Threshold at the bottom: always acting
     constexpr float cutScaleDb = 12.0f;           // depth of the cut lane
-    constexpr float maxCutMinDb = 3.0f, maxCutMaxDb = 12.0f;
-    constexpr float snapLowHz = 1800.0f, snapHighHz = 4000.0f;
+    constexpr float snapLowHz = kSnapLowHz, snapHighHz = kSnapHighHz;
+    constexpr float snapTabHeight = 13.0f;        // Snap's tab, hanging at the top of the bars
     constexpr float gutter = 42.0f;               // left of the plot: the level bar and the Threshold's grip
 
-    int rangeOfHz (float hz, const float* edges) noexcept
+    /** Whether a band is one of the range in focus's (Snap's band lies across other ranges). */
+    bool inRange (float hz, const float* edges, int range) noexcept
     {
-        for (int m = 0; m < kNumModules; ++m)
-            if (hz >= edges[m] && hz < edges[m + 1])
-                return m;
-        return hz >= snapLowHz && hz <= snapHighHz ? kNumModules : -1;
+        if (range == kSnapRange)
+            return hz >= snapLowHz && hz <= snapHighHz;
+        return range >= 0 && range < kNumRanges && hz >= edges[range] && hz < edges[range + 1];
     }
 }
 
@@ -40,26 +40,12 @@ BandView::BandView()
 
 void BandView::setFocus (int range)
 {
-    range = juce::jlimit (-1, (int) kNumModules, range);
+    range = juce::jlimit (-1, (int) kSnapRange, range);
     if (range != focus)
     {
         focus = range;
         repaint();
     }
-}
-
-juce::String BandView::getTooltip()
-{
-    const int at = dragging != noHandle ? dragging : hovered;
-    if (at == thresholdHandle)
-        return "Threshold: De-Honk acts only while the mix is louder than this. Drag it up or down. "
-               "The bar at the left is the level of the whole mix, which is what the Threshold is compared with: "
-               "it turns red once the mix is over the line. At the bottom De-Honk always acts. Shift moves it finely; a double-click puts it back.";
-    if (at == maxCutHandle)
-        return "Max Cut: the deepest any one cut may go. Drag the dashed line up or down, from 3 to 12 dB. A double-click puts it back.";
-    if (at >= 0 && at < kNumEdges)
-        return "The edge between two ranges. Drag it left or right. A double-click puts it back.";
-    return juce::SettableTooltipClient::getTooltip();
 }
 
 void BandView::update (const BandViewState& s, double seconds)
@@ -79,50 +65,6 @@ void BandView::update (const BandViewState& s, double seconds)
     const float prog = s.hasFrame ? s.frame.programDb : -120.0f;
     programme = prog > programme ? prog : juce::jmax (prog, programme - 40.0f * dt);
     repaint();
-}
-
-//==============================================================================
-const BandView::Shaped& BandView::shaped (const juce::String& text, Face face, float size) const
-{
-    for (const auto& s : shapedTexts)
-        if (s.face == face && juce::approximatelyEqual (s.size, size) && s.text == text)
-            return s;
-
-    // The readings ("cut 3.4 dB") change all the time: keep the store small by dropping the oldest.
-    if (shapedTexts.size() >= 48)
-        shapedTexts.erase (shapedTexts.begin(), shapedTexts.begin() + 16);
-
-    Shaped s;
-    s.text = text;
-    s.face = face;
-    s.size = size;
-    const auto font = face == nameFace ? fonts->name (size) : face == valueFace ? fonts->value (size) : fonts->body (size);
-    s.glyphs.addLineOfText (font, text, 0.0f, 0.0f);
-    s.width = juce::GlyphArrangement::getStringWidth (font, text);
-    s.centreToBaseline = (font.getAscent() - font.getDescent()) * 0.5f;
-    s.height = font.getHeight();
-    shapedTexts.push_back (std::move (s));
-    return shapedTexts.back();
-}
-
-void BandView::drawShaped (juce::Graphics& g, const Shaped& s, juce::Rectangle<float> area, bool centred)
-{
-    const float x = centred ? area.getCentreX() - s.width * 0.5f : area.getX();
-    s.glyphs.draw (g, juce::AffineTransform::translation (x, area.getCentreY() + s.centreToBaseline));
-}
-
-void BandView::chip (juce::Graphics& g, const juce::String& text, juce::Point<float> anchor, juce::Colour fill, bool fromLeft) const
-{
-    // A chip of text: a rounded pill with an ink outline. `anchor` is its top right corner, or its
-    // top left one with `fromLeft`.
-    const auto& s = shaped (text, valueFace, 10.5f);
-    const float w = s.width + 16.0f, h = s.height + 8.0f;
-    const juce::Rectangle<float> r (fromLeft ? anchor.x : anchor.x - w, anchor.y, w, h);
-    g.setColour (fill);
-    g.fillRoundedRectangle (r, h * 0.5f);
-    g.setColour (toy::ink);
-    g.drawRoundedRectangle (r, h * 0.5f, toy::outline);
-    drawShaped (g, s, r, true);
 }
 
 //==============================================================================
@@ -148,6 +90,12 @@ juce::Rectangle<float> BandView::meter() const noexcept
 {
     const auto l = levels();
     return { plot().getX() - gutter + 4.0f, l.getY(), 13.0f, l.getHeight() };
+}
+
+juce::Rectangle<float> BandView::snapTab() const noexcept
+{
+    const float x0 = xForHz (snapLowHz), x1 = xForHz (snapHighHz);
+    return { x0, levels().getY(), x1 - x0, snapTabHeight };
 }
 
 float BandView::xForHz (float hz) const noexcept
@@ -181,7 +129,7 @@ int BandView::handleAt (juce::Point<float> at) const noexcept
     const float yThreshold = yForLevel (state.thresholdDb);
 
     // 1. An edge's round handle at the top of its line.
-    for (int e = 0; e < kNumEdges; ++e)
+    for (int e = 0; e < kNumAllEdges; ++e)
         if (at.getDistanceFrom ({ xForHz (state.edgeHz[e]), p.getY() + 2.0f }) < 9.0f)
             return e;
 
@@ -201,7 +149,7 @@ int BandView::handleAt (juce::Point<float> at) const noexcept
     // 4. An edge anywhere along its line.
     int best = noHandle;
     float bestD = 7.0f;
-    for (int e = 0; e < kNumEdges; ++e)
+    for (int e = 0; e < kNumAllEdges; ++e)
     {
         const float d = std::abs (at.x - xForHz (state.edgeHz[e]));
         if (d < bestD) { bestD = d; best = e; }
@@ -209,16 +157,13 @@ int BandView::handleAt (juce::Point<float> at) const noexcept
     return best;
 }
 
-void BandView::setHovered (int handle)
+float BandView::handleValue (int handle) const noexcept
 {
-    if (handle == hovered)
-        return;
-    hovered = handle;
-    setMouseCursor (handle == noHandle ? juce::MouseCursor::NormalCursor
-                    : handle < kNumEdges ? juce::MouseCursor::LeftRightResizeCursor
-                                         : juce::MouseCursor::UpDownResizeCursor);
-    repaint();
+    return handle == thresholdHandle ? state.thresholdDb : handle == maxCutHandle ? state.maxCutDb
+         : handle >= 0 && handle < kNumAllEdges ? state.edgeHz[handle] : 0.0f;
 }
+
+float BandView::maxCutHeightPerDb() const noexcept { return lane().getHeight() / cutScaleDb; }
 
 //==============================================================================
 void BandView::renderBackdrop (float scale)
@@ -257,21 +202,15 @@ void BandView::renderBackdrop (float scale)
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (p.toNearestInt());
 
-        // Each range's stretch, in its colour, and Snap's. The ranges out of focus are paler.
-        for (int m = 0; m < kNumModules; ++m)
+        // Each range's stretch, in its colour. The ranges out of focus are paler.
+        for (int r = 0; r < kNumRanges; ++r)
         {
-            const float x0 = xForHz (state.edgeHz[m]), x1 = xForHz (state.edgeHz[m + 1]);
+            const float x0 = xForHz (state.edgeHz[r]), x1 = xForHz (state.edgeHz[r + 1]);
             if (x1 <= x0)
                 continue;
-            const bool on = state.moduleOn[m] && ! asleep;
-            const float alpha = (on ? 0.38f : 0.16f) * (inFocus (m) ? 1.0f : 0.35f);
-            g.setColour ((on ? toy::module[m] : toy::grey).withAlpha (alpha));
-            g.fillRect (juce::Rectangle<float> (x0, p.getY(), x1 - x0, p.getHeight()));
-        }
-        {
-            const float x0 = xForHz (snapLowHz), x1 = xForHz (snapHighHz);
-            const bool on = state.snapOn && ! asleep;
-            g.setColour ((on ? toy::click : toy::grey).withAlpha ((on ? 0.38f : 0.10f) * (inFocus (kNumModules) ? 1.0f : 0.35f)));
+            const bool on = state.rangeOn[r] && ! asleep;
+            const float alpha = (on ? 0.38f : 0.16f) * (inFocus (r) ? 1.0f : 0.35f);
+            g.setColour ((on ? toy::range (r) : toy::grey).withAlpha (alpha));
             g.fillRect (juce::Rectangle<float> (x0, p.getY(), x1 - x0, p.getHeight()));
         }
 
@@ -285,7 +224,7 @@ void BandView::renderBackdrop (float scale)
     // over the bars at every picture (see paint), so that a cut hanging in the lane never covers one.
     nameAreas.clear();
     names.clear();
-    auto drawName = [&] (const char* text, juce::Rectangle<float> area, bool on, bool focused)
+    auto drawName = [&] (const juce::String& text, juce::Rectangle<float> area, bool on, bool focused)
     {
         const auto& name = shaped (text, nameFace, 9.5f);
         if (name.width > area.getWidth())
@@ -293,24 +232,42 @@ void BandView::renderBackdrop (float scale)
         names.push_back ({ text, area, (on && ! asleep ? 0.85f : 0.35f) * (focused ? 1.0f : 0.5f) });
         nameAreas.add (area.withWidth (name.width).expanded (4.0f, 2.0f).getSmallestIntegerContainer());
     };
-    static const char* const rangeNames[kNumModules] = { "woof", "tub", "fog", "bark" };
-    for (int m = 0; m < kNumModules; ++m)
+    for (int r = 0; r < kNumRanges; ++r)
     {
-        const float x0 = xForHz (state.edgeHz[m]), x1 = xForHz (state.edgeHz[m + 1]);
-        drawName (rangeNames[m], juce::Rectangle<float> (x0 + 12.0f, p.getY() + 3.0f, x1 - x0 - 14.0f, 12.0f), state.moduleOn[m], inFocus (m));
+        const float x0 = xForHz (state.edgeHz[r]), x1 = xForHz (state.edgeHz[r + 1]);
+        drawName (rangeLabel (r), juce::Rectangle<float> (x0 + 12.0f, p.getY() + 3.0f, x1 - x0 - 14.0f, 12.0f), state.rangeOn[r], inFocus (r));
     }
-    drawName ("snap", juce::Rectangle<float> (xForHz (snapLowHz) + 8.0f, p.getY() + 3.0f, xForHz (snapHighHz) - xForHz (snapLowHz) - 10.0f, 12.0f),
-              state.snapOn, inFocus (kNumModules));
 
-    // Frequency marks under the plot.
-    for (const auto& mark : { std::pair<float, const char*> { 50.0f, "50" }, { 100.0f, "100" }, { 200.0f, "200" }, { 500.0f, "500" },
-                              { 1000.0f, "1k" }, { 2000.0f, "2k" }, { 4000.0f, "4k" } })
+    // Snap's tab: its band lies across other ranges, so it has no stretch of its own. It hangs at
+    // the top of the bars, over the band Snap listens to.
+    {
+        const auto tab = snapTab();
+        const bool on = state.snapOn && ! asleep, mine = inFocus (kSnapRange);
+        juce::Path shape;
+        shape.addRoundedRectangle (tab.getX(), tab.getY(), tab.getWidth(), tab.getHeight(), 5.0f, 5.0f, false, false, true, true);
+        g.setColour ((on ? toy::click : toy::grey.interpolatedWith (toy::paper, 0.4f)).withAlpha (mine ? 0.95f : 0.4f));
+        g.fillPath (shape);
+        g.setColour (toy::ink.withAlpha ((on ? 0.8f : 0.4f) * (mine ? 1.0f : 0.5f)));
+        g.strokePath (shape, juce::PathStrokeType (1.0f));
+        const auto& text = shaped (rangeLabel (kSnapRange), nameFace, 8.5f);
+        if (text.width < tab.getWidth() - 4.0f)
+        {
+            g.setColour (toy::ink.withAlpha ((on ? 0.9f : 0.45f) * (mine ? 1.0f : 0.55f)));
+            drawShaped (g, text, tab.withTrimmedBottom (1.0f), true);
+        }
+    }
+
+    // Frequency marks under the plot; the first is kept inside its width.
+    for (const auto& mark : { std::pair<float, const char*> { 20.0f, "20" }, { 50.0f, "50" }, { 100.0f, "100" }, { 200.0f, "200" }, { 500.0f, "500" },
+                              { 1000.0f, "1k" }, { 2000.0f, "2k" }, { 5000.0f, "5k" } })
     {
         const float x = xForHz (mark.first);
+        const auto& text = shaped (mark.second, bodyFace, 9.5f);
         g.setColour (toy::ink.withAlpha (0.25f));
         g.fillRect (juce::Rectangle<float> (x - 0.5f, p.getBottom(), 1.0f, 4.0f));
         g.setColour (toy::ink.withAlpha (0.7f));
-        drawShaped (g, shaped (mark.second, bodyFace, 9.5f), juce::Rectangle<float> (x - 20.0f, p.getBottom() + 4.0f, 40.0f, 11.0f), true);
+        const float left = juce::jlimit (p.getX(), p.getRight() - text.width, x - text.width * 0.5f);
+        drawShaped (g, text, juce::Rectangle<float> (left, p.getBottom() + 4.0f, text.width, 11.0f), false);
     }
 
     // The level bar's well and its name.
@@ -337,8 +294,8 @@ void BandView::paint (juce::Graphics& g)
     const float scale = juce::jlimit (1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     BackdropKey key {};
     size_t i = 0;
-    for (int e = 0; e < kNumEdges; ++e)   key[i++] = state.edgeHz[e];
-    for (int m = 0; m < kNumModules; ++m) key[i++] = state.moduleOn[m] ? 1.0f : 0.0f;
+    for (int e = 0; e < kNumAllEdges; ++e) key[i++] = state.edgeHz[e];
+    for (int r = 0; r < kNumRanges; ++r)   key[i++] = state.rangeOn[r] ? 1.0f : 0.0f;
     key[i++] = state.snapOn ? 1.0f : 0.0f;
     key[i++] = state.bypass ? 1.0f : 0.0f;
     key[i++] = (float) focus;
@@ -382,7 +339,7 @@ void BandView::paintMoving (juce::Graphics& g)
     const auto cutLane = lane();
     const auto lev = levels();
     const bool asleep = state.bypass;
-    const int hot = dragging != noHandle ? dragging : hovered;
+    const int hot = hotHandle();
 
     {
         juce::Graphics::ScopedSaveState clip (g);
@@ -390,17 +347,23 @@ void BandView::paintMoving (juce::Graphics& g)
 
         // The bars. Blue: going out. Red: taken out. Each colour is gathered into one shape and
         // filled once, which costs far less than a hundred small fills.
+        // (The bands are a semitone apart. One that is not being analysed reads as silence and has
+        // no bar: the lowest octave unless Woof reaches under 45 Hz, and everything above about
+        // 2.6 kHz unless an upper range is on. The few above the top of the axis are left out.)
         const int n = juce::jlimit (0, kMaxBands, state.frame.numBands);
-        const float step = n > 1 ? (xForHz (state.frame.bandHz[n - 1]) - xForHz (state.frame.bandHz[0])) / (float) (n - 1) : 6.0f;
+        const float step = xForHz (1000.0f * std::pow (2.0f, 1.0f / (float) kBandsPerOctave)) - xForHz (1000.0f);
         const float barW = juce::jmax (2.0f, step * 0.74f);
+        const float axisTopHz = hzForX (p.getRight());
         juce::Path blue, pale, red, faintRed, voice;
         for (int k = 0; k < n; ++k)
         {
+            if (state.frame.bandHz[k] > axisTopHz)
+                break;
             const float x = xForHz (state.frame.bandHz[k]) - barW * 0.5f;
             const float yIn = yForLevel (level[k]), yOut = yForLevel (level[k] - cut[k]);
             if (lev.getBottom() - yIn < 1.0f)
                 continue;
-            const bool mine = focus < 0 || rangeOfHz (state.frame.bandHz[k], state.edgeHz) == focus;
+            const bool mine = focus < 0 || inRange (state.frame.bandHz[k], state.edgeHz, focus);
             (mine ? blue : pale).addRoundedRectangle (x, yOut, barW, lev.getBottom() - yOut + barW, barW * 0.5f);
             if (cut[k] > 0.05f && ! asleep)
             {
@@ -443,7 +406,7 @@ void BandView::paintMoving (juce::Graphics& g)
         {
             const float x0 = xForHz (snapLowHz) + 4.0f, x1 = xForHz (snapHighHz) - 4.0f;
             const float drop = cutLane.getHeight() * juce::jlimit (0.0f, 1.0f, clickHeld / cutScaleDb);
-            g.setColour (toy::jacketRed.withAlpha (inFocus (kNumModules) ? 0.88f : 0.45f));
+            g.setColour (toy::jacketRed.withAlpha (inFocus (kSnapRange) ? 0.88f : 0.45f));
             g.fillRoundedRectangle (x0, cutLane.getY() - 8.0f, x1 - x0, drop + 8.0f, 6.0f);
         }
     }
@@ -461,7 +424,7 @@ void BandView::paintMoving (juce::Graphics& g)
             const float x = xForHz (state.frame.bandHz[k]);
             covered = cut[k] > 0.05f && ! asleep && x > patch.getX() - 4.0f && x < patch.getRight() + 4.0f;
         }
-        if (clickHeld > 0.05f && ! asleep && patch.getX() >= xForHz (snapLowHz))
+        if (clickHeld > 0.05f && ! asleep && patch.getRight() >= xForHz (snapLowHz) && patch.getX() <= xForHz (snapHighHz))
             covered = true;
         if (covered)
         {
@@ -484,12 +447,40 @@ void BandView::paintMoving (juce::Graphics& g)
             for (const auto& area : nameAreas)
                 g.excludeClipRegion (area);
             g.setColour (toy::ink.withAlpha (asleep ? 0.3f : (hotCap ? 1.0f : 0.6f)));
-            // Dashes of 4 with gaps of 3, as rectangles filled together.
+            // Dashes of 4 with gaps of 3, as rectangles filled together. Where a range has a limit
+            // of its own (its own Max Cut, an upper range's share of Max Cut, the 3 dB under
+            // 58 Hz) the line steps to it, with a faint upright joining the two depths.
             const float thick = hotCap ? 1.6f : 1.0f;
-            juce::RectangleList<float> dashes;
-            for (float x = p.getX(); x < p.getRight() - 20.0f; x += 7.0f)
-                dashes.addWithoutMerging ({ x, yCap - thick * 0.5f, juce::jmin (4.0f, p.getRight() - 20.0f - x), thick });
+            const auto yFor = [&] (float db) { return cutLane.getY() + cutLane.getHeight() * juce::jlimit (0.0f, 1.0f, db / cutScaleDb); };
+            juce::RectangleList<float> dashes, joins;
+            const auto runs = capRuns (state, p.getX(), p.getRight() - 20.0f);
+            for (size_t r = 0; r < runs.size(); ++r)
+            {
+                const float y = yFor (runs[r].db);
+                for (float x = p.getX() + 7.0f * std::ceil ((runs[r].x0 - p.getX()) / 7.0f); x < runs[r].x1; x += 7.0f)
+                    dashes.addWithoutMerging ({ x, y - thick * 0.5f, juce::jmin (4.0f, runs[r].x1 - x), thick });
+                if (r > 0)
+                {
+                    const float before = yFor (runs[r - 1].db);
+                    joins.addWithoutMerging ({ runs[r].x0 - 0.5f, juce::jmin (before, y), 1.0f, std::abs (before - y) });
+                }
+            }
             g.fillRectList (dashes);
+            g.setColour (toy::ink.withAlpha (asleep ? 0.15f : 0.3f));
+            g.fillRectList (joins);
+            // The limit under 58 Hz says what it is, where there is room for it.
+            // (At the right-hand end of that stretch of the line, clear of the range's name.)
+            if (lowCapShows (state))
+            {
+                const float x0 = xForHz (state.edgeHz[0]), x1 = xForHz (kLowCapBelowHz);
+                const auto& text = shaped (juce::String (state.lowCapDb, 0) + " dB", bodyFace, 8.5f);
+                const juce::Rectangle<float> area (x1 - text.width - 5.0f, yFor (state.lowCapDb) + 1.5f, text.width, 11.0f);
+                if (area.getX() > x0 + 4.0f && ! nameAreas.intersectsRectangle (area.expanded (3.0f, 0.0f).getSmallestIntegerContainer()))
+                {
+                    g.setColour (toy::ink.withAlpha (asleep ? 0.35f : 0.75f));
+                    drawShaped (g, text, area, false);
+                }
+            }
         }
         const auto grip = juce::Rectangle<float> (18.0f, hotCap ? 11.0f : 9.0f).withCentre ({ p.getRight() - 11.0f, yCap });
         g.setColour (hotCap ? toy::sunYellow : toy::paper);
@@ -515,7 +506,7 @@ void BandView::paintMoving (juce::Graphics& g)
     }
 
     // The edges: a line with a round handle at the top.
-    for (int e = 0; e < kNumEdges; ++e)
+    for (int e = 0; e < kNumAllEdges; ++e)
     {
         const float x = xForHz (state.edgeHz[e]);
         const bool hotEdge = e == hot;
@@ -575,7 +566,7 @@ void BandView::paintMoving (juce::Graphics& g)
     {
         chip (g, "max cut " + juce::String (state.maxCutDb, 1) + " dB", { p.getRight() - 26.0f, juce::jmin (yCap + 5.0f, lev.getY() - 2.0f) }, toy::sunYellow);
     }
-    else if (hot >= 0 && hot < kNumEdges)
+    else if (hot >= 0 && hot < kNumAllEdges)
     {
         const float hz = state.edgeHz[hot], x = xForHz (hz);
         const auto text = hz >= 1000.0f ? juce::String (hz / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz";
@@ -591,91 +582,10 @@ void BandView::paintMoving (juce::Graphics& g)
     const juce::Point<float> at (p.getRight() - 6.0f, lev.getBottom() - 25.0f);
     if (asleep)
         chip (g, "bypassed", at, toy::grey);
-    else if (state.diff)
-        chip (g, "hearing: untreated", at, toy::sunYellow);
-    else if (state.soloHonk)
-        chip (g, "hearing: delta (removed only)", at, toy::sunYellow);
+    else if (state.diff || state.soloHonk)
+        chip (g, hearingText (state), at, toy::sunYellow);
     else
         chip (g, "cut " + juce::String (deepest, 1) + " dB", at, deepest > 0.5f ? toy::pink : toy::paper);
-}
-
-//==============================================================================
-void BandView::mouseMove (const juce::MouseEvent& e)
-{
-    setHovered (handleAt (e.position));
-}
-
-void BandView::mouseExit (const juce::MouseEvent&)
-{
-    if (dragging == noHandle)
-        setHovered (noHandle);
-}
-
-void BandView::mouseDown (const juce::MouseEvent& e)
-{
-    if (e.mods.isPopupMenu())
-        return;
-    draggedSinceDown = false;
-    dragging = handleAt (e.position);
-    // A handle is moved from where it was: by how far the pointer has gone since the press, not
-    // to the pointer. With Shift (or cmd/ctrl) held it moves a tenth as far.
-    dragFrom = e.position;
-    dragValue = dragging == thresholdHandle ? state.thresholdDb : dragging == maxCutHandle ? state.maxCutDb
-              : dragging >= 0 && dragging < kNumEdges ? state.edgeHz[dragging] : 0.0f;
-    if (dragging != noHandle && onHandleDragStarted != nullptr)
-        onHandleDragStarted (dragging);
-    repaint();
-}
-
-void BandView::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging == noHandle || onHandleDragged == nullptr)
-        return;
-    // A press that has not moved changes nothing (a double-click must not nudge the handle first).
-    if (! draggedSinceDown && e.getDistanceFromDragStart() < 2)
-        return;
-    draggedSinceDown = true;
-
-    // Each stretch of the drag is added to where the handle had got to, at the rate in force
-    // for that stretch, so pressing or letting go of the modifier half-way does not make it jump.
-    const bool fine = e.mods.isShiftDown() || e.mods.isCommandDown();
-    const auto moved = (e.position - dragFrom) * (fine ? 0.1f : 1.0f);
-    dragFrom = e.position;
-    if (dragging < kNumEdges)
-    {
-        // Along a logarithmic axis: the same distance is the same ratio wherever it starts.
-        const float x = xForHz (dragValue) + moved.x;
-        dragValue = juce::jlimit (kEdgeMinHz[dragging], kEdgeMaxHz[dragging], hzForX (x));
-        onHandleDragged (dragging, dragValue);
-    }
-    else if (dragging == thresholdHandle)
-    {
-        const auto l = levels();
-        dragValue = juce::jlimit (floorDb, 0.0f, dragValue + floorDb * moved.y / juce::jmax (1.0f, l.getHeight()));
-        onHandleDragged (dragging, std::round (dragValue * 10.0f) / 10.0f);
-    }
-    else if (dragging == maxCutHandle)
-    {
-        const auto l = lane();
-        dragValue = juce::jlimit (maxCutMinDb, maxCutMaxDb, dragValue + cutScaleDb * moved.y / juce::jmax (1.0f, l.getHeight()));
-        onHandleDragged (dragging, std::round (dragValue * 10.0f) / 10.0f);
-    }
-}
-
-void BandView::mouseUp (const juce::MouseEvent& e)
-{
-    if (dragging != noHandle && onHandleDragEnded != nullptr)
-        onHandleDragEnded (dragging);
-    dragging = noHandle;
-    hovered = -2;       // so the cursor and the highlight are set again for where the pointer is now
-    setHovered (getLocalBounds().toFloat().contains (e.position) ? handleAt (e.position) : (int) noHandle);
-}
-
-void BandView::mouseDoubleClick (const juce::MouseEvent& e)
-{
-    const int handle = handleAt (e.position);
-    if (handle != noHandle && onHandleReset != nullptr)
-        onHandleReset (handle);
 }
 
 } // namespace dehonk::scene

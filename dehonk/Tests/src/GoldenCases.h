@@ -23,8 +23,34 @@
 #include <string>
 #include <vector>
 
+#ifndef DEHONK_GOLDEN_LEGACY_VIEW
+ #define DEHONK_GOLDEN_LEGACY_VIEW 0
+#endif
+
 namespace golden
 {
+
+/** Set before running to render every case at Detection Steady (dehonk_golden --steady): the
+    proof that a change leaves Steady as it was, as well as Fast. Cores from before Detection
+    have no such field and ignore it. */
+inline bool allSteady = false;
+
+template <typename P>
+inline void steadyParams (P& p)
+{
+    if constexpr (requires { p.detection; })
+        if (allSteady)
+            p.detection = dehonk::Detection::steady;
+}
+
+/** The older cores had 73 bands, E1 to E7, in arrays of 80, and bells on bands 6 to 70 of them.
+    The current core has those 73 as bands kLegacyFirstBand onwards, among more. With
+    DEHONK_GOLDEN_LEGACY_VIEW the hashes are taken on the 73, laid out as they were, so that they
+    can be set against an older core's: the band count as 73, each per-band array as 80 values
+    (the 73, then zeros), and the fixed cuts of the "static_cuts" case on the same bands (the
+    older cores ignored a fixed cut outside bands 6 to 70; the current one has bells there too,
+    so the case leaves those out). */
+inline constexpr int kOldBands = 73, kOldArray = 80, kOldFirstBell = 6, kOldLastBell = 70;
 
 struct Result
 {
@@ -47,6 +73,26 @@ struct Hasher
     void f (float v) { bytes (&v, sizeof v); }
     void i (std::int64_t v) { bytes (&v, sizeof v); }
 };
+
+template <typename F>
+inline void hashBands (Hasher& h, const F& f)
+{
+#if DEHONK_GOLDEN_LEGACY_VIEW
+    float level[kOldArray] {}, cut[kOldArray] {};
+    for (int k = 0; k < kOldBands; ++k)
+    {
+        level[k] = f.levelDb[dehonk::kLegacyFirstBand + k];
+        cut[k] = f.cutDb[dehonk::kLegacyFirstBand + k];
+    }
+    h.i (kOldBands);
+    h.bytes (level, sizeof level);
+    h.bytes (cut, sizeof cut);
+#else
+    h.i (f.numBands);
+    h.bytes (f.levelDb, sizeof f.levelDb);
+    h.bytes (f.cutDb, sizeof f.cutDb);
+#endif
+}
 
 /** Deterministic noise. */
 struct Noise
@@ -264,13 +310,19 @@ inline std::uint64_t run (const Case& cs, double sr, int nch, double seconds, co
     dehonk::Params p = cs.params;
     if (compat)
         compatParams (p, sr);
+    steadyParams (p);
     core.setParams (p);
     core.reset();
     float staticCut[dehonk::kMaxBands] {};
     if (cs.staticCuts)
     {
+#if DEHONK_GOLDEN_LEGACY_VIEW
+        for (int k = kOldFirstBell; k <= kOldLastBell; ++k)
+            staticCut[dehonk::kLegacyFirstBand + k] = (k % 9 == 4) ? 3.0f + (float) (k % 5) : 0.0f;
+#else
         for (int k = 0; k < core.numBands(); ++k)
             staticCut[k] = (k % 9 == 4) ? 3.0f + (float) (k % 5) : 0.0f;
+#endif
         core.debugSetStaticCuts (staticCut);
     }
 
@@ -336,9 +388,7 @@ inline std::uint64_t run (const Case& cs, double sr, int nch, double seconds, co
 
         const auto& f = core.displayFrame();
         h.i (core.frameCounter());
-        h.i (f.numBands);
-        h.bytes (f.levelDb, sizeof f.levelDb);
-        h.bytes (f.cutDb, sizeof f.cutDb);
+        hashBands (h, f);
         h.f (f.totalCutDb);
         h.bytes (f.moduleCutDb, sizeof f.moduleCutDb);
         h.f (f.snapCutDb);

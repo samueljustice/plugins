@@ -4,6 +4,7 @@
 
 #include "DeHonkCore.h"
 #include "PresetManager.h"
+#include "ViewChoice.h"
 
 #include <array>
 #include <atomic>
@@ -73,14 +74,28 @@ public:
     PresetManager& getPresetManager() noexcept { return presetManager; }
 
     /** Listening tools (SPEC 4.1). Not parameters: never automated, saved or recalled as on. */
-    void setSoloHonk (bool on) noexcept { soloHonk.store (on); }
+    void setSoloHonk (bool on) noexcept
+    {
+        if (! on)
+            soloRange.store (dehonk::kSoloAll);     // Delta off: the next time it is the whole of it again
+        soloHonk.store (on);
+    }
     bool isSoloHonk() const noexcept { return soloHonk.load(); }
+    /** While Delta is on: all of what is removed (dehonk::kSoloAll), or only what one range
+        removes (0 to dehonk::kNumRanges - 1, or dehonk::kSoloSnap). Like Delta itself it is a way
+        of listening: not a parameter, never saved, and back to all whenever Delta goes off or a
+        state is restored. It is only kept while Delta is on. */
+    void setSoloRange (int range) noexcept
+    {
+        soloRange.store (isSoloHonk() && range >= 0 && range <= dehonk::kSoloSnap ? range : dehonk::kSoloAll);
+    }
+    int getSoloRange() const noexcept { return isSoloHonk() ? soloRange.load() : dehonk::kSoloAll; }
     void setDiff (bool on) noexcept { diff.store (on); }
     bool isDiff() const noexcept { return diff.load(); }
 
     /** The editor says when it is showing (open and not hidden or minimised); the audio thread
         writes display frames only while one is. Calls must be balanced. */
-    void setEditorOpen (bool open) noexcept;
+    void setEditorOpen (bool open);
 
     /** Where one reader of the display frames has got to. Every window (or anything else that
         shows the frames) keeps its own, so that each sees every frame however many are open. */
@@ -100,6 +115,21 @@ public:
     /** The same with a reader of the processor's own (for tools with a single reader). */
     bool popLatestDisplayFrame (dehonk::DisplayFrame& latest, bool paced = false) noexcept { return popLatestDisplayFrame (ownReader, latest, paced); }
 
+    /** The mix going in, for the graph's spectrum: the newest `numSamples` samples of the main
+        input's channels summed to one (oldest first; silence where there are not that many yet).
+        Returns how many samples have been written in all, so a reader can tell whether anything
+        new has arrived. Written only while a window is showing the graph; whatever was written
+        before the last time that began is given as silence, so that a reader never takes old
+        sound for new. Message thread, any number of readers. */
+    std::uint64_t readInputTail (float* dest, int numSamples) const noexcept;
+    static constexpr int inputRingSize = 1 << 16;
+
+    /** Which picture the window shows (ViewChoice::pond or graph). Saved with the state; not a
+        parameter. setView is for the window's switch: it also tells the host the state has changed
+        and remembers the choice for new instances. Message thread. */
+    ViewChoice::View getView() const noexcept { return static_cast<ViewChoice::View> (view.load (std::memory_order_relaxed)); }
+    void setView (ViewChoice::View);
+
     /** The Impact Guard amount its switch goes back to when it is switched on again (percent; the
         switch sets the amount to 0 for off). Kept here so it outlives the editor; not saved. */
     void setGuardAmountMemory (float percent) noexcept { guardAmountMemory.store (percent, std::memory_order_relaxed); }
@@ -109,9 +139,10 @@ public:
     bool isSidechainConnected() const noexcept { return sidechainConnected.load (std::memory_order_relaxed); }
 
     /** 1: the first test build. 2: Link is a mode (linkMode) and not a percentage (link); the
-        dialogue sidechain, each range's own timing and Detection are there. An older state is brought up to
-        date when it is restored (migrateState). */
-    static constexpr int stateVersion = 2;
+        dialogue sidechain, each range's own timing and Detection are there. 3: the two upper
+        ranges and each range's own amount are there, and the lowest edge may be under 45 Hz. An
+        older state is brought up to date when it is restored (migrateState). */
+    static constexpr int stateVersion = 3;
     static constexpr int displayFifoSize = 64;
     static constexpr double displayFramesPerSecond = 60.0;
 
@@ -121,6 +152,7 @@ private:
     void render (juce::AudioBuffer<float>& buffer, bool hostBypassed) noexcept;
     void handlePendingReset (bool bypassed) noexcept;
     void pushDisplayFrame (int numSamples) noexcept;
+    void pushInput (const juce::AudioBuffer<float>&, int numChannels, int numSamples) noexcept;
     void collectClick() noexcept;
     dehonk::Params readParams (bool bypassed) const noexcept;
     void migrateState (juce::ValueTree& state) const;
@@ -145,9 +177,14 @@ private:
     std::atomic<float>* linkModeValue = nullptr;
     std::atomic<float>* dialogueValue = nullptr;
     std::atomic<float>* dialogueAmountValue = nullptr;
-    std::array<std::atomic<float>*, dehonk::kNumModules> timingLockedValues {};
-    std::array<std::atomic<float>*, dehonk::kNumModules> rangeAttackValues {};
-    std::array<std::atomic<float>*, dehonk::kNumModules> rangeReleaseValues {};
+    std::array<std::atomic<float>*, dehonk::kNumUpper> upperOnValues {}, upperEdgeValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> timingLockedValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> rangeAttackValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> rangeReleaseValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> amountLockedValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> rangeDepthValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> rangeFocusValues {};
+    std::array<std::atomic<float>*, dehonk::kNumRanges> rangeMaxCutValues {};
     std::atomic<float>* detectionValue = nullptr;
     std::atomic<float>* lookaheadValue = nullptr;
     std::atomic<float>* mixValue = nullptr;
@@ -166,6 +203,7 @@ private:
     std::atomic<int> displayBurst { 1 };     // how many display frames one host buffer makes
     std::atomic<float> guardAmountMemory { 100.0f };
     std::atomic<bool> soloHonk { false };
+    std::atomic<int> soloRange { dehonk::kSoloAll };
     std::atomic<bool> diff { false };
 
     // Reset requests from reset(), handled on the audio thread (see handlePendingReset()).
@@ -203,6 +241,20 @@ private:
     static constexpr int clickPieceSamples = 16;
     std::uint32_t clickFrameSeen = 0;
     float clickHeldDb = 0.0f;
+
+    // The summed input for the graph's spectrum, audio thread -> message thread: a ring written
+    // by the audio thread only, each sample an atomic word so that a reader overlapping the writer
+    // is not a data race. A reader takes the newest stretch, far behind where the writer is.
+    // The ring is made on the message thread when a window first shows (an instance that never
+    // opens one does not carry it) and is kept until the processor goes; the audio thread only
+    // ever reads the pointer. It is written only while a window is showing the graph.
+    void makeInputRing();
+    std::atomic<std::atomic<float>*> inputRing { nullptr };
+    std::atomic<std::uint64_t> inputWritten { 0 };
+    std::atomic<std::uint64_t> inputFreshFrom { 0 };   // what was written before this count is from an earlier spell of writing
+    bool inputWasWritten = false;                       // audio thread: the last block was written to the ring
+
+    std::atomic<int> view { ViewChoice::pond };
 
     std::atomic<bool> latencyDirty { false };
     std::atomic<bool> programDisplayDirty { false };

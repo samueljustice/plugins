@@ -29,7 +29,8 @@ struct SceneInput
     float guardAmount = 1.0f;                   // the Impact Guard control, 0..1 (0 = off)
     bool soloHonk = false, diff = false, bypass = false;
     bool calm = false;                          // true: no walking or chasing; the picture holds still
-    int focusModule = -1;                       // the range in focus: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 Snap; -1 none.
+    float upperEdgeHz[kNumUpper] { 3000.0f, 6000.0f };   // the upper edges of the two upper ranges
+    int focusModule = -1;                       // the range in focus: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 Snap, 5 and 6 the two upper ranges; -1 none.
                                                 // With one in focus only its creatures move; the rest hold still, faded back.
     float axisLeft = 0.0f, axisRight = 1.0f;    // where the frequency axis starts and ends across the picture (0..1): the
                                                 // span of the band view's plot, so that the trees and posts stand over its handles

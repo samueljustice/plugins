@@ -70,6 +70,7 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
 private:
+    bool compact() const noexcept { return getWidth() < 118; }   // seven tabs in a narrow window
     juce::Rectangle<float> lampBounds() const noexcept;
     bool overLamp (juce::Point<float>) const noexcept;
     void toggle();
@@ -83,13 +84,15 @@ private:
 };
 
 //==============================================================================
-/** The shelf: the five range tabs standing on a line under the band view, and under the line a
-    drawer with the selected range's own controls: a lock, and its attack and release. Locked, the
-    range follows Attack and Release, and the two bars are greyed and show what those come to;
-    unlocked, they are the range's own. With nothing selected the drawer says what a click does.
+/** The shelf: the seven range tabs standing on a line under the picture, and under the line a
+    drawer with the selected range's own controls in two groups, each behind a lock: its timing
+    (attack and release) and its amount (depth, focus and max cut). Locked, a group follows the
+    main knobs, and its bars are greyed and show what those come to; unlocked, they are the
+    range's own. With nothing selected the drawer says what a click does.
 
     Selecting is the shelf's own state, not a parameter. onSelectionChanged says which range is
-    selected: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 Snap, -1 none. */
+    selected: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 and 5 the two upper ranges, 6 Snap
+    (RangeShelf::snapTab), -1 none. */
 class RangeShelf : public juce::Component
 {
 public:
@@ -101,12 +104,14 @@ public:
     int selection() const noexcept { return selectedRange; }
     void select (int range);
 
-    /** Which ranges are cutting now (the four ranges, then Snap). Cheap: a tab repaints only when
-        its own lamp changes. */
-    void setCutting (const std::array<bool, dehonk::kNumModules + 1>&);
+    static constexpr int numTabs = dehonk::kNumRanges + 1, snapTab = dehonk::kNumRanges;
 
-    /** Call a few times a second: brings the greyed bars of a locked range up to date with Attack
-        and Release, and each tab's frequencies up to date with the edges. */
+    /** Which ranges are cutting now (the six ranges, then Snap). Cheap: a tab repaints only when
+        its own lamp changes. */
+    void setCutting (const std::array<bool, numTabs>&);
+
+    /** Call a few times a second: brings the greyed bars of a locked group up to date with the
+        main knobs, and each tab's frequencies up to date with the edges. */
     void refresh();
 
     static constexpr int tabHeight = 40, drawerHeight = 36;
@@ -117,28 +122,31 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    class TimingBar;
+    class RangeBar;
     class LockButton;
 
     void showControlsFor (int range);
     juce::Rectangle<int> drawerBounds() const noexcept;
     double globalAttackMs() const;
-    double globalReleaseMs() const;
+    double globalValue (const char* paramID) const;
     void updateRangeTexts();
 
     juce::AudioProcessorValueTreeState& apvts;
     const Theme::Fonts& fonts;
-    std::array<std::unique_ptr<RangeTab>, dehonk::kNumModules + 1> tabs;
+    std::array<std::unique_ptr<RangeTab>, numTabs> tabs;
     int selectedRange = -1;
 
-    std::unique_ptr<LockButton> lock;
-    std::unique_ptr<TimingBar> attack, release;
-    juce::Label attackCaption, releaseCaption;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> lockAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attackAttachment, releaseAttachment;
-    juce::String shownAttack, shownRelease;
-    std::array<float, dehonk::kNumEdges> shownEdges {};
-    bool shownLocked = true;
+    // The drawer: the timing lock with attack and release, then the amount lock with depth, focus
+    // and max cut.
+    static constexpr int numBars = 5, numTimingBars = 2;
+    std::unique_ptr<LockButton> timingLock, amountLock;
+    std::array<std::unique_ptr<RangeBar>, numBars> bars;
+    std::array<juce::Label, numBars> captions;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> timingLockAttachment, amountLockAttachment;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, numBars> barAttachments;
+    std::array<float, (size_t) dehonk::kNumRanges + 1> shownEdges {};
+    int shownLocks = -1;         // which of the two locks were shut when the captions were last coloured
+    float ruleX = 0.0f;          // the thin rule between the two groups
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RangeShelf)
 };
