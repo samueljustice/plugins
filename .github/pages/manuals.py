@@ -428,6 +428,34 @@ THEMES = {
   .button { background: var(--a1); border-color: var(--a1); color: #10231d; font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; border-radius: 999px; padding: 13px 20px; }
 """,
     },
+    # The app's window: near-black panels, off-white text, the system font, small caps labels, one red accent.
+    "sweej-db-downloader": {
+        "fonts": [],
+        "strap": "Sweet Justice Sound / Database downloads",
+        "vars": "--bg:#111110; --panel:#1a1917; --ink:#f4f1ea; --dim:#a39d92; --line:#2e2c29; --a1:#c8102e; --a2:#e0243f; --a3:#c8102e; --a4:#e0243f; --link:#f4f1ea;"
+                " --display:-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;"
+                " --body:-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;"
+                " --mono:ui-monospace, 'SF Mono', Menlo, Consolas, monospace; --radius:6px; --size:16px;",
+        "css": """
+  .bar, .toc, .title .strap, .title .version, .foot { font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+  .bar { background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom: 1px solid var(--line); }
+  .mark { font: 700 15px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--ink) !important; }
+  .title h1 { font: 700 clamp(38px, 6vw, 68px)/1.05 var(--display); letter-spacing: -.015em; }
+  .title h1::after { content: ""; display: block; width: 48px; height: 3px; margin-top: 20px; background: var(--a1); }
+  .title .strap { color: var(--dim); }
+  .doc h2 { font: 700 24px/1.2 var(--display); padding-top: 24px; border-top: 1px solid var(--line); }
+  .doc h3 { font: 600 18px/1.3 var(--display); }
+  .doc h4 { font: 600 11px/1.4 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .doc a { text-decoration-color: var(--line); } .doc a:hover { color: var(--a2); text-decoration-color: var(--a2); }
+  .doc code, .doc kbd { background: #232220; border-color: #3d3a36; }
+  .doc th { font: 600 11px/1.4 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .doc img { border: 1px solid #3d3a36; border-radius: 8px; background: var(--panel); }
+  .doc blockquote { border-color: var(--a1); }
+  .toc a.on { color: var(--ink); border-color: var(--a1); }
+  .button { background: var(--a1); border-color: var(--a1); color: #fff; font: 600 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; border-radius: 6px; padding: 12px 18px; }
+  .button:hover { background: var(--a2); border-color: var(--a2); }
+""",
+    },
 }
 PLAIN = {
     "fonts": [INTER],
@@ -638,6 +666,9 @@ def build(pid: str, name: str, folder: str) -> str:
     title = re.sub(r"^SammyJs\s+", "", name)
     version = versions.get(name, "")
     fonts = "&".join("family=" + f for f in theme["fonts"])
+    # A theme with no web fonts (the system's own) loads none.
+    fonts_link = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+                  f'<link href="https://fonts.googleapis.com/css2?{fonts}&display=swap" rel="stylesheet">') if fonts else ""
     live = releases.LIVE_SCRIPT % {"repo": repo} if pid in TOYS else ""
     if SINGLE:
         get_it = ((f'<a class="button" href="{html.escape(SINGLE.get)}">{html.escape(SINGLE.get_label)}</a>' if SINGLE.get else "")
@@ -671,9 +702,7 @@ def build(pid: str, name: str, folder: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}: the manual</title>
 <meta name="description" content="{html.escape(described)}">{chr(10) + '<meta name="robots" content="noindex, nofollow">' if SINGLE and SINGLE.noindex else ""}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?{fonts}&display=swap" rel="stylesheet">
+{fonts_link}
 <style>
   :root {{ {theme["vars"]} }}
   {f"@media (prefers-color-scheme: dark) {{ :root {{ {dark} }} }}" if dark else ""}
