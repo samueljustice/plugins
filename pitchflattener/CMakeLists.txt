@@ -8,7 +8,7 @@ endif()
 # Set universal binary architectures BEFORE project()
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "Build architectures for macOS")
 
-project(PitchFlattener VERSION 3.1.1)
+project(PitchFlattener VERSION 3.1.2)
 
 # The C++ runtime is linked in on Windows, so the installer needs no redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -75,6 +75,8 @@ juce_add_plugin(PitchFlattener
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD ${PITCHFLATTENER_COPY_AFTER_BUILD}
     VST3_CATEGORIES "Fx" "Pitch"
+    # Where Pro Tools lists it in its plug-in menus (without this it goes under "Other").
+    AAX_CATEGORY AAX_ePlugInCategory_PitchShift
     AU_MAIN_TYPE "kAudioUnitType_Effect"
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "This plugin listens to its input to learn a sound"

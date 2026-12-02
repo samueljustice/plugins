@@ -14,12 +14,12 @@
 <!-- get-them-all:start (written by .github/workflows/build-release_bundle.yml; edits here are replaced) -->
 ### Get them all
 
-[![Get them all for macOS](https://img.shields.io/badge/Get_them_all-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.11.18.247/SammyJ-Plugins-2026-11-18-1601-macOS.dmg)
-[![Get them all for Windows](https://img.shields.io/badge/Get_them_all-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.11.18.247/SammyJ-Plugins-2026-11-18-1601-Windows-Installer.exe)
+[![Get them all for macOS](https://img.shields.io/badge/Get_them_all-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.11.26.303/SammyJ-Plugins-2026-11-26-1625-macOS.dmg)
+[![Get them all for Windows](https://img.shields.io/badge/Get_them_all-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.11.26.303/SammyJ-Plugins-2026-11-26-1625-Windows-Installer.exe)
 
-<sub>One installer with the newest version of every plug-in: Swooshbuckler 2.2.1 · Sound Advice 1.1.1 · Subbertone 1.4.0 · Pitch Flattener 3.1.1 · Reversinator 2.1.0 · Roarschach 1.3.2 · Tonal Recall 0.2.3.<br>
+<sub>One installer with the newest version of every plug-in: Swooshbuckler 2.4.0 · Sound Advice 1.1.1 · Subbertone 1.4.1 · Pitch Flattener 3.1.2 · Reversinator 2.1.1 · Roarschach 1.3.3 · Tonal Recall 0.2.3.<br>
 Apps, VST3, AU and AAX. It replaces older copies, and comes with an uninstaller (macOS: on the disk image; Windows: Settings &gt; Apps).<br>
-Built 18 Nov 2026, 16:01 UTC. Older versions are on the <a href="https://github.com/samueljustice/plugins/releases">releases</a> page.</sub>
+Built 26 Nov 2026, 16:25 UTC. Older versions are on the <a href="https://github.com/samueljustice/plugins/releases">releases</a> page.</sub>
 <!-- get-them-all:end -->
 
 <sub>If these get some use in your work and you'd like to chip in, you can <a href="https://www.paypal.com/donate/?business=sam%40samueljustice.net&no_recurring=1&item_name=Sammy+J%27s+Plugins">toss a coin in the jar</a> on PayPal. Every bit goes towards more of them.</sub>
@@ -79,7 +79,7 @@ It plays in mono, in stereo or in surround up to 7.1.4. In surround every pass f
 
 The faders can also ride together. In Faders Together every fader follows one repeating swell, each bus's doppler pass is closest at its top, and an aimed hit lands there, while Chaos still varies the size of each swell and how each pass flies.
 
-The front stays one knob for one idea, and four controls have more behind them: double-click Swirl, Filter or Rate (or click Swell's notch) and its panel turns over. Behind Swirl are a phaser, a flanger, a through-zero tape flanger with a varispeed you lean on, and a doubler; behind Filter, its type, slope and a rhythm of its own; behind Swell, a setting that fires it ahead of each of Bus A's passes or on a clock. The output has an EQ with a graph. A Follower modulator can follow where a bus's whoosh is in time (all the way up at the middle of the whoosh, whatever else is loud) or how open its filter is, and the tape flanger can pass through zero on the middle of each whoosh or where the filter is most open.
+The front stays one knob for one idea, and four controls have more behind them: double-click Swirl, Filter or Rate (or click Swell's notch) and its panel turns over. Behind Swirl are a phaser, a flanger, a through-zero tape flanger with a varispeed you lean on, and a doubler; behind Filter, its type, slope and a rhythm of its own; behind Swell, a setting that fires it ahead of each of Bus A's passes or on a clock. While Filter or Swirl is turned over, a plate above the bus draws what it is doing as it plays: the filter's curve riding the whoosh, or the tape flanger's copy passing through zero. The output has an EQ with a graph. A Follower modulator can follow where a bus's whoosh is in time (all the way up at the middle of the whoosh, whatever else is loud) or how open its filter is, and the tape flanger can pass through zero on the middle of each whoosh or where the filter is most open.
 
 There is more in it: a spectral morph between the two buses, a third bus called Stowaway, and modulators you patch with cables. The manual covers all of it. It runs as an app as well as a plug-in.
 
@@ -220,7 +220,6 @@ Every project builds with CMake and expects its dependencies in `SDK/` at the ro
 |---|---|
 | [JUCE](https://github.com/juce-framework/JUCE) 8.0.8, at `SDK/JUCE` | Swooshbuckler, Sound Advice, Subbertone, Pitch Flattener, Reversinator, Roarschach, Tonal Recall, Stretch Armstrong |
 | [RubberBand](https://breakfastquay.com/rubberband/) 4.0.0, at `SDK/rubberband-4.0.0` | Pitch Flattener, Tonal Recall, Stretch Armstrong |
-| Beat-and-Tempo-Tracking, at `SDK/Beat-and-Tempo-Tracking`, and [py-ptsl](https://pypi.org/project/py-ptsl/) | PTSL Beat Tool |
 
 Then, from a project's folder:
 
@@ -246,7 +245,7 @@ git tag swooshbuckler-v1.0.0
 git push origin swooshbuckler-v1.0.0
 ```
 
-The tag prefixes are `swooshbuckler-v`, `soundadvice-v`, `subbertone-v`, `pitchflattener-v`, `reversinator-v`, `roarschach-v`, `tonalrecall-v`, `stretcharmstrong-v` and `ptsl-beattool-v`.
+The tag prefixes are `swooshbuckler-v`, `soundadvice-v`, `subbertone-v`, `pitchflattener-v`, `reversinator-v`, `roarschach-v`, `tonalrecall-v` and `stretcharmstrong-v`.
 
 **Every update, before tagging:**
 

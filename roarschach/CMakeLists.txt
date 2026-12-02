@@ -12,7 +12,7 @@ set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "Build architectures for
 
 # The one place the version lives. Release builds pass -DROARSCHACH_VERSION=x.y.z (from the
 # roarschach-vx.y.z tag); it ends up in the About panel, the bundles and the installers.
-set(ROARSCHACH_VERSION "1.3.2" CACHE STRING "Roarschach version (major.minor.patch)")
+set(ROARSCHACH_VERSION "1.3.3" CACHE STRING "Roarschach version (major.minor.patch)")
 project(Roarschach VERSION ${ROARSCHACH_VERSION})
 
 # The copyright year is the year it was built, so it never goes stale.
@@ -68,6 +68,8 @@ juce_add_plugin(Roarschach
     PRODUCT_NAME "Roarschach"
     AU_MAIN_TYPE kAudioUnitType_Effect
     VST3_CATEGORIES Fx "Pitch Shift"
+    # Where Pro Tools lists it in its plug-in menus (without this it goes under "Other").
+    AAX_CATEGORY AAX_ePlugInCategory_PitchShift
     # Only used by a Standalone build, which takes its input from a microphone.
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Roarschach processes the audio input in real time."

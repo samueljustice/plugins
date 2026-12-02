@@ -7,7 +7,7 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(Subbertone VERSION 1.4.0)
+project(Subbertone VERSION 1.4.1)
 
 # The copyright year is the year it was built, so it never goes stale.
 string(TIMESTAMP COPYRIGHT_YEAR "%Y")
@@ -69,6 +69,8 @@ juce_add_plugin(Subbertone
     # each channel would get its own sub and what LEARN learns would stay with one channel. Subbertone makes one sub
     # from the sum of its channels: a stereo track takes the stereo version.
     DISABLE_AAX_MULTI_MONO TRUE
+    # Where Pro Tools lists it in its plug-in menus (without this it goes under "Other").
+    AAX_CATEGORY AAX_ePlugInCategory_Harmonic
 )
 
 # Platform specific settings
