@@ -6,7 +6,7 @@ In a trailer mix, many of the sounds and much of the music have each been throug
 
 It goes on the master bus, before the limiter. It works in mono, stereo and surround up to 7.1.4, and with Lookahead off it adds no latency. It comes as VST3, AU and AAX plug-ins and as a standalone app, for macOS and Windows. Hosts list it as **SammyJs De-Honk**.
 
-**This is an early test build (0.0.4).** It is for a few people to try on real mixes and report back. Controls, presets and the sound may change before the first full release, and sessions saved with it may not open the same way in a later version.
+**This is an early test build (0.0.5).** It is for a few people to try on real mixes and report back. Controls, presets and the sound may change before the first full release, and sessions saved with it may not open the same way in a later version.
 
 <img src="docs/screenshots/pond.png" width="960" alt="The De-Honk window in the pond view during a busy passage of a trailer mix: geese on the bank where it is cutting, the sound recordist working them, trees at the range edges, and the pond and graph switch at the top right of the picture; below, the band view with a cut of 3.7 dB, the shelf of seven range tabs with each range's frequencies, the knobs, the Delta and Compare buttons under their listen caption, and the bottom row.">
 
@@ -14,8 +14,8 @@ It goes on the master bus, before the limiter. It works in mono, stereo and surr
 
 The test build is on its own release page, not in the Sammy J's Plugins installer. Samuel sends the link to the people testing it. There is one installer for each system:
 
-- **macOS** (`DeHonk-0.0.4-macOS-Installer.pkg`): the VST3, AU and AAX plug-ins and the app. Choose Customize to pick. Signed and notarised; universal (Apple silicon and Intel), macOS 11 or later.
-- **Windows** (`DeHonk-0.0.4-Windows-Installer.exe`): the VST3 and AAX plug-ins and the app. 64-bit Windows 10 or later. The installer may not be code-signed, so Windows may warn before running it: choose More info, then Run anyway.
+- **macOS** (`DeHonk-0.0.5-macOS-Installer.pkg`): the VST3, AU and AAX plug-ins and the app. Choose Customize to pick. Signed and notarised; universal (Apple silicon and Intel), macOS 11 or later.
+- **Windows** (`DeHonk-0.0.5-Windows-Installer.exe`): the VST3 and AAX plug-ins and the app. 64-bit Windows 10 or later. The installer may not be code-signed, so Windows may warn before running it: choose More info, then Run anyway.
 
 The AAX for Pro Tools is signed by hand after the release is made. Until it is, the installers on the release page have no AAX in them; download them again once it is there.
 

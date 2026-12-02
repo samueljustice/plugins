@@ -1,9 +1,8 @@
 # De-Honk changes
 
-## 0.0.4
+## 0.0.5
 
-<<<<<<< HEAD
-The fourth test build. It is published as a pre-release and is not in the Sammy J's Plugins installer. It answers what a mixer testing 0.0.3 asked for: controls for each range, a graph of the actual cuts, finer control in the upper mids, and reach down to 20 Hz.
+The fifth test build. It is published as a pre-release and is not in the Sammy J's Plugins installer. It answers what a mixer testing 0.0.3 asked for: controls for each range, a graph of the actual cuts, finer control in the upper mids, and reach down to 20 Hz.
 
 **A second view: the graph**
 
@@ -46,9 +45,10 @@ The fourth test build. It is published as a pre-release and is not in the Sammy 
 - With Delta on, choosing a range that is switched off plays silence.
 - Not yet tried in Pro Tools or on Windows.
 - The Windows installer may still be unsigned.
-=======
+
+## 0.0.4
+
 The fourth test build. Pro Tools now lists De-Honk under EQ in its plug-in menus instead of Other. Nothing else changes: the sound, the presets and saved sessions are as in 0.0.3.
->>>>>>> origin/main
 
 ## 0.0.3
 
