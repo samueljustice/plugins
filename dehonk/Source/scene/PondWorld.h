@@ -67,7 +67,8 @@ struct WorldInput
     float maxCutDb = 6.0f;             // the Max Cut control
     float guardAmount = 1.0f;          // the Impact Guard control, 0..1 (0 = off)
     bool soloHonk = false, diff = false, bypass = false, calm = false;
-    int focus = -1;                    // the range in focus: 0..3 Woof, Tub, Fog, Bark; 4 Snap; -1 none
+    float upperEdgeHz[kNumUpper] {};   // the upper edges of the two upper ranges (the first starts at edgeHz[kNumEdges - 1])
+    int focus = -1;                    // the range in focus: 0..3 Woof, Tub, Fog, Bark; 4 Snap; 5 and 6 the upper ranges; -1 none
     float axisLo = 0.0f, axisHi = 1.0f; // where the frequency axis starts and ends across the picture (0..1): the band
                                        //   view's plot under the pond does not reach its card's edges, and the trees
                                        //   and posts stand over its handles
@@ -76,12 +77,13 @@ struct WorldInput
 class PondWorld
 {
 public:
-    static constexpr float kLowHz = 40.0f, kOctaves = 7.0f;       // the axis: 40 Hz to 5.12 kHz
+    static constexpr float kLowHz = 20.0f, kOctaves = 8.5f;       // the axis: 20 Hz to 7.24 kHz, the reach of the cuts
+    static constexpr float kHighHz = 7240.77f;                     // kLowHz * 2^kOctaves
     static constexpr float kHalfWidth = 8.0f;                      // world units either side of centre
     static constexpr float kBankRow = 0.74f;                       // the water's edge, as a share of the height
 
-    /** The axis itself, 0..1 from 40 Hz to 5.12 kHz, and back. */
-    static float axis01ForHz (float hz) noexcept { return std::log2 (std::clamp (hz, kLowHz, kLowHz * 128.0f) / kLowHz) / kOctaves; }
+    /** The axis itself, 0..1 from 20 Hz to 7.24 kHz, and back. */
+    static float axis01ForHz (float hz) noexcept { return std::log2 (std::clamp (hz, kLowHz, kHighHz) / kLowHz) / kOctaves; }
     static float hzForAxis01 (float x) noexcept { return kLowHz * std::pow (2.0f, kOctaves * std::clamp (x, 0.0f, 1.0f)); }
     /** Where a frequency is across the picture (0..1), with the axis laid where the host says (WorldInput::axisLo, axisHi). */
     float x01ForHz (float hz) const noexcept { return input.axisLo + (input.axisHi - input.axisLo) * axis01ForHz (hz); }
@@ -676,12 +678,21 @@ private:
     };
 
     //============================================================================== what happens
-    /** The range a place on the bank belongs to (0..3), or -1. */
+    /** The range a place on the bank belongs to (0..3; 5 and 6 for the two upper ranges, as
+        WorldInput::focus numbers them), or -1. */
     int moduleAt (float wx) const noexcept
     {
         for (int m = 0; m < kNumModules; ++m)
             if (wx >= worldX (input.edgeHz[m]) && wx < worldX (input.edgeHz[m + 1]))
                 return m;
+        float from = worldX (input.edgeHz[kNumEdges - 1]);
+        for (int u = 0; u < kNumUpper; ++u)
+        {
+            const float to = worldX (input.upperEdgeHz[u]);
+            if (wx >= from && wx < to)
+                return kNumModules + 1 + u;
+            from = to;
+        }
         return -1;
     }
     /** With a range in focus, only its geese are at work. */
@@ -715,7 +726,7 @@ private:
 
         // Keep each goose with its notch. With a range in focus, a goose outside it holds as it
         // is: it is not looked for, does not wait, and does not leave.
-        int live = 0, shown = 0, inRange[kNumModules + 1] {};
+        int live = 0, shown = 0, inRange[kNumModules + 1 + kNumUpper] {};      // the four, those in no range, the two upper ranges
         for (auto& g : geese)
         {
             shown += g.used ? 1 : 0;                                  // on the bank, leaving ones too

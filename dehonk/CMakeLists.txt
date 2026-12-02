@@ -9,7 +9,7 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 # The version lives here and nowhere else; the release workflow checks the tag against it.
-project(DeHonk VERSION 0.0.4)
+project(DeHonk VERSION 0.0.5)
 
 # The copyright year is the year it was built, so it never goes stale.
 string(TIMESTAMP COPYRIGHT_YEAR "%Y")
@@ -82,7 +82,11 @@ target_sources(DeHonk
         # The update check shared by every Sammy J plug-in (common/).
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/SammyJUpdateCheck.cpp
         Source/DisplayComponent.cpp
+        Source/scene/HandleView.cpp
         Source/scene/BandView.cpp
+        # The graph, the window's other view, and the spectrum it shows.
+        Source/scene/GraphView.cpp
+        Source/scene/InputSpectrum.cpp
         # The pond picture, drawn in software (Source/scene/PondScene.h is its contract).
         Source/scene/PondScene.cpp
         # The DSP core: plain C++, shared with the offline harness in Tests/.

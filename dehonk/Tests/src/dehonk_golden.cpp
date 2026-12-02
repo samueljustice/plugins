@@ -11,6 +11,7 @@
 //                                         (the "diff" and "automation_diff" cases, and the offset it reports)
 //   dehonk_golden --defaults-no-diff out.txt   the same without Diff, to compare with a core from before
 //                                         Diff's cross-fade (SPEC 13.17), which is all that differs
+//   --steady with any of them             every case at Detection Steady (a core that has it)
 //
 // Built by CMakeLists.txt as dehonk_golden against the current core, and against any copy of an
 // older core placed in the build folder: ref-dsp/ (dehonk_golden_ref, the core before surround,
@@ -31,13 +32,14 @@ int main (int argc, char** argv)
     {
         if (std::strcmp (argv[i], "--compat") == 0) compat = true;
         else if (std::strcmp (argv[i], "--surround") == 0) surround = true;
+        else if (std::strcmp (argv[i], "--steady") == 0) golden::allSteady = true;
         else if (std::strcmp (argv[i], "--defaults") == 0) surround = extended = withDiff = true;
         else if (std::strcmp (argv[i], "--defaults-no-diff") == 0) surround = extended = true;
         else out = argv[i];
     }
     if (out == nullptr)
     {
-        std::fprintf (stderr, "Usage: %s [--compat] [--surround | --defaults | --defaults-no-diff] out.txt\n", argv[0]);
+        std::fprintf (stderr, "Usage: %s [--compat] [--steady] [--surround | --defaults | --defaults-no-diff] out.txt\n", argv[0]);
         return 2;
     }
 #if ! DEHONK_GOLDEN_SURROUND

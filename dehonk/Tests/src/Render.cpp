@@ -40,7 +40,7 @@ std::array<float, dehonk::kNumEdges> clampedEdges (const dehonk::Params& p)
 {
     std::array<float, dehonk::kNumEdges> e {};
     for (int i = 0; i < dehonk::kNumEdges; ++i)
-        e[(std::size_t) i] = std::clamp (p.edgeHz[i], dehonk::kEdgeMinHz[i], dehonk::kEdgeMaxHz[i]);
+        e[(std::size_t) i] = std::clamp (p.edgeHz[i], i == 0 ? dehonk::kEdgeLowestHz : dehonk::kEdgeMinHz[i], dehonk::kEdgeMaxHz[i]);
     return e;
 }
 
@@ -182,6 +182,12 @@ RenderResult render (dehonk::Core& core, const Audio& in, const RenderSpec& spec
             }
             for (int m = 0; m < dehonk::kNumModules; ++m)
                 f.moduleCutDb[(std::size_t) m] = df.moduleCutDb[m];
+            for (int u = 0; u < dehonk::kNumUpper; ++u)
+                f.upperCutDb[(std::size_t) u] = df.upperCutDb[u];
+            f.upperGuard = df.upperGuard;
+            f.lowGuard = df.lowGuard;
+            f.lowAnalysed = df.lowAnalysed;
+            f.upperAnalysed = df.upperAnalysed;
             r.frames.push_back (f);
         };
 

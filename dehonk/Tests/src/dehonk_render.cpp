@@ -46,13 +46,19 @@ void usage()
         "  --bark 0|1                  (%d)\n"
         "  --snap 0|1                 (%d)  the Snap module (sharp pops around 2.5 kHz)\n"
         "  --edges A,B,C,D,E  Hz       (%g,%g,%g,%g,%g)  module m spans edge m to edge m+1\n"
-        "                    limits    %g-%g, %g-%g, %g-%g, %g-%g, %g-%g\n"
+        "                    limits    %g-%g, %g-%g, %g-%g, %g-%g, %g-%g (the first may go down to 20: Woof then reaches under 58 Hz)\n"
+        "  --upper-a 0|1, --upper-b 0|1  (0)  the two upper ranges, above Bark\n"
+        "  --upper-edges A,B  Hz       (3000,6000)  where the first upper range ends and where the second does (2500-4000, 4500-7000)\n"
         "  --threshold DB    -60..0    (%g)  acts only while the programme is louder; -60 = always\n"
         "  --link X          0..1      (%g)  how far a channel follows what it shares (no control reaches anything but 1)\n"
         "  --link-mode M     linked, grouped or unlinked (linked)\n"
         "  --detection D     fast or steady (fast): steady compares each band's level over about a second\n"
-        "  --range-timing R=A,REL      unlock range R (woof, tub, fog or bark) with attack A ms (2..100)\n"
+        "  --range-timing R=A,REL      unlock range R (woof, tub, fog, bark, upper-a or upper-b) with attack A ms (2..100)\n"
         "                    and release REL ms (50..1500); repeatable. Without it a range follows Speed and Release\n"
+        "                    (every range comes locked; R=locked locks one again)\n"
+        "  --range-amount R=D,F,M      unlock range R's amount with its own Depth D and Focus F (0..1) and Max Cut M dB\n"
+        "                    (3..12); repeatable. Without it a range follows Depth, Sharpness and Max Cut\n"
+        "                    (every range comes locked; R=locked locks one again)\n"
         "  --key FILE.wav    a sidechain, in time with the input (its first two channels are used)\n"
         "  --dialogue 0|1    (0)  the sidechain is the dialogue stem: bands it accounts for are left alone\n"
         "  --dialogue-amount X  0..1   (1)\n"
@@ -60,6 +66,7 @@ void usage()
         "  --mix X           0..1      (%g)\n"
         "  --trim DB         -12..12   (%g)\n"
         "  --solo-honk       output only what is being removed\n"
+        "  --solo-range R    with --solo-honk: only what range R removes (woof, tub, fog, bark, upper-a, upper-b or snap)\n"
         "  --diff            output the untreated signal (analysis keeps running)\n"
         "  --bypass          output the untreated signal\n"
         "\n"
@@ -100,6 +107,8 @@ void usage()
         (double) dehonk::kEdgeMinHz[3], (double) dehonk::kEdgeMaxHz[3], (double) dehonk::kEdgeMinHz[4], (double) dehonk::kEdgeMaxHz[4],
         (double) d.thresholdDb, (double) d.link, (double) d.lookaheadMs, (double) d.mix, (double) d.trimDb, kFrameSubBlock, tuningFieldNames().c_str());
 }
+
+const char* const kRangeNames[dehonk::kNumRanges] = { "woof", "tub", "fog", "bark", "upper-a", "upper-b" };
 
 bool parseFloat (const std::string& s, float& out)
 {
@@ -317,21 +326,78 @@ int main (int argc, char** argv)
         {
             const std::string v = value ("--range-timing");
             const auto eq = v.find ('='), comma = v.find (',');
-            const char* names[dehonk::kNumModules] = { "woof", "tub", "fog", "bark" };
             int m = -1;
-            for (int k = 0; k < dehonk::kNumModules; ++k)
-                if (eq != std::string::npos && v.substr (0, eq) == names[k])
+            for (int k = 0; k < dehonk::kNumRanges; ++k)
+                if (eq != std::string::npos && v.substr (0, eq) == kRangeNames[k])
                     m = k;
             float attack = 0.0f, release = 0.0f;
-            if (m < 0 || comma == std::string::npos || comma < eq || ! parseFloat (v.substr (eq + 1, comma - eq - 1), attack) || ! parseFloat (v.substr (comma + 1), release)
+            if (m >= 0 && v.substr (eq + 1) == "locked")
+                params.rangeTimingLocked[m] = true;
+            else if (m < 0 || comma == std::string::npos || comma < eq || ! parseFloat (v.substr (eq + 1, comma - eq - 1), attack) || ! parseFloat (v.substr (comma + 1), release)
                 || attack < 2.0f || attack > 100.0f || release < 50.0f || release > 1500.0f)
             {
-                std::fprintf (stderr, "dehonk_render: --range-timing takes RANGE=ATTACK,RELEASE (woof, tub, fog or bark; 2..100 ms; 50..1500 ms), got %s\n", v.c_str());
+                std::fprintf (stderr, "dehonk_render: --range-timing takes RANGE=ATTACK,RELEASE or RANGE=locked (woof, tub, fog, bark, upper-a or upper-b; 2..100 ms; 50..1500 ms), got %s\n", v.c_str());
                 return 2;
             }
-            params.rangeTimingLocked[m] = false;
-            params.rangeAttackMs[m] = attack;
-            params.rangeReleaseMs[m] = release;
+            else
+            {
+                params.rangeTimingLocked[m] = false;
+                params.rangeAttackMs[m] = attack;
+                params.rangeReleaseMs[m] = release;
+            }
+        }
+        else if (a == "--range-amount")
+        {
+            const std::string v = value ("--range-amount");
+            const auto eq = v.find ('='), c1 = v.find (','), c2 = c1 == std::string::npos ? c1 : v.find (',', c1 + 1);
+            int m = -1;
+            for (int k = 0; k < dehonk::kNumRanges; ++k)
+                if (eq != std::string::npos && v.substr (0, eq) == kRangeNames[k])
+                    m = k;
+            float depth = 0.0f, focus = 0.0f, maxCut = 0.0f;
+            if (m >= 0 && v.substr (eq + 1) == "locked")
+                params.rangeAmountLocked[m] = true;
+            else if (m < 0 || c2 == std::string::npos || c1 < eq || ! parseFloat (v.substr (eq + 1, c1 - eq - 1), depth) || ! parseFloat (v.substr (c1 + 1, c2 - c1 - 1), focus)
+                     || ! parseFloat (v.substr (c2 + 1), maxCut) || depth < 0.0f || depth > 1.0f || focus < 0.0f || focus > 1.0f || maxCut < 3.0f || maxCut > 12.0f)
+            {
+                std::fprintf (stderr, "dehonk_render: --range-amount takes RANGE=DEPTH,FOCUS,MAXCUT or RANGE=locked (woof, tub, fog, bark, upper-a or upper-b; 0..1; 0..1; 3..12 dB), got %s\n", v.c_str());
+                return 2;
+            }
+            else
+            {
+                params.rangeAmountLocked[m] = false;
+                params.rangeDepth[m] = depth;
+                params.rangeSharpness[m] = focus;
+                params.rangeMaxCutDb[m] = maxCut;
+            }
+        }
+        else if (a == "--upper-a") params.upperOn[0] = onOff ("--upper-a");
+        else if (a == "--upper-b") params.upperOn[1] = onOff ("--upper-b");
+        else if (a == "--upper-edges")
+        {
+            const std::string v = value ("--upper-edges");
+            const auto comma = v.find (',');
+            if (comma == std::string::npos || ! parseFloat (v.substr (0, comma), params.upperEdgeHz[0]) || ! parseFloat (v.substr (comma + 1), params.upperEdgeHz[1])
+                || params.upperEdgeHz[0] < dehonk::kUpperEdgeMinHz[0] || params.upperEdgeHz[0] > dehonk::kUpperEdgeMaxHz[0]
+                || params.upperEdgeHz[1] < dehonk::kUpperEdgeMinHz[1] || params.upperEdgeHz[1] > dehonk::kUpperEdgeMaxHz[1])
+            {
+                std::fprintf (stderr, "dehonk_render: --upper-edges takes A,B in Hz (%g..%g and %g..%g), got %s\n", (double) dehonk::kUpperEdgeMinHz[0], (double) dehonk::kUpperEdgeMaxHz[0],
+                              (double) dehonk::kUpperEdgeMinHz[1], (double) dehonk::kUpperEdgeMaxHz[1], v.c_str());
+                return 2;
+            }
+        }
+        else if (a == "--solo-range")
+        {
+            const std::string v = value ("--solo-range");
+            params.soloRange = v == "snap" ? dehonk::kSoloSnap : -2;
+            for (int k = 0; k < dehonk::kNumRanges; ++k)
+                if (v == kRangeNames[k])
+                    params.soloRange = k;
+            if (params.soloRange == -2)
+            {
+                std::fprintf (stderr, "dehonk_render: --solo-range takes woof, tub, fog, bark, upper-a, upper-b or snap, got %s\n", v.c_str());
+                return 2;
+            }
         }
         else if (a == "--key") keyPath = value ("--key");
         else if (a == "--dialogue") params.dialogueOn = onOff ("--dialogue");
@@ -393,10 +459,10 @@ int main (int argc, char** argv)
             return 2;
         }
     for (int e = 0; e < dehonk::kNumEdges; ++e)
-        if (params.edgeHz[e] < dehonk::kEdgeMinHz[e] || params.edgeHz[e] > dehonk::kEdgeMaxHz[e])
+        if (params.edgeHz[e] < (e == 0 ? dehonk::kEdgeLowestHz : dehonk::kEdgeMinHz[e]) || params.edgeHz[e] > dehonk::kEdgeMaxHz[e])
         {
             std::fprintf (stderr, "dehonk_render: --edges: edge %d (%g Hz) is outside %g..%g Hz\n", e + 1, (double) params.edgeHz[e],
-                          (double) dehonk::kEdgeMinHz[e], (double) dehonk::kEdgeMaxHz[e]);
+                          (double) (e == 0 ? dehonk::kEdgeLowestHz : dehonk::kEdgeMinHz[e]), (double) dehonk::kEdgeMaxHz[e]);
             return 2;
         }
     if (block < 1 || block > 1 << 20)

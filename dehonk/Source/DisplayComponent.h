@@ -4,7 +4,7 @@
 
 #include "DeHonkCore.h"
 #include "PluginProcessor.h"
-#include "scene/BandView.h"
+#include "scene/HandleView.h"
 #include "scene/PondScene.h"
 
 #include <array>
@@ -49,6 +49,18 @@ public:
     /** Starts or stops the clock (the editor calls this as the window shows or hides). */
     void setActive (bool shouldBeActive);
 
+    /** Whether the pond itself is drawn. Off (the window is showing its other view), the drawing
+        thread is stopped and nothing is drawn or put up, but the clock goes on, so that whatever
+        follows the frames is still told: at every refresh while frames that show arrive or
+        anything is changed or a follower is still moving (see keepAwake), and a few times a second
+        otherwise. */
+    void setPictureShown (bool shouldBeShown);
+    bool isPictureShown() const noexcept { return pictureShown; }
+
+    /** For a follower that is still moving though no frame that shows has arrived (the graph's
+        spectrum, which covers more than the frames do): the next pictures come at the full rate. */
+    void keepAwake() noexcept { poked = true; }
+
     /** Called on the message thread when a new frame has arrived, at the followers' rate. */
     std::function<void (const dehonk::DisplayFrame&)> onFrame;
 
@@ -60,9 +72,10 @@ public:
         default) for every picture; otherwise this many times a second at most (15 and up). */
     void setFollowerRateHz (int hz);
 
-    /** The range whose creatures are at work: 0 Woof, 1 Tub, 2 Fog, 3 Bark, 4 Snap, or -1 for all
-        of them. With one in focus, everyone else in the picture holds still, a little dimmed, and
-        the recordist minds only that range. */
+    /** The range whose creatures are at work, as the window numbers them: 0 Woof, 1 Tub, 2 Fog,
+        3 Bark, 4 and 5 the two upper ranges, 6 Snap, or -1 for all of them. With one in focus,
+        everyone else in the picture holds still, a little dimmed, and the recordist minds only
+        that range. */
     void setFocusModule (int module);
     int getFocusModule() const noexcept { return focusModule; }
 
@@ -70,8 +83,8 @@ public:
         band view's plot, so that the trees and posts in the pond stand over its handles. */
     void setAxisSpan (float left01, float right01);
 
-    /** The edges as the core is using them. */
-    std::array<float, dehonk::kNumEdges> edgesAsUsed() const noexcept;
+    /** The seven edges as the core is using them. */
+    std::array<float, dehonk::scene::kNumAllEdges> edgesAsUsed() const noexcept;
 
     /** The picture's card inside this component (everything above it is the strip for the treetops). */
     juce::Rectangle<int> pictureBounds() const noexcept;
@@ -103,7 +116,8 @@ public:
     juce::Point<int> pictureSize() const noexcept;
 
 private:
-    static constexpr int numWatched = dehonk::kNumEdges + dehonk::kNumModules + 7;   // edges, switches, snap, threshold, bypass, max cut, impact guard, solo, diff
+    // edges, switches, each range's amount lock and own max cut, then snap, threshold, bypass, max cut, impact guard, mix, link, solo, its range, diff
+    static constexpr int numWatched = dehonk::scene::kNumAllEdges + 3 * dehonk::kNumRanges + 10;
     static constexpr int fullRateHz = 60, rainRateHz = 24, stillRateHz = 5;
 
     class Canvas;
@@ -127,13 +141,15 @@ private:
 
     DeHonkAudioProcessor& processor;
     DeHonkAudioProcessor::DisplayReader frameReader;   // this window's place in the processor's frames
-    std::array<juce::RangedAudioParameter*, dehonk::kNumEdges> edges {};
-    std::array<juce::RangedAudioParameter*, dehonk::kNumModules> switches {};
+    std::array<juce::RangedAudioParameter*, dehonk::scene::kNumAllEdges> edges {};
+    std::array<juce::RangedAudioParameter*, dehonk::kNumRanges> switches {}, amountLocks {}, ownMaxCuts {};
     juce::RangedAudioParameter* snapSwitch = nullptr;
     juce::RangedAudioParameter* threshold = nullptr;
     juce::RangedAudioParameter* bypass = nullptr;
     juce::RangedAudioParameter* maxCut = nullptr;
     juce::RangedAudioParameter* impactGuard = nullptr;
+    juce::RangedAudioParameter* mix = nullptr;
+    juce::RangedAudioParameter* linkMode = nullptr;
 
     std::unique_ptr<Renderer> renderer;
     std::unique_ptr<Canvas> canvas;
@@ -166,6 +182,8 @@ private:
     double costMs = 0.0;       // what the scenes of this span have cost, in all
     int rateHz = 0;
     bool sceneMoving = true, sceneRaining = false;   // as the newest picture found the scene
+    bool pictureShown = true;
+    double lastBusyMs = 0.0;   // without the pond: when something last arrived or changed
     Timing stats;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DisplayComponent)

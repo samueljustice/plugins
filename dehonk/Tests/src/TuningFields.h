@@ -88,7 +88,26 @@
     X (thresholdCloseMs)               \
     X (earnMs)                         \
     X (earnProudDb)                    \
-    X (depthFloor)
+    X (depthFloor)                     \
+    X (lowBellMinQ)                    \
+    X (lowAttackMaxScale)              \
+    X (subGuardMs)                     \
+    X (lowMaxCutDb)                    \
+    X (upperBellQ)                     \
+    X (upperWidthScale)                \
+    X (upperMaxCutScale)               \
+    X (upperPersistSeconds)            \
+    X (upperPersistStart)              \
+    X (upperPersistFull)               \
+    X (upperOnsetMs)                   \
+    X (upperParentRule)                \
+    X (upperSmoothMs)                  \
+    X (upperRiseMs)                    \
+    X (upperFallMs)                    \
+    X (upperLumpBands)                 \
+    X (upperLumpMarginDb)              \
+    X (upperDeadZoneDb)                \
+    X (soloFadeMs)
 
 #define DEHONK_TUNING_BOOL_FIELDS(X) X (handOver) X (detrend)
 

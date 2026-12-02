@@ -27,6 +27,10 @@ struct Frame
     float snapCutDb = 0.0f;    // deepest cut the Snap module made since the core's previous frame
     float diffOffsetDb = 0.0f; // the gain Diff applies to the untreated signal, dB (0 or below)
     float guard = 0.0f;        // 0..1: how much of the cut the impact guard is holding back
+    std::array<float, dehonk::kNumUpper> upperCutDb {};      // deepest notch in each upper range
+    float upperGuard = 0.0f;   // the same for the upper ranges' own guard
+    float lowGuard = 0.0f;     // 0..1: how far the notches under 80 Hz are eased for a sub hit
+    bool lowAnalysed = false, upperAnalysed = false;   // the bands below and above the 73 are being analysed
     std::array<float, 12> pitchClass {};   // the core's note profile, 0 = C
     std::array<float, dehonk::kMaxBands> dialogue {};   // 0..1 per band: how far it is left to the dialogue
     float dialogueTrimDb = 0.0f;   // the gain the sidechain is taken at to fit the mix (either way)

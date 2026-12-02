@@ -1,5 +1,51 @@
 # De-Honk changes
 
+## 0.0.5
+
+The fifth test build. It is published as a pre-release and is not in the Sammy J's Plugins installer. It answers what a mixer testing 0.0.3 asked for: controls for each range, a graph of the actual cuts, finer control in the upper mids, and reach down to 20 Hz.
+
+**A second view: the graph**
+
+- A switch at the top right of the picture, pond or graph, chooses the view. The graph shows the spectrum from 20 Hz to 20 kHz: the cut that reaches the output as a line hanging from 0 dB with each dip in its range's colour, a pale shape for the deepest each cut has been in the last second or so, the mix's spectrum in blue, and in red what the cut takes out of it. The ranges are shaded stretches.
+- Everything that can be dragged in the band view can be dragged in the graph: the edges between the ranges, the Threshold (the flag on the level bar at the left) and Max Cut (the dashed line). The Max Cut line steps where a range has a limit of its own.
+- A click on a range in the graph selects it, as its tab does.
+- The choice of view is saved with the session, and a new De-Honk opens in the view chosen last. It is not a parameter and cannot be automated. The pond is not drawn while the graph is showing.
+
+**Two new ranges: Yap and Sting**
+
+- Yap covers about 1.5 to 3 kHz and Sting about 3 to 6 kHz, above Bark. Both are off by default. The edge between them can be set from 2.5 to 4 kHz and the top of Sting from 4.5 to 7 kHz.
+- They make narrow moving cuts, and wait for a peak to come back several times before cutting it. At the default attack that takes a few seconds and a passing note gets no cut, so on a finished mix they act rarely. A faster attack of the range's own (a few milliseconds, behind its timing padlock) makes them act sooner and on more, music notes and held vowels included.
+- While its amount is locked, Yap or Sting goes no deeper than two thirds of Max Cut (4 dB at the default 6 dB).
+- With the dialogue key on they leave the dialogue alone. Snap is as it was.
+
+**Woof down to 20 Hz**
+
+- Woof's lower edge can be dragged down to 20 Hz (it stopped at 45 Hz). Its default is still 60 Hz, and Woof is still off by default.
+- Under 58 Hz the cuts are wider and slower, and none goes deeper than 3 dB whatever Max Cut says. The Max Cut line shows this as a step. Sub hits are eased around, by the amount Impact Guard is set to.
+
+**Each range's own controls**
+
+- The drawer under the range tabs now has five bars in two groups, each behind a padlock: timing (attack, release) and amount (depth, focus, max cut). A locked group follows the main knobs. Every range starts with both locked.
+- Woof, Tub, Fog, Bark, Yap and Sting each have all five. Snap has none.
+
+**Delta of one range**
+
+- In the graph view, with Delta on, a click on a range (or on Snap's small tab) plays only what that range removes. A click on it again, or on the graph outside the ranges, plays the whole delta. The graph says which is playing.
+
+**Also**
+
+- The band view runs from 20 Hz to about 7 kHz and shows all six ranges. Bars below 41 Hz and above 2.6 kHz appear only while a range that uses them is on.
+- The shelf has seven tabs.
+- In the host's parameter list the new parameters are named after their ranges: Yap On, Sting On, Edge Yap/Sting, Edge Sting High, and for each range Timing Locked, Attack, Release, Amount Locked, Depth, Focus and Max Cut.
+
+**Sessions.** Sessions and presets from 0.0.3 come back as they were, with nothing new switched on. Automation written for Woof's lower edge in 0.0.3 lands on different frequencies, because that edge's range is now 20 to 80 Hz where it was 45 to 80 Hz. The edge's saved setting is not affected.
+
+**Known in this build**
+
+- With Delta on, choosing a range that is switched off plays silence.
+- Not yet tried in Pro Tools or on Windows.
+- The Windows installer may still be unsigned.
+
 ## 0.0.4
 
 The fourth test build. Pro Tools now lists De-Honk under EQ in its plug-in menus instead of Other. Nothing else changes: the sound, the presets and saved sessions are as in 0.0.3.

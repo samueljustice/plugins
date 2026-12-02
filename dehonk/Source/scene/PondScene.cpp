@@ -166,7 +166,9 @@ void PondScene::advance (const SceneInput& in, double seconds)
     w.diff = in.diff;
     w.bypass = in.bypass;
     w.calm = in.calm;
-    w.focus = in.focusModule >= 0 && in.focusModule <= kNumModules ? in.focusModule : -1;
+    for (int u = 0; u < kNumUpper; ++u)
+        w.upperEdgeHz[u] = clean (in.upperEdgeHz[u], 0.0f, 48000.0f, kDefaultUpperEdgesHz[u]);
+    w.focus = in.focusModule >= 0 && in.focusModule <= kNumModules + kNumUpper ? in.focusModule : -1;
     w.axisLo = clean (in.axisLeft, 0.0f, 0.4f, 0.0f);
     w.axisHi = clean (in.axisRight, 0.6f, 1.0f, 1.0f);
     impl->world.advance (w, (float) juce::jlimit (0.0, 0.25, seconds));
