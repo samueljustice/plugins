@@ -458,7 +458,7 @@ THEMES = {
     },
 }
 # Plugin Tracker (tools site) wears the Sweej DB Downloader look, which its window shares.
-THEMES["plugin-tracker"] = dict(THEMES["sweej-db-downloader"], strap="Sweet Justice Sound / Plug-in library")
+THEMES["sweej-recipes"] = dict(THEMES["sweej-db-downloader"], strap="Sweet Justice Sound / Plug-in recipes")
 PLAIN = {
     "fonts": [INTER],
     "strap": "",
