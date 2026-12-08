@@ -213,8 +213,11 @@ try {
       continue
     }
 
+    # Filtered by conclusion here: GitHub returns nothing when --status is combined with --workflow and --branch
+    # for a tag (seen with body-language-v0.2.5, whose tag run reused its pull request's builds).
     $run = (Invoke-Gh @('run', 'list', '-R', $tRepo, '--workflow', "build-release_$($t.Id).yml", '--branch', $t.Tag,
-                        '--status', 'success', '--limit', '1', '--json', 'databaseId', '--jq', '.[0].databaseId // empty')).Out.Trim()
+                        '--limit', '10', '--json', 'databaseId,conclusion',
+                        '--jq', '[.[] | select(.conclusion == "success")][0].databaseId // empty')).Out.Trim()
     if (-not $run) {
       Write-Host "   no successful build of $($t.Tag) found"
       $skipped += "${name}: no build of $($t.Tag)"
