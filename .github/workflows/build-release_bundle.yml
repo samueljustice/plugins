@@ -320,7 +320,7 @@ jobs:
           $id, $prefix, $name, $bundle, $app = $line.Split('|')
           $dest = "bundle\windows-package\$id"
           if (-not (Test-Path $dest)) { continue }
-          $files = @(Get-ChildItem "$dest\vst3\$bundle.vst3\Contents\x86_64-win\*.vst3" -File).FullName
+          [string[]]$files = @(Get-ChildItem "$dest\vst3\$bundle.vst3\Contents\x86_64-win\*.vst3" -File).FullName
           if ($app) { $files += (Get-Item "$dest\app\$app.exe").FullName }
           & .github\actions\windows-signing\sign.ps1 -Description $name @files
         }
