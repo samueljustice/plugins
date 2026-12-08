@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $env:SAMMYJ_SIGN_DLIB) { throw "SAMMYJ_SIGN_DLIB isn't set: run the windows-signing action first" }
 
-$paths = foreach ($f in $Files) { (Resolve-Path -LiteralPath $f).Path }
+[string[]]$paths = @(foreach ($f in $Files) { (Resolve-Path -LiteralPath $f).Path })
 # One SignTool call for the lot (each file is one signature on the account's monthly allowance).
 Write-Host "Signing $($paths.Count) file(s): $($paths -join ', ')"
 & $env:SAMMYJ_SIGNTOOL sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 `
