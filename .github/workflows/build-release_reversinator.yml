@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # Windows signing: Azure Artifact Signing with GitHub's OIDC token
   pull-requests: read   # the release changelog reads Reversinator's pull request titles
 
 jobs:
@@ -42,6 +43,7 @@ jobs:
   build-windows:
     needs: version
     runs-on: windows-latest
+    environment: windows-signing   # Azure trusts this environment's OIDC token to sign
 
     steps:
     - uses: actions/checkout@v5
@@ -76,6 +78,25 @@ jobs:
         cd reversinator
         cmake --build build --config Release
     
+    # Authenticode signing (Azure Artifact Signing), once the certificate profile exists; until then unsigned.
+    - name: Get ready to sign
+      id: sign
+      uses: ./.github/actions/windows-signing
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+        account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+        profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+
+    - name: Sign the VST3
+      if: steps.sign.outputs.enabled == 'true'
+      run: |
+        [string[]]$files = @(Get-ChildItem "reversinator\build\Reversinator_artefacts\Release\VST3\SammyJs Reversinator.vst3\Contents\x86_64-win\*.vst3" -File | ForEach-Object { $_.FullName })
+        if ($files.Count -eq 0) { throw "No VST3 binary found to sign" }
+        & .github\actions\windows-signing\sign.ps1 -Description "Reversinator" @files
+
     - name: Package Windows VST3
       run: |
         cd reversinator
@@ -97,6 +118,8 @@ jobs:
         Get-ChildItem -Path $vst3Dir -Recurse | Select-Object FullName
     
     - name: Create Windows Installer
+      env:
+        SIGNED: ${{ steps.sign.outputs.enabled }}
       run: |
         cd reversinator
         
@@ -130,7 +153,9 @@ jobs:
         
         # Build installer with better error handling
         echo "Running Inno Setup compiler..."
-        & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DMyAppVersion=${{ needs.version.outputs.version }} installer.iss /O"." /F"SammyJs_Reversinator_Installer" 2>&1
+        $signArgs = @()
+        if ($env:SIGNED -eq 'true') { $signArgs = @('/DSigned', "/Ssammyj=$env:SAMMYJ_SIGN /d `$qReversinator`$q `$f") }
+        & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DMyAppVersion=${{ needs.version.outputs.version }} @signArgs installer.iss /O"." /F"SammyJs_Reversinator_Installer" 2>&1
         $exitCode = $LASTEXITCODE
         
         # Always show what files were created

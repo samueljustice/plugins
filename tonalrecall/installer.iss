@@ -10,6 +10,12 @@
 #define MyBundle "SammyJs Tonal Recall.vst3"
 
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 ; Never change the AppId: it is how an update finds and replaces the installed copy (and how the
 ; combined Sammy J installer finds this one to remove it first).
 AppId={{EF1F4626-7D52-436E-8123-40DF1704FEA0}

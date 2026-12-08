@@ -1,4 +1,10 @@
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 AppName=SammyJs Stretch Armstrong
 AppVersion=1.0.0
 AppPublisher=Samuel Justice
