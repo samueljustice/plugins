@@ -122,8 +122,10 @@ while IFS='|' read -r id tag version; do
     continue
   fi
 
-  run=$(gh run list -R "$repo" --workflow "build-release_$id.yml" --branch "$tag" --status success --limit 1 \
-          --json databaseId --jq '.[0].databaseId // empty')
+  # Filtered by conclusion here: GitHub returns nothing when --status is combined with --workflow and --branch
+  # for a tag (seen with body-language-v0.2.5, whose tag run reused its pull request's builds).
+  run=$(gh run list -R "$repo" --workflow "build-release_$id.yml" --branch "$tag" --limit 10 \
+          --json databaseId,conclusion --jq '[.[] | select(.conclusion == "success")][0].databaseId // empty')
   if [[ -z "$run" ]]; then
     echo "   no successful build of $tag found"
     skipped+=("$name: no build of $tag")
