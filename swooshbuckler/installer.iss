@@ -10,6 +10,12 @@
 #define MyAppExe "Swooshbuckler.exe"
 
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 AppId={{7D3E5B1A-4C2F-4E8B-9A61-5B2C8D0F3E47}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}

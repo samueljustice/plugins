@@ -10,6 +10,12 @@
 #define MyAppExe "Sound Advice.exe"
 
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 AppId={{C2A8E6F1-3B9D-4A57-8E2C-6D1F0B7A9C35}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}

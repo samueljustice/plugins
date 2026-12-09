@@ -7,6 +7,12 @@
 #define MyAppURL "https://www.sweetjusticesound.com"
 
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 AppId={{A5D8E3F2-4C6B-5E2D-8F6C-9B3A5D1E7F8B}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}

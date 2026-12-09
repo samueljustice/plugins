@@ -10,9 +10,10 @@ name: Build and Release Swooshbuckler
 #   APPLE_DEVELOPER_CERTIFICATE_P12_BASE64, APPLE_DEVELOPER_CERTIFICATE_PASSWORD
 #     a .p12 holding BOTH "Developer ID Application" and "Developer ID Installer"
 #   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID   for notarisation
-# Optional, for Windows signing (skipped when missing):
-#   WINDOWS_CERTIFICATE_PFX_BASE64, WINDOWS_CERTIFICATE_PASSWORD
-#     a code-signing certificate exported as .pfx, base64 encoded
+# Windows signing (.github/actions/windows-signing, Azure Artifact Signing; unsigned until it is set up,
+# and on pull requests):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, and the variables AZURE_SIGNING_ENDPOINT,
+#   AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE
 
 on:
   push:
@@ -31,6 +32,7 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write   # Windows signing: Azure Artifact Signing with GitHub's OIDC token
 
 env:
   JUCE_VERSION: 8.0.8
@@ -61,6 +63,7 @@ jobs:
   build-windows:
     needs: version
     runs-on: windows-latest
+    environment: windows-signing   # Azure trusts this environment's OIDC token to sign
     timeout-minutes: 150 # the build, plus the engine tests built and run with MSVC
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -161,61 +164,37 @@ jobs:
         Copy-Item "$out\VST3\Swooshbuckler.vst3" windows-package\vst3\ -Recurse
         Get-ChildItem windows-package -Recurse | Select-Object FullName, Length
 
-    - name: Check for Windows certificate
-      id: wincert
-      shell: bash
-      run: |
-        if [[ -n "${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}" ]]; then
-          echo "has_cert=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "has_cert=false" >> "$GITHUB_OUTPUT"
-          echo "No Windows certificate in secrets: the Windows build will be unsigned"
-        fi
+    # Authenticode signing (Azure Artifact Signing), once the certificate profile exists; until then unsigned.
+    - name: Get ready to sign
+      id: sign
+      uses: ./.github/actions/windows-signing
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+        account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+        profile: ${{ vars.AZURE_SIGNING_PROFILE }}
 
-    - name: Import Windows certificate
-      if: steps.wincert.outputs.has_cert == 'true'
-      run: |
-        $bytes = [Convert]::FromBase64String("${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}")
-        $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
-        [IO.File]::WriteAllBytes($pfx, $bytes)
-        "PFX_PATH=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append
-        $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
-        "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-    - name: Sign app and VST3
-      if: steps.wincert.outputs.has_cert == 'true'
-      env:
-        PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    - name: Sign the app and VST3
+      if: steps.sign.outputs.enabled == 'true'
       run: |
         cd swooshbuckler
-        $files = @("windows-package\app\Swooshbuckler.exe") + (Get-ChildItem windows-package\vst3 -Recurse -Filter *.vst3 -File | ForEach-Object { $_.FullName })
-        foreach ($f in $files) {
-          & $env:SIGNTOOL sign /f $env:PFX_PATH /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "Swooshbuckler" $f
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $env:SIGNTOOL verify /pa $f
-        }
+        [string[]]$files = @((Get-Item "windows-package\app\Swooshbuckler.exe").FullName) + @(Get-ChildItem windows-package\vst3 -Recurse -Filter *.vst3 -File | ForEach-Object { $_.FullName })
+        if ($files.Count -eq 0) { throw "No files found to sign" }
+        & ..\.github\actions\windows-signing\sign.ps1 -Description "Swooshbuckler" @files
 
     - name: Build installer
+      env:
+        SIGNED: ${{ steps.sign.outputs.enabled }}
       run: |
         cd swooshbuckler
         choco install innosetup -y --no-progress
-        & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DMyAppVersion=$env:VERSION installer.iss
+        $signArgs = @()
+        if ($env:SIGNED -eq 'true') { $signArgs = @('/DSigned', "/Ssammyj=$env:SAMMYJ_SIGN /d `$qSwooshbuckler`$q `$f") }
+        & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DMyAppVersion=$env:VERSION @signArgs installer.iss
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Get-Item Swooshbuckler_Installer.exe
-
-    - name: Sign installer
-      if: steps.wincert.outputs.has_cert == 'true'
-      env:
-        PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-      run: |
-        cd swooshbuckler
-        & $env:SIGNTOOL sign /f $env:PFX_PATH /p $env:PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d "Swooshbuckler installer" Swooshbuckler_Installer.exe
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $env:SIGNTOOL verify /pa Swooshbuckler_Installer.exe
-
-    - name: Clean up certificate
-      if: always() && steps.wincert.outputs.has_cert == 'true'
-      run: Remove-Item -Force -ErrorAction SilentlyContinue $env:PFX_PATH
 
     - name: Upload Windows installer
       uses: actions/upload-artifact@v6

@@ -4,6 +4,12 @@
 #define MyAppURL "https://github.com/samueljustice/pitchflattener"
 
 [Setup]
+; Signed on CI with Azure Artifact Signing (.github/actions/windows-signing): the workflow passes
+; /DSigned "/Ssammyj=<SignTool command> $f", and Inno signs the installer and its uninstaller.
+#ifdef Signed
+SignTool=sammyj
+SignedUninstaller=yes
+#endif
 AppId={{85CA9E2F-3B5A-4D1B-9C5E-8F5A7B2C3D4E}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
