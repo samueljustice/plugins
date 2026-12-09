@@ -406,8 +406,8 @@ page = f"""<!doctype html>
 
   <div class="get" id="get">
     <div class="buttons">
-      <a class="button fill" id="get-mac" href="{html.escape(mac)}"><small>Get them all</small>Download signed installer for macOS</a>
-      <a class="button" id="get-win" href="{html.escape(win)}"><small>Get them all</small>Download signed installer for Windows</a>
+      <a class="button fill" id="get-mac" href="{html.escape(mac)}"><small>Get them all</small>Download for macOS</a>
+      <a class="button" id="get-win" href="{html.escape(win)}"><small>Get them all</small>Download for Windows</a>
     </div>
     <div>
       <ul class="inside">{inside_html}</ul>
