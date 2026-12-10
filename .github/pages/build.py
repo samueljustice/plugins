@@ -266,8 +266,12 @@ wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria
 outdir = pathlib.Path(out)
 outdir.mkdir(parents=True, exist_ok=True)
 explainer_files = explainers.write(outdir)
-page_fonts = "&".join("family=" + f for f in dict.fromkeys(
-    ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts()))
+_families = {}
+for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts():
+    _name = _f.split(":")[0]   # one request per family: the fullest set of weights asked for
+    if len(_f) > len(_families.get(_name, "")):
+        _families[_name] = _f
+page_fonts = "&".join("family=" + f for f in _families.values())
 
 page = f"""<!doctype html>
 <html lang="en">
