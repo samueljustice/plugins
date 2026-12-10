@@ -11,7 +11,6 @@ import hashlib
 import html
 import json
 import pathlib
-import re
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -44,30 +43,6 @@ def _has(pid: str) -> bool:
     return pid in DATA and (DIR / f"{pid}.js").exists()
 
 
-def _advice() -> dict:
-    """A few of Sound Advice's own entries for its explainer, and the counts its words quote."""
-    book = json.loads((ROOT / "soundadvice/Resources/quotes.json").read_text(encoding="utf-8"))
-    names = {c["id"]: c["name"] for c in book["categories"]}
-    wanted = ["mixing", "creatures", "dialogue", "silence", "creativity"]
-    picked = []
-    for cat in wanted:
-        # Field notes (the plug-in's own retelling), short enough for the little page, one per person.
-        seen, mine = set(), []
-        for e in sorted(book["entries"], key=lambda e: hashlib.sha1(e["id"].encode()).hexdigest()):
-            if e["kind"] != "insight" or cat not in e["categories"] or not 70 <= len(e["text"]) <= 190:
-                continue
-            if e["person"] in seen or "Sweet Justice" in e["person"] or not e["source"].get("url", "").startswith("https://"):
-                continue
-            seen.add(e["person"])
-            mine.append({"c": names[cat], "who": e["person"], "text": e["text"], "from": e["source"]["title"], "url": e["source"]["url"]})
-            if len(mine) == 4:
-                break
-        picked += mine
-    people = sum(1 for p in book["people"] if "Sweet Justice" not in p["name"])
-    return {"entries": picked, "counts": {"entries": f"{len(book['entries']):,}", "people": str(people),
-                                          "categories": {18: "eighteen"}.get(len(book["categories"]), str(len(book["categories"])))}}
-
-
 def block(name: str) -> str:
     """The explainer for the plug-in with this display name ('' if it has none)."""
     pid = IDS.get(name, "")
@@ -75,22 +50,10 @@ def block(name: str) -> str:
         return ""
     theme = THEMES.get(pid, {})
     steps = DATA[pid]["steps"]
-    extra = ""
-    counts = {}
-    if pid == "soundadvice":
-        try:
-            advice = _advice()
-            counts = advice["counts"]
-            extra = f" data-entries=\"{html.escape(json.dumps(advice['entries'], ensure_ascii=False))}\""
-        except (OSError, KeyError, ValueError):
-            return ""
-    def fill(text: str) -> str:   # {entries} and the like, from the plug-in's own data
-        return re.sub(r"\{(\w+)\}", lambda m: counts.get(m.group(1), m.group(0)), text)
-
-    items = "".join(f"<li><h3>{html.escape(title)}</h3><p>{html.escape(fill(text))}</p></li>" for title, text in steps)
+    items = "".join(f"<li><h3>{html.escape(title)}</h3><p>{html.escape(text)}</p></li>" for title, text in steps)
     dots = "".join(f'<button type="button" aria-label="Step {i + 1}: {html.escape(title)}"></button>' for i, (title, _t) in enumerate(steps))
     return f"""
-    <div class="xp xp-{pid}" data-xp="{pid}" data-name="{html.escape(name)}" style="{html.escape(theme.get('vars', ''))}"{extra}>
+    <div class="xp xp-{pid}" data-xp="{pid}" data-name="{html.escape(name)}" style="{html.escape(theme.get('vars', ''))}">
       <div class="xp-head">
         <span class="xp-where" aria-live="polite">Step 1 of {len(steps)}</span>
         <span class="xp-dots">{dots}</span>

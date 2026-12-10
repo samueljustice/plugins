@@ -44,14 +44,6 @@
       ["TIME and REVERSER", "TIME sets the length of each snippet, from half a second to four seconds. REVERSER switches between the effect and the forwards sound."]
     ]
   },
-  "soundadvice": {
-    "steps": [
-      ["A closed cover", "Sound Advice is not an effect. It is a book of advice from people who work in sound, and it opens on a closed cover. Open it."],
-      ["Pick what you're working on", "Choose a category. The plug-in has {categories}; five are on this page."],
-      ["Roll the die", "Rolling the die shuts the book and opens it at a new page. Each entry is something a working sound person said or did, with a link to the source. The plug-in has {entries} entries from {people} people; this page carries a few of them."],
-      ["Audio passes straight through", "It does nothing to the sound, so it can sit on a mix bus, or run as an app on another screen."]
-    ]
-  },
   "subbertone": {
     "steps": [
       ["An engine", "Subbertone is made mostly for cars and other engines. It follows the pitch of the engine. Move the throttle to rev this one: the bars are what is in its sound, low notes on the left."],
