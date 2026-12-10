@@ -1,7 +1,7 @@
 """The step-by-step explainers on the landing page, one per plug-in.
 
 build.py asks this for each plug-in's explainer (block), the fonts they need (fonts) and the two files they
-run from (write). The words of every step are in explainers/explainers.json; the drawing and sound of each
+run from (write). The words of every step are in explainers/explainers.json; the drawing of each
 is explainers/<id>.js, on the small frame in explainers/core.js. Each explainer wears its plug-in's manual
 theme, read from THEMES in manuals.py, so the two stay alike. A plug-in with no entry in the JSON, or no
 scene file, simply has no explainer.
@@ -56,7 +56,7 @@ def _advice() -> dict:
         for e in sorted(book["entries"], key=lambda e: hashlib.sha1(e["id"].encode()).hexdigest()):
             if e["kind"] != "insight" or cat not in e["categories"] or not 70 <= len(e["text"]) <= 190:
                 continue
-            if e["person"] in seen or not e["source"].get("url", "").startswith("https://"):
+            if e["person"] in seen or "Sweet Justice" in e["person"] or not e["source"].get("url", "").startswith("https://"):
                 continue
             seen.add(e["person"])
             mine.append({"c": names[cat], "who": e["person"], "text": e["text"], "from": e["source"]["title"], "url": e["source"]["url"]})
@@ -100,7 +100,6 @@ def block(name: str) -> str:
       <div class="xp-stage"></div>
       <div class="xp-foot">
         <div class="xp-controls"></div>
-        <button type="button" class="xp-b xp-sound" aria-pressed="false">Sound is off</button>
       </div>
     </div>"""
 

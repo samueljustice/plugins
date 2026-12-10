@@ -1,46 +1,47 @@
 {
   "pitchflattener": {
     "steps": [
-      ["A sound whose pitch moves", "A car passing, a siren, an engine climbing: the pitch of each one moves. The line is the pitch of a sound over three seconds. Pick one, or drag across the grid to draw your own, and play it."],
-      ["Learn", "Press Learn and the sound plays once. Pitch Flattener reads the pitch of the whole sound and keeps the reading."],
+      ["A sound whose pitch moves", "A car passing, a siren, an engine climbing: the pitch of each one moves while you record it. Drag the car past the microphone. The line it leaves is its pitch, and the waves around it sit closer together where the pitch is higher."],
+      ["Learn", "Press Learn and play the sound once. Pitch Flattener reads the pitch of the whole sound and keeps the reading."],
       ["Flat", "It then plays the sound faster where the pitch was low and slower where it was high, from moment to moment, so the pitch stays put. Amount sets how much of the movement is taken out."],
       ["Where to hold it", "The flat pitch can be the top of the sound's pitch, the bottom, the middle or where it starts. In the plug-in it can also be a note you type."],
-      ["Length", "Changing the speed changes how long the sound lasts. You can let the length follow the speed, or have the sound stretched back to its own timing. The marks show where evenly spaced moments of the sound land."]
+      ["Length", "Changing the speed changes how long the sound lasts. You can let the length follow the speed, or have the sound stretched back to its own timing. The marks under the speed show where evenly spaced moments of the sound land."]
     ]
   },
   "swooshbuckler": {
     "steps": [
-      ["Drop in some sounds", "Swooshbuckler takes up to ten sounds and sorts them onto two Doppler buses and a hits layer. Add a few. The sounds on this page are stand-ins made from noise."],
-      ["The faders move by themselves", "Every fader moves on its own, so the layers swell, pass and fall away. Turn the sound on to hear a whoosh made this way."],
+      ["A whoosh", "Swooshbuckler makes whooshes. Swing across the picture: a whoosh has the shape of that swing. It swells, passes and falls away."],
+      ["Drop in some sounds", "It builds a whoosh out of your own sounds. It takes up to ten and sorts them onto two Doppler buses and a hits layer. Add a few."],
+      ["The faders move by themselves", "Then it moves every fader by itself, so the layers swell, pass and fall away, and a hit lands at the top."],
       ["Swell", "Hold Swell to push it harder. In the plug-in that is the Swell control, the space bar or a MIDI note."],
-      ["A pass", "Each pass has a Doppler shift: the pitch sits high as the sound comes towards you and falls as it goes by. In surround, a pass flies through the room on a path you choose. This page plays in stereo, so only the first path moves between your speakers."],
-      ["A hundred variations", "The quickest way to work is the renderer. Dial in a sound you like, then ask for a hundred variations of it, or a thousand. It renders them in the background as separate files, or as one long file with a marker on each."]
+      ["A pass", "Each pass has a Doppler shift: the pitch sits high as the sound comes towards you and falls as it goes by. In surround, every pass flies through the room on a path you choose."],
+      ["A hundred variations", "The quickest way to work is the renderer. Dial in a whoosh you like, then ask for a hundred variations of it, or a thousand. It renders them in the background as separate files, or as one long file with a marker on each."]
     ]
   },
   "roarschach": {
     "steps": [
-      ["A voice goes in", "Roarschach is a voice processor. The voice on this page is a synthetic one that says \"ah\". Turn the sound on to hear it."],
-      ["Modules", "The plug-in has fifteen modules. Six of them are sketched here. Switch some on and listen to what each does to the voice."],
-      ["Any order", "The modules run in the order they sit in, left to right, and you can put them in any order. A ring modulator before the tube saturation sounds different from one after it. Drag a module, or pick one and move it with the arrows."],
+      ["A voice goes in", "Roarschach is a voice processor. The box at the bottom is the voice going in, and the ink blot above it gathers out of cloud each time the voice speaks."],
+      ["Modules", "The plug-in has fifteen modules. Six of them are sketched here. Switch some on: each joins the chain as a box, with the voice as it leaves that box drawn inside."],
+      ["Any order", "The modules run in the order they sit in, left to right, and you can put them in any order. A ring modulator before the tube saturation gives a different result from one after it. Drag a module, or pick one and move it with the arrows."],
       ["The die", "Each module has a die that randomises it within sensible ranges. Roll them."],
       ["The ink blot", "The picture above the chain is an ink blot that forms out of cloud and moves with the voice. It does nothing to the sound."]
     ]
   },
   "tonalrecall": {
     "steps": [
-      ["Play it the music", "Tonal Recall is for trailer work, where stings, hits and tails should land on one of the music's notes. First you play it the music. Here the music is three held notes."],
-      ["Then the effect", "Then you play it the effect. This one is a sting whose pitch sits between two of the music's notes. Drag it up and down and listen to it against the music."],
+      ["Play it the music", "Tonal Recall is for trailer work, where stings, hits and tails should land on one of the music's notes. First you play it the music. Here the music is three held notes, and their keys light up."],
+      ["Then the effect", "Then you play it the effect. This one is a sting whose pitch sits between two of the music's notes and droops through its tail, so it shakes. Drag it up and down: it holds still where it lands on a lit key."],
       ["The shift", "Tonal Recall works out a shift that puts the effect on one of the music's notes, and shows it as a curve you can edit. Press Match, then drag the curve's points if you want something else."],
       ["Stamp", "Rendering stamps the shift onto the clip. The clip keeps its length and its hits stay where they were."]
     ]
   },
   "reversinator": {
     "steps": [
-      ["Sound comes in", "Reversinator plays sound backwards as it arrives. Its display is a road: NOW is the near edge, the past runs away to the horizon, and the road is as wide as the input was loud. Tap the boxes to change the notes going in."],
-      ["Reverse Playback", "A read head starts at NOW and sweeps back along the road, playing what it passes backwards. Two heads overlap, one fading in as the other fades out, so the backwards stream never stops."],
+      ["Sound comes in", "Reversinator plays sound backwards as it arrives. On this page letters stand in for the sound: type a word. Its display is a road, with NOW at the near edge and the past running away to the horizon."],
+      ["Reverse Playback", "A read head starts at NOW and sweeps back along the road, playing what it passes backwards. Two heads overlap, one fading in as the other fades out, so the backwards stream never stops. The rows at the top are what each head plays."],
       ["Forward Backwards", "One backwards head, and the forwards sound at NOW. As one fades in the other fades out, so the sound turns from forwards to backwards and back."],
       ["Reverse Repeat", "Each snippet is played backwards twice, the second time a little later and with a slight vibrato."],
-      ["TIME and REVERSER", "TIME sets the length of each snippet. In the plug-in it runs from half a second to four seconds. REVERSER switches between the effect and the forwards sound."]
+      ["TIME and REVERSER", "TIME sets the length of each snippet, from half a second to four seconds. REVERSER switches between the effect and the forwards sound."]
     ]
   },
   "soundadvice": {
@@ -53,9 +54,9 @@
   },
   "subbertone": {
     "steps": [
-      ["An engine", "Subbertone is made mostly for cars and other engines. It follows the pitch of the engine. Drag the throttle to rev this one."],
-      ["A sub an octave below", "It adds a sub an octave below the pitch it follows. Small speakers may not play a note that low; the next step is for them."],
-      ["Draw its harmonics", "You can draw in the sub's harmonics, up to the sixteenth, and add deeper subs two and three octaves down. That takes it from plain sub reinforcement to a bass you can hear on small speakers, or to a growl. Drag the bars."],
+      ["An engine", "Subbertone is made mostly for cars and other engines. It follows the pitch of the engine. Move the throttle to rev this one: the bars are what is in its sound, low notes on the left."],
+      ["A sub an octave below", "It adds a sub an octave below the pitch it follows. A big speaker plays it. A small one can't reach that low."],
+      ["Draw its harmonics", "You can draw in the sub's harmonics, up to the sixteenth, and add deeper subs two and three octaves down. That takes it from plain sub reinforcement to a bass you can hear on small speakers, or to a growl. Drag the bars and watch the small speaker."],
       ["Phase Align", "Phase Align lines the added harmonics up with the ones already in the sound, so they add instead of cancelling."],
       ["Learn", "Some passages are hard to track as they play, such as an engine run-up. Loop the passage and press Learn: Subbertone works out the pitch of the whole pass with hindsight, and the sub follows what it learned."]
     ]

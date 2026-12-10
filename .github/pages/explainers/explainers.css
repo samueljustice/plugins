@@ -35,8 +35,6 @@
 .xp-foot { display: none; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px 14px; background: var(--panel); }
 .xp.live .xp-foot { display: flex; }
 .xp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 320px; min-height: 38px; }
-.xp-sound { margin-left: auto; }
-.xp-sound[aria-pressed="true"] { background: transparent; color: var(--a1); border-color: var(--a1); }
 .xp-c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .xp-c > span, .xp-s > span, .xp-s output, .xp-n { font: 500 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .xp-c > span { margin-right: 4px; }
@@ -44,6 +42,10 @@
 .xp-s input { width: 150px; accent-color: var(--a1); }
 .xp-s output { min-width: 4.5em; color: var(--ink); }
 .xp-n { margin: 0; flex-basis: 100%; }
+.xp-chain { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.xp-chip { touch-action: manipulation; }
+.xp-chip.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.xp-chip.dragging { opacity: .6; }
 
 /* Each plug-in's own lettering for the step titles. */
 .xp-pitchflattener .xp-steps h3 { font-size: 19px; letter-spacing: .08em; text-transform: uppercase; color: var(--a1); }
@@ -61,5 +63,32 @@
   .xp.live .xp-steps { min-height: 0; }
   .xp-steps { padding: 16px 14px 14px; }
   .xp-s input { width: 120px; }
-  .xp-sound { margin-left: 0; }
 }
+
+/* Reversinator's word. */
+.xp-in { width: 170px !important; min-height: 38px; padding: 6px 10px; background: transparent; color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: var(--radius, 3px);
+  font: 700 15px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+
+/* Sound Advice's book. */
+.sa-stage { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 14px; perspective: 1400px; padding: 18px 14px; }
+.xp:not(.live) .sa-stage { display: none !important; }
+.sa-book { position: relative; width: min(100%, 470px); flex: 1 1 auto; min-height: 0; }
+.sa-page { position: absolute; inset: 0; padding: 22px 26px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 12px 34px rgba(60, 40, 20, .2); overflow: hidden;
+  display: flex; flex-direction: column; gap: 8px; }
+.sa-kicker, .sa-src { font: 600 12px/1.4 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--a1); margin: 0; }
+.sa-text { font: 500 19px/1.32 var(--display); margin: 0; flex: 1 1 auto; color: var(--ink); }
+.sa-who { font: italic 500 18px/1.2 var(--display); margin: 0; transition: opacity .4s; }
+.sa-src { letter-spacing: .1em; text-transform: none; font-size: 14px; text-underline-offset: 3px; transition: opacity .4s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-cover { position: absolute; inset: 0; width: 100%; border: 0; background: #5d2c20; color: #efe2c8; transform-origin: left center; transform: rotateY(-97deg); transition: transform .5s ease-in;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-shadow: inset 0 0 0 10px #5d2c20, inset 0 0 0 11px rgba(239, 226, 200, .5); backface-visibility: hidden; }
+.sa-book.shut .sa-cover { transform: none; transition-timing-function: ease-out; }
+.sa-book:not(.shut) .sa-cover { pointer-events: none; }
+.sa-title { font: 500 44px/1 var(--display); }
+.sa-sub { font: 600 12px/1.4 var(--display); letter-spacing: .24em; text-transform: uppercase; }
+.sa-rule { width: 110px; height: 1px; background: currentColor; opacity: .6; }
+.sa-thru { display: none; align-items: center; gap: 12px; width: min(100%, 470px); font: 600 12px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.sa-thru.on { display: flex; }
+.sa-thru svg { flex: 1; height: 30px; }
+.sa-thru path { fill: none; stroke: var(--a1); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: reduce) { .sa-cover, .sa-who, .sa-src { transition: none; } }
+@media (max-width: 520px) { .sa-text { font-size: 17px; } .sa-title { font-size: 36px; } .sa-page { padding: 16px 18px; } }

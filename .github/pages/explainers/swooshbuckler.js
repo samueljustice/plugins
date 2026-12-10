@@ -1,4 +1,4 @@
-// Swooshbuckler: sounds sorted onto two buses and a hits layer, faders that move by themselves, Swell,
+// Swooshbuckler: a swing you make yourself, then sounds sorted onto two buses and a hits layer, faders that move by themselves, Swell,
 // a pass through the room, and a page of rendered variations.
 XP.scene('swooshbuckler', function (x) {
   'use strict';
@@ -7,6 +7,40 @@ XP.scene('swooshbuckler', function (x) {
   var PERIOD = 3.4;
   var st = { sounds: [], swell: 0, held: false, path: 'Across the front', rendered: 0, picked: -1, rects: [] };
   var cells = [];
+  var trail = [], swing = [];
+  function S() { return x.step - 1; }   // the first step is the swing; the rest count from 0
+
+  // The swing: a ribbon as wide as the pointer was fast, and under it the shape that swing made.
+  function swingAt(p, start) {
+    var last = trail[trail.length - 1], now = performance.now();
+    if (start) { trail = []; swing = []; last = null; }
+    var v = last ? Math.hypot(p.x - last.x, p.y - last.y) / Math.max(8, now - last.at) : 0;
+    v = last ? last.v + (Math.min(3.5, v) - last.v) * 0.35 : 0;
+    trail.push({ x: p.x, y: p.y, at: now, t: x.t, v: v }); swing.push(v);
+  }
+  function drawSwing() {
+    var g = x.g, i, base = x.h - 54;
+    g.font = x.font(11, 'mono', 500); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = x.col('a1');
+    if (!trail.length) g.fillText('SWING ACROSS HERE, FAST', x.w / 2, (base - 20) / 2);
+    g.lineCap = 'round';
+    for (i = 1; i < trail.length; i++) {
+      var a = trail[i - 1], b = trail[i], age = x.reduced ? 0 : (x.t - b.t) / 2.2;
+      if (age > 1) continue;
+      g.strokeStyle = x.col(i % 7 < 4 ? 'a2' : 'a1'); g.globalAlpha = (1 - age) * 0.9; g.lineWidth = 2 + b.v * 16;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1; g.strokeRect(12.5, base - 14.5, x.w - 25, 56); g.setLineDash([]);
+    g.textAlign = 'left'; g.fillStyle = x.col('dim'); g.font = x.font(10, 'mono');
+    g.fillText(swing.length > 3 ? 'THE SHAPE OF THAT SWING' : 'ITS SHAPE WILL DRAW HERE', 22, base - 3);
+    if (swing.length > 3) {
+      var peak = Math.max.apply(null, swing) || 1, mid = base + 20;
+      g.beginPath();
+      for (i = 0; i < swing.length; i++) g.lineTo(22 + (x.w - 44) * i / (swing.length - 1), mid - swing[i] / peak * 15);
+      for (i = swing.length - 1; i >= 0; i--) g.lineTo(22 + (x.w - 44) * i / (swing.length - 1), mid + swing[i] / peak * 15);
+      g.closePath(); g.fillStyle = x.col('a2'); g.fill();
+    }
+  }
 
   function add(name) {
     var kind = POOL.filter(function (p) { return p[0] === name; })[0][1];
@@ -28,72 +62,8 @@ XP.scene('swooshbuckler', function (x) {
   }
   var base = { dur: PERIOD * 0.94, peak: 0.52, lo: 260, hi: 4200, q: 1.4, fall: 0.14, hit: true, tilt: 0.4 };
 
-  // ---- sound ----
-  var chain = null, timer = null, nextAt = 0, cycleAt = 0;
-  function build(ctx) {
-    if (chain) return chain;
-    var lp = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
-    lp.type = 'lowpass'; lp.frequency.value = 3200; g.gain.value = 0.8;
-    pan.connect(lp); lp.connect(g); g.connect(x.out);
-    return (chain = { in: pan, lp: lp, g: g, pan: pan });
-  }
-  function whoosh(ctx, when, v, path) {
-    var ch = build(ctx), src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), n = 48, curve = new Float32Array(n), i;
-    src.buffer = x.noise(); src.loop = true;
-    bp.type = 'bandpass'; bp.Q.value = v.q;
-    for (i = 0; i < n; i++) curve[i] = shape(v, i / (n - 1)) * 0.9;
-    curve[0] = curve[n - 1] = 0;
-    g.gain.setValueAtTime(0, when); g.gain.setValueCurveAtTime(curve, when, v.dur);
-    var peakAt = when + v.dur * v.peak;
-    bp.frequency.setValueAtTime(v.lo, when);
-    bp.frequency.exponentialRampToValueAtTime(v.hi, peakAt);
-    bp.frequency.exponentialRampToValueAtTime(v.lo * 0.8, when + v.dur);
-    // the pass: the pitch sits high on the way in and falls as it goes by
-    src.playbackRate.setValueAtTime(1 + v.fall, when);
-    src.playbackRate.setValueAtTime(1 + v.fall, peakAt - v.dur * 0.12);
-    src.playbackRate.linearRampToValueAtTime(1 - v.fall, peakAt + v.dur * 0.12);
-    src.connect(bp); bp.connect(g); g.connect(ch.in);
-    src.start(when, Math.random() * 2); src.stop(when + v.dur + 0.05);
-    if (ch.pan.pan) {
-      ch.pan.pan.cancelScheduledValues(when);
-      if (path === 'Across the front') { ch.pan.pan.setValueAtTime(-0.9, when); ch.pan.pan.linearRampToValueAtTime(0.9, when + v.dur); }
-      else ch.pan.pan.setValueAtTime(0, when);
-    }
-    if (path === 'Past your head') {
-      ch.lp.frequency.setValueAtTime(6000, when); ch.lp.frequency.setValueAtTime(6000, peakAt);
-      ch.lp.frequency.exponentialRampToValueAtTime(900, when + v.dur);
-    }
-    if (v.hit && st.sounds.some(function (s) { return s.bus === 'H'; })) {
-      var o = ctx.createOscillator(), og = ctx.createGain();
-      o.frequency.setValueAtTime(150, peakAt); o.frequency.exponentialRampToValueAtTime(42, peakAt + 0.22);
-      og.gain.setValueAtTime(0, when); og.gain.setValueAtTime(0.9, peakAt); og.gain.exponentialRampToValueAtTime(0.001, peakAt + 0.4);
-      o.connect(og); og.connect(ch.g); o.start(peakAt); o.stop(peakAt + 0.45);
-    }
-  }
-  function looping() { return x.step >= 1 && x.step <= 3; }
-  function schedule() {
-    var ctx = x.ctx; if (!ctx || !looping()) return;
-    while (nextAt < ctx.currentTime + 0.25) {
-      if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.06;
-      cycleAt = nextAt;
-      whoosh(ctx, nextAt, base, x.step === 3 ? st.path : '');
-      nextAt += PERIOD;
-    }
-  }
-  function phase() {
-    var ctx = x.ctx;
-    if (ctx && looping() && cycleAt) return XP.clamp((ctx.currentTime - cycleAt) / base.dur, 0, 1);
-    return x.reduced ? base.peak : (x.since % PERIOD) / base.dur;
-  }
-  function setSwell(on) {
-    st.held = on;
-    x.tween(st, 'swell', on ? 1 : 0, on ? 180 : 500);
-    var ctx = x.ctx;
-    if (ctx && chain) {
-      chain.g.gain.setTargetAtTime(on ? 1.7 : 0.8, ctx.currentTime, on ? 0.06 : 0.2);
-      chain.lp.frequency.setTargetAtTime(on ? 9000 : 3200, ctx.currentTime, on ? 0.06 : 0.2);
-    }
-  }
+  function phase() { return x.reduced ? base.peak : (x.since % PERIOD) / base.dur; }
+  function setSwell(on) { st.held = on; x.tween(st, 'swell', on ? 1 : 0, on ? 180 : 500); }
 
   // ---- drawing ----
   function sea(level) {
@@ -108,7 +78,7 @@ XP.scene('swooshbuckler', function (x) {
   function lanes() {
     var g = x.g, k = XP.clamp(phase(), 0, 1), names = [['A', 'BUS A'], ['B', 'BUS B'], ['H', 'HITS']];
     var top = 16, laneH = (x.h - 62) / 3, left = x.w < 520 ? 12 : 22, labelW = x.w < 520 ? 52 : 70;
-    var level = x.step === 0 ? 0 : shape(base, k) * (1 + st.swell * 0.5);
+    var level = S() === 0 ? 0 : shape(base, k) * (1 + st.swell * 0.5);
     names.forEach(function (nm, row) {
       var y = top + row * laneH, mine = st.sounds.filter(function (s) { return s.bus === nm[0]; });
       g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1;
@@ -119,7 +89,7 @@ XP.scene('swooshbuckler', function (x) {
       mine.forEach(function (s, i) {
         var r = XP.rng(s.seed), offset = r() * 0.2 - 0.1, depth = 0.55 + r() * 0.45;
         var mykind = nm[0] === 'H';
-        var lv = x.step === 0 ? 0.5 : mykind ? Math.exp(-Math.pow((k - base.peak) / 0.05, 2)) : shape(base, XP.clamp(k + offset, 0, 1)) * depth;
+        var lv = S() === 0 ? 0.5 : mykind ? Math.exp(-Math.pow((k - base.peak) / 0.05, 2)) : shape(base, XP.clamp(k + offset, 0, 1)) * depth;
         lv = XP.clamp(lv * (1 + st.swell * 0.45), 0, 1);
         var cx = left + labelW + 8 + i * slot, h = laneH - 26, fy = y + 9;
         var fall = x.reduced ? 1 : XP.ease((x.t - s.drop) / 0.5);
@@ -167,7 +137,7 @@ XP.scene('swooshbuckler', function (x) {
     var g = x.g, cols = x.w < 520 ? 10 : 20, rows = 100 / cols, pad = 12, cw = (x.w - pad * 2) / cols, chh = (x.h - pad * 2 - 18) / rows;
     st.rects = [];
     g.font = x.font(11, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = x.col('a1');
-    g.fillText(st.rendered ? Math.round(st.rendered) + ' RENDERED' + (st.rendered >= 100 ? ' · TAP ONE TO HEAR IT' : '') : 'NOTHING RENDERED YET', pad, pad + 4);
+    g.fillText(st.rendered ? Math.round(st.rendered) + ' RENDERED' + (st.picked >= 0 ? ' · NO. ' + (st.picked + 1) + ', ' + cells[st.picked].dur.toFixed(1) + ' S' + (cells[st.picked].hit ? ', WITH A HIT' : '') : '') : 'NOTHING RENDERED YET', pad, pad + 4);
     for (var i = 0; i < 100; i++) {
       var cx = pad + (i % cols) * cw, cy = pad + 18 + Math.floor(i / cols) * chh, v = cells[i], done = i < st.rendered;
       st.rects.push([cx, cy, cw, chh]);
@@ -183,7 +153,7 @@ XP.scene('swooshbuckler', function (x) {
   }
 
   function held(b) {   // a button that is on while it is held: mouse, finger, space or enter
-    function on(e) { if (e.type === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); if (!st.held) { x.ensureSound(); schedule(); setSwell(true); b.setAttribute('aria-pressed', 'true'); } }
+    function on(e) { if (e.type === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); if (!st.held) { setSwell(true); b.setAttribute('aria-pressed', 'true'); } }
     function off() { if (st.held) { setSwell(false); b.setAttribute('aria-pressed', 'false'); } }
     b.addEventListener('pointerdown', on); b.addEventListener('keydown', on);
     ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur'].forEach(function (ev) { b.addEventListener(ev, off); });
@@ -191,13 +161,9 @@ XP.scene('swooshbuckler', function (x) {
   }
 
   return {
-    sound: function (on, ctx) {
-      clearInterval(timer); timer = null;
-      if (on) { build(ctx); nextAt = 0; cycleAt = 0; schedule(); timer = setInterval(schedule, 100); }
-    },
     enter: function (step) {
-      st.picked = -1;
-      if (step < 1 || step > 3) { nextAt = 0; cycleAt = 0; }
+      st.picked = -1; step -= 1;
+      if (step < 0) x.drag('none');
       if (st.held) setSwell(false);
       if (step === 0) {
         var left = function () { return POOL.filter(function (p) { return !st.sounds.some(function (s) { return s.name === p[0]; }); }); };
@@ -218,21 +184,21 @@ XP.scene('swooshbuckler', function (x) {
           st.rendered = 0; st.picked = -1; x.tween(st, 'rendered', 100, 1600);
         }, 'go');
       }
-      schedule();
     },
+    move: function (p, held) { if (held && S() < 0) swingAt(p, false); },
     down: function (p) {
-      if (x.step !== 4 || st.rendered < 100) return;
+      if (S() < 0) { swingAt(p, true); return; }
+      if (S() !== 4 || st.rendered < 100) return;
       for (var i = 0; i < st.rects.length; i++) {
         var r = st.rects[i];
         if (p.x >= r[0] && p.x < r[0] + r[2] && p.y >= r[1] && p.y < r[1] + r[3]) {
           st.picked = i;
-          var ctx = x.ensureSound(); if (ctx) whoosh(ctx, ctx.currentTime + 0.03, cells[i], '');
         }
       }
     },
     draw: function () {
       x.g.clearRect(0, 0, x.w, x.h);
-      if (x.step <= 2) lanes(); else if (x.step === 3) pass(); else grid();
+      if (S() < 0) drawSwing(); else if (S() <= 2) lanes(); else if (S() === 3) pass(); else grid();
     }
   };
 });

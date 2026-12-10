@@ -1,34 +1,13 @@
 // The explainers on the landing page: one small step-by-step demo per plug-in, drawn on a canvas (or built from
-// page elements) with sound made here in the browser. build.py writes each explainer's words and frame from
+// page elements). They are pictures to play with; none of them makes sound. build.py writes each explainer's words and frame from
 // explainers.json and joins this file, the scenes (one file per plug-in) and boot.js into explainers.js.
 //
-// A scene is XP.scene(id, function (x) { return { enter(step), draw(), down(p), move(p), up(p), sound(on) }; })
-// where x is the explainer it belongs to (its canvas, controls, colours, clock and sound output).
+// A scene is XP.scene(id, function (x) { return { enter(step), draw(), down(p), move(p), up(p) }; })
+// where x is the explainer it belongs to (its canvas, controls, colours and clock).
 var XP = (function () {
   'use strict';
-  var scenes = {}, all = [], sounding = null;
+  var scenes = {}, all = [];
   var reduced = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  var audio = { ctx: null, master: null, noiseBuf: null };
-
-  function getAudio() {
-    if (audio.ctx) return audio.ctx;
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    var ctx = audio.ctx = new AC();
-    var comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 8; comp.attack.value = 0.004; comp.release.value = 0.2;
-    audio.master = ctx.createGain();
-    audio.master.gain.value = 0.5;
-    audio.master.connect(comp); comp.connect(ctx.destination);
-    return ctx;
-  }
-  function noise(ctx) {
-    if (audio.noiseBuf) return audio.noiseBuf;
-    var n = ctx.sampleRate * 3, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-    for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    return (audio.noiseBuf = buf);
-  }
-
   // A small repeatable random number maker, so a drawing is the same each time for the same seed.
   function rng(seed) {
     var s = seed >>> 0 || 1;
@@ -45,9 +24,8 @@ var XP = (function () {
     x.stage = root.querySelector('.xp-stage');
     x.controls = root.querySelector('.xp-controls');
     x.items = Array.prototype.slice.call(root.querySelectorAll('.xp-steps > li'));
-    x.step = 0; x.t = 0; x.w = 0; x.h = 0; x.visible = false; x.soundOn = false; x.dirty = true;
+    x.step = 0; x.t = 0; x.w = 0; x.h = 0; x.visible = false; x.dirty = true;
     x.tweens = [];
-    x.out = null;
     x.canvas = null; x.g = null;
     x.colours = {};
     var cs = getComputedStyle(root);
@@ -172,37 +150,7 @@ var XP = (function () {
       x.redraw();
     },
     // Seconds since this step began (frozen for anyone who prefers less motion).
-    get since() { return this.t - (this.t0 || 0); },
-    // The sound output for this explainer, or null if the browser has no Web Audio. Call from a click.
-    ensureSound: function () {
-      var ctx = getAudio(); if (!ctx) return null;
-      if (ctx.state === 'suspended') ctx.resume();
-      if (!this.soundOn) this.setSound(true);
-      return ctx;
-    },
-    setSound: function (on) {
-      var x = this, ctx = on ? getAudio() : audio.ctx;
-      if (on && !ctx) return;
-      if (on) {
-        if (ctx.state === 'suspended') ctx.resume();
-        if (sounding && sounding !== x) sounding.setSound(false);
-        sounding = x;
-        if (!x.out) { x.out = ctx.createGain(); x.out.connect(audio.master); }
-        x.out.gain.cancelScheduledValues(ctx.currentTime);
-        x.out.gain.setTargetAtTime(1, ctx.currentTime, 0.02);
-      } else if (x.out) {
-        x.out.gain.cancelScheduledValues(ctx.currentTime);
-        x.out.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
-        if (sounding === x) sounding = null;
-      }
-      x.soundOn = on;
-      x.soundButton.setAttribute('aria-pressed', on ? 'true' : 'false');
-      x.soundButton.textContent = on ? 'Sound is on' : 'Sound is off';
-      if (x.scene.sound) x.scene.sound(on, ctx);
-      x.redraw();
-    },
-    get ctx() { return this.soundOn ? audio.ctx : null; },
-    noise: function () { return noise(audio.ctx); }
+    get since() { return this.t - (this.t0 || 0); }
   };
 
   var running = false, last = 0;
@@ -240,7 +188,6 @@ var XP = (function () {
       entries.forEach(function (en) {
         var x = en.target._xp; if (!x) return;
         x.visible = en.isIntersecting;
-        if (!x.visible && x.soundOn) x.setSound(false);
         if (x.visible) { x.fit(); x.redraw(); }
       });
     }, { rootMargin: '80px' }) : null;
@@ -251,15 +198,12 @@ var XP = (function () {
       x.prev = root.querySelector('.xp-prev'); x.next = root.querySelector('.xp-next');
       x.where = root.querySelector('.xp-where');
       x.dots = Array.prototype.slice.call(root.querySelectorAll('.xp-dots button'));
-      x.soundButton = root.querySelector('.xp-sound');
       try { x.scene = make(x); } catch (err) { if (window.console) console.error(err); return; }
       root.classList.add('live');
       x.fit();
       x.prev.addEventListener('click', function () { x.go(x.step - 1); });
       x.next.addEventListener('click', function () { x.go(x.step + 1); });
       x.dots.forEach(function (d, n) { d.addEventListener('click', function () { x.go(n); }); });
-      if (!x.scene.sound && !x.scene.sounds) x.soundButton.hidden = true;
-      x.soundButton.addEventListener('click', function () { x.setSound(!x.soundOn); });
       all.push(x);
       x.go(0);
       if (seen) seen.observe(root); else x.visible = true;
@@ -267,10 +211,7 @@ var XP = (function () {
     var again = function () { all.forEach(function (x) { x.fit(); x.redraw(); }); };
     window.addEventListener('resize', again);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden && sounding) sounding.setSound(false);
-      kick();
-    });
+    document.addEventListener('visibilitychange', kick);
     if (reduced.addEventListener) reduced.addEventListener('change', kick);
     kick();
   }
