@@ -17,6 +17,7 @@ import re
 import sys
 import urllib.request
 
+import explainers
 import releases
 
 rendered, out, repo = sys.argv[1:4]
@@ -146,7 +147,7 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
     <p class="formats">{html.escape(formats)}</p>
     <p class="links"><a href="#get">Get it</a>{links}</p>
   </header>
-  <div class="body">
+  <div class="body">{explainers.block(name)}
     <a class="hero shot" href="{html.escape(hero)}" data-caption="{html.escape(name)}"><img src="{html.escape(hero)}" alt="{html.escape(name)}"></a>
     <div class="prose">{''.join(prose)}</div>
     {f'<div class="gallery">{gallery}</div>' if gallery else ''}
@@ -261,6 +262,13 @@ for x in range(0, 1201, 4):
     points.append(f"{x},{y:.1f}")
 wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="{" ".join(points)}"/></svg>'
 
+# The explainers (explainers.py): their two files go into the site, and their themes' fonts join the page's own.
+outdir = pathlib.Path(out)
+outdir.mkdir(parents=True, exist_ok=True)
+explainer_files = explainers.write(outdir)
+page_fonts = "&".join("family=" + f for f in dict.fromkeys(
+    ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts()))
+
 page = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -270,7 +278,7 @@ page = f"""<!doctype html>
 <meta name="description" content="{html.escape(tagline)} Audio plug-ins by Samuel Justice.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?{page_fonts}&display=swap" rel="stylesheet">
 <style>
   :root {{
     --ink: #0f0e0c; --paper: #ece7dc; --dim: #9a9488; --rule: #2e2b26; --red: #e0183f;
@@ -393,6 +401,7 @@ page = f"""<!doctype html>
     footer h3 {{ margin-bottom: 18px; }}
   }}
 </style>
+{explainer_files}
 </head>
 <body>
 <div class="wrap">
@@ -548,8 +557,6 @@ page = f"""<!doctype html>
 </body>
 </html>
 """
-outdir = pathlib.Path(out)
-outdir.mkdir(parents=True, exist_ok=True)
 (outdir / "index.html").write_text(page, encoding="utf-8")
 (outdir / ".nojekyll").write_text("", encoding="utf-8")
 print(f"Wrote {outdir / 'index.html'}: {len(plugins)} plug-ins, {len(inside)} in the installer")

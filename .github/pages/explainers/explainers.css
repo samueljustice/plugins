@@ -1,0 +1,65 @@
+/* The explainers on the landing page (see explainers/core.js). Each one sits in its plug-in's own colours,
+   which build.py sets on the .xp element from that plug-in's manual theme. */
+.xp { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 34px; overflow: hidden;
+  font: 400 16px/1.5 var(--body); letter-spacing: 0; text-transform: none; }
+.xp button { font: inherit; color: inherit; cursor: pointer; }
+.xp button:focus-visible, .xp input:focus-visible, .xp a:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.xp-head { display: none; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+  font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.xp.live .xp-head { display: flex; }
+.xp-where { margin-right: auto; }
+.xp-dots { display: flex; gap: 2px; }
+.xp-dots button { width: 26px; height: 32px; padding: 0; border: 0; background: none; position: relative; }
+.xp-dots button::before { content: ""; position: absolute; left: 7px; top: 10px; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--dim); box-sizing: border-box; }
+.xp-dots button[aria-current="step"]::before { background: var(--a1); border-color: var(--a1); }
+.xp-nav { display: flex; gap: 8px; }
+.xp-b { min-height: 38px; padding: 8px 13px; border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: var(--radius, 3px); background: transparent;
+  font: 500 12px/1.2 var(--mono) !important; letter-spacing: .08em; text-transform: uppercase; }
+.xp-b:hover:not(:disabled) { border-color: var(--a1); }
+.xp-b:disabled { opacity: .35; cursor: default; }
+.xp-b[aria-pressed="true"], .xp-b.go { background: var(--a1); border-color: var(--a1); color: var(--bg); }
+.xp-next { background: var(--ink); border-color: var(--ink); color: var(--bg) !important; }
+.xp-next:disabled { background: transparent; color: inherit !important; }
+
+.xp-steps { list-style: none; margin: 0; padding: 18px 18px 6px; }
+.xp-steps li + li { margin-top: 14px; }
+.xp.live .xp-steps { min-height: 8.6em; }
+.xp.live .xp-steps li { display: none; margin: 0; }
+.xp.live .xp-steps li.on { display: block; }
+.xp-steps h3 { margin: 0 0 6px; font: 400 24px/1.15 var(--display); color: var(--ink); letter-spacing: .01em; }
+.xp-steps p { margin: 0; max-width: 44em; color: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
+
+.xp-stage { display: none; position: relative; height: 340px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
+.xp.live .xp-stage { display: block; }
+.xp-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.xp-foot { display: none; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px 14px; background: var(--panel); }
+.xp.live .xp-foot { display: flex; }
+.xp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 320px; min-height: 38px; }
+.xp-sound { margin-left: auto; }
+.xp-sound[aria-pressed="true"] { background: transparent; color: var(--a1); border-color: var(--a1); }
+.xp-c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.xp-c > span, .xp-s > span, .xp-s output, .xp-n { font: 500 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.xp-c > span { margin-right: 4px; }
+.xp-s { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.xp-s input { width: 150px; accent-color: var(--a1); }
+.xp-s output { min-width: 4.5em; color: var(--ink); }
+.xp-n { margin: 0; flex-basis: 100%; }
+
+/* Each plug-in's own lettering for the step titles. */
+.xp-pitchflattener .xp-steps h3 { font-size: 19px; letter-spacing: .08em; text-transform: uppercase; color: var(--a1); }
+.xp-swooshbuckler .xp-steps h3 { font-size: 32px; color: var(--a1); }
+.xp-roarschach .xp-steps h3 { font-size: 22px; letter-spacing: .1em; text-transform: uppercase; }
+.xp-tonalrecall .xp-steps h3, .xp-reversinator .xp-steps h3, .xp-subbertone .xp-steps h3 { font-size: 16px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.xp-tonalrecall .xp-steps h3 { color: var(--a1); }
+.xp-soundadvice { font-size: 19px; }
+.xp-soundadvice .xp-steps h3 { font-size: 30px; font-weight: 500; }
+.xp-soundadvice .xp-b, .xp-soundadvice .xp-head, .xp-soundadvice .xp-c > span, .xp-soundadvice .xp-n { font-family: var(--display) !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: .18em; }
+
+@media (max-width: 860px) {
+  .xp { margin-left: -8px; margin-right: -8px; }
+  .xp-stage { height: 300px; }
+  .xp.live .xp-steps { min-height: 0; }
+  .xp-steps { padding: 16px 14px 14px; }
+  .xp-s input { width: 120px; }
+  .xp-sound { margin-left: 0; }
+}
