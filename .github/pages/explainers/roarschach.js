@@ -172,8 +172,17 @@ XP.scene('roarschach', function (x) {
     var i = mods.indexOf(st.sel), j = i + by; if (i < 0 || j < 0 || j >= mods.length) return;
     mods.splice(j, 0, mods.splice(i, 1)[0]); refresh();
   }
+  var DOES = {
+    pitch: 'Pitch & throat: shifts the voice down and lowers its formants, so it reads as a bigger body. Here the cycles get longer.',
+    speaker: 'Small speaker: the voice played through a small speaker into a tight, resonant room, blended back under the voice. The low end goes.',
+    ring: 'Ring mod: multiplies the voice by a carrier. The original pitch goes and sidebands appear between its harmonics.',
+    growl: 'Growl: chops the level at a low rate, 20 to 35 Hz for a growl. The wave swells and collapses under its own pitch.',
+    tube: 'Tube: two-stage saturation. The peaks flatten and harmonics are added above the ones that were there.',
+    sub: 'Tracked sub: adds a sine an octave below the voice\'s pitch: the bar to the left of the fundamental.'
+  };
   function refresh() { x.clearControls(); controls(x.step); x.redraw(); }
   function controls(step) {
+    if (step >= 1 && step <= 3 && st.sel && st.sel.on) x.note(DOES[st.sel.id]);
     if (step === 1) chips(false, false);
     else if (step === 2) {
       chips(true, false);

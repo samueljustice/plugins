@@ -134,6 +134,13 @@ XP.scene('pitchflattener', function (x) {
         g.fillStyle = x.col('a2');
         for (i = 0; i <= (N - 1) * st.learned; i += 4) g.fillRect(px(b, i / (N - 1)) - 2, py(b, pitch[i]) - 2, 4, 4);
         label(st.learned >= 1 ? 'LEARNED' : 'LEARNING', b.r, b.t + 10, x.col('a2'), 'right');
+        // the pitch is read three ways; the reading that flattens the sound best is the one used
+        var tone = st.kind === KINDS[1], others = tone ? ['VOICE', 'ENGINE'] : ['VOICE', 'TONE'];
+        [function (k) { return pitch[k] * 0.45 - 6 + 0.5 * Math.sin(k * 0.9); }, function (k) { return -8.6 + 0.9 * Math.sin(k * 0.37) + (k % 23 < 4 ? 1.5 : 0); }].forEach(function (f, n) {
+          g.setLineDash(n ? [3, 5] : []); line(b, f, 'rgba(128,144,168,.55)', 1.5, st.learned); g.setLineDash([]);
+          if (st.learned >= 1) label(others[n], b.l + 4 + n * 60, py(b, f(0)) - 8, x.col('dim'));
+        });
+        if (st.learned >= 1) label((tone ? 'TONE' : 'ENGINE') + ' · PICKED', b.r, py(b, pitch[N - 1]) - 8, x.col('a3'), 'right');
       }
     } else {
       var tp = targetPitch();
@@ -147,7 +154,7 @@ XP.scene('pitchflattener', function (x) {
       for (k = 0; k < N; k++) total += 1 / speed(k);
       var len = st.length === 'Follows the speed' ? total / N : 1;
       label('PLAYBACK SPEED', b.l, top - 6, x.col('dim'));
-      if (x.step === 4) label('LENGTH ' + Math.round(len * 100) + '%', b.r, top - 6, x.col('ink'), 'right');
+      if (x.step >= 3) label('LENGTH ' + Math.round(len * 100) + '%', b.r, top - 6, x.col('ink'), 'right');
       g.strokeStyle = 'rgba(128,144,168,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(b.l, mid + 0.5); g.lineTo(b.r, mid + 0.5); g.stroke();
       g.beginPath(); g.moveTo(b.l, mid);
       for (i = 0; i < N; i++) g.lineTo(px(b, i / (N - 1)), mid - XP.clamp(Math.log(speed(i)) / Math.LN2 * 2.2, -1, 1) * (bot - top) / 2);

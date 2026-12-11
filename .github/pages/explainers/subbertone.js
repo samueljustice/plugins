@@ -115,10 +115,11 @@ XP.scene('subbertone', function (x) {
     for (n = 2; n < 16; n++) highs += st.bars[n] * Math.min(1, n / 4);
     speakers(low, highs * 0.8, 48);
     label('HARMONICS: DRAG TO DRAW', b.l, b.t - 8, x.col('dim'));
+    if (x.w >= 520) { label('EVEN: ON THE ENGINE\'S OWN HARMONICS', b.r - 150, b.t - 8, x.col('a3'), 'right'); label('ODD: BETWEEN THEM', b.r, b.t - 8, x.col('a4'), 'right'); }
     for (n = 0; n < 16; n++) {
       var bx = b.l + n * bw;
       g.fillStyle = 'rgba(166,140,245,.10)'; g.fillRect(bx + 2, b.t, bw - 4, b.b - b.t);
-      g.fillStyle = n === 0 ? x.col('a2') : x.col('a3'); g.fillRect(bx + 2, b.b - st.bars[n] * (b.b - b.t), bw - 4, st.bars[n] * (b.b - b.t));
+      g.fillStyle = n === 0 ? x.col('a2') : n % 2 ? x.col('a3') : x.col('a4'); g.fillRect(bx + 2, b.b - st.bars[n] * (b.b - b.t), bw - 4, st.bars[n] * (b.b - b.t));
       if (bw > 20 || n % 2 === 0) label(String(n + 1), bx + bw / 2, b.b + 14, x.col('dim'), 'center');
     }
   }

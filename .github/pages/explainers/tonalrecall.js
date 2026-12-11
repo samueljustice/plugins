@@ -4,9 +4,9 @@ XP.scene('tonalrecall', function (x) {
   'use strict';
   x.useCanvas();
   var NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  var MUSIC = [2, 5, 9];                       // D, F and A
+  var TUNE = 0.14, MUSIC = [2 + TUNE, 5 + TUNE, 9 + TUNE];   // D, F and A, in a recording that sits 14 cents sharp
   var LO = -0.5, HI = 11.5;
-  var st = { heard: 0, pitch: 6.45, pts: [0, 0, 0], matched: 0, stamped: 0, grab: -1 };
+  var st = { heard: 0, pitch: 6.45, pts: [0, 0, 0], matched: 0, stamped: 0, grab: -1, flat: 0 };
 
   function effect(u) { return st.pitch - 0.7 * u * u; }            // the sting droops a little through its tail
   function curve(u) {                                              // the shift, through three points
@@ -18,12 +18,13 @@ XP.scene('tonalrecall', function (x) {
     var n = Math.round(s), cents = Math.round((s - n) * 100);
     return NAMES[((n % 12) + 12) % 12] + (cents ? ' ' + (cents > 0 ? '+' : '') + cents + ' CENTS' : '');
   }
+  // One fixed shift puts the effect's start on the nearest strong note and leaves its own movement alone. Bend,
+  // turned towards flatten, takes that movement out so it holds the note.
   function match() {
-    var target = nearest(effect(0.35));
-    [0, 0.5, 1].forEach(function (u, i) { x.tween(st.pts, i, target - effect(u), 700); });
+    var shift = nearest(effect(0)) - effect(0);
+    [0, 0.5, 1].forEach(function (u, i) { x.tween(st.pts, i, shift + st.flat * (effect(0) - effect(u)), 500); });
     st.matched = 1;
   }
-
   function box() { var m = x.w < 520 ? 10 : 20; return { l: m + 32, r: x.w - m, t: 14, b: x.h - (x.step >= 2 ? 128 : 30) - (x.step === 1 || x.step === 2 ? 64 : 0) }; }
   function py(b, s) { return b.b - (b.b - b.t) * (s - LO) / (HI - LO); }
   function strip(b) { return { t: b.b + 46 + 64, b: x.h - 12 }; }
@@ -68,7 +69,7 @@ XP.scene('tonalrecall', function (x) {
     var laneH = (b.b - b.t) / 12;
     g.font = x.font(10, 'mono'); g.textBaseline = 'middle';
     for (i = 0; i < 12; i++) {
-      var y = py(b, i), lit = MUSIC.indexOf(i) >= 0;
+      var y = py(b, i), lit = MUSIC.some(function (mm) { return Math.round(mm) === i; }), ty = py(b, i + TUNE);
       g.fillStyle = i % 2 ? 'rgba(69,211,197,.035)' : 'rgba(69,211,197,.07)';
       g.fillRect(b.l, y - laneH / 2, b.r - b.l, laneH - 1);
       var black = NAMES[i].length > 1;
@@ -79,14 +80,14 @@ XP.scene('tonalrecall', function (x) {
       g.font = x.font(10, 'mono');
       if (lit && st.heard > 0) {
         var w = (b.r - b.l) * st.heard;
-        g.fillStyle = 'rgba(69,211,197,.5)'; g.fillRect(b.l, y - laneH / 2 + 2, w, laneH - 5);
+        g.fillStyle = 'rgba(69,211,197,.5)'; g.fillRect(b.l, ty - laneH / 2 + 2, w, laneH - 5);
         g.fillStyle = x.col('a1');
-        for (var k = 0; k < w; k += 5) g.fillRect(b.l + k, y - 1 + 2 * Math.sin(k * 0.08 + i + (x.reduced ? 0 : x.t * 2)), 3, 2);
+        for (var k = 0; k < w; k += 5) g.fillRect(b.l + k, ty - 1 + 2 * Math.sin(k * 0.08 + i + (x.reduced ? 0 : x.t * 2)), 3, 2);
       }
     }
     if (x.step === 0 && st.heard > 0 && st.heard < 1) { g.fillStyle = x.col('ink'); g.fillRect(b.l + (b.r - b.l) * st.heard - 1, b.t, 2, b.b - b.t); }
     g.textAlign = 'left'; g.fillStyle = x.col('a1'); g.textBaseline = 'alphabetic';
-    if (x.step === 0 || x.w >= 520) g.fillText(st.heard >= 1 ? 'MUSIC: D  F  A' : st.heard > 0 ? 'LISTENING' : 'NO MUSIC YET', b.l, b.b + 16);
+    if (x.step === 0 || x.w >= 520) g.fillText(st.heard >= 1 ? 'MUSIC: D  F  A, 14 CENTS SHARP' : st.heard > 0 ? 'LISTENING' : 'NO MUSIC YET', b.l, b.b + 16);
 
     if (x.step >= 1) {
       var shifted = x.step >= 2, on = true, x0 = b.l + (b.r - b.l) * 0.12, x1 = b.l + (b.r - b.l) * 0.88;
@@ -110,7 +111,7 @@ XP.scene('tonalrecall', function (x) {
       }
       var where = effect(0) + (shifted ? curve(0) : 0), near = nearest(where), off = where - near;
       g.textAlign = 'right'; g.fillStyle = Math.abs(off) < 0.06 ? x.col('ink') : x.col('a2');
-      g.fillText('EFFECT: ' + name(where) + (Math.abs(off) < 0.06 ? ', ON THE MUSIC\'S ' + NAMES[near] : ', ' + Math.abs(off).toFixed(1) + ' ST ' + (off > 0 ? 'ABOVE ' : 'BELOW ') + NAMES[near]), b.r, b.b + 16);
+      g.fillText('EFFECT: ' + name(where) + (Math.abs(off) < 0.06 ? ', ON THE MUSIC\'S ' + NAMES[Math.round(near)] : ', ' + Math.abs(off).toFixed(1) + ' ST ' + (off > 0 ? 'ABOVE ' : 'BELOW ') + 'ITS ' + NAMES[Math.round(near)]), b.r, b.b + 16);
     }
     if (x.step === 1 || x.step === 2) {
       // the effect played with the music's nearest note: off the note the two beat, and the level pumps; on it, it holds
@@ -163,7 +164,8 @@ XP.scene('tonalrecall', function (x) {
         if (step === 2) {
           x.drag('none');
           x.button('Match', match, 'go');
-          x.button('No shift', function () { [0, 1, 2].forEach(function (i) { x.tween(st.pts, i, 0, 300); }); });
+          x.button('No shift', function () { st.matched = 0; [0, 1, 2].forEach(function (i) { x.tween(st.pts, i, 0, 300); }); });
+          x.slider('Bend', 0, 100, st.flat * 100, 1, function (v) { st.flat = v / 100; if (st.matched) match(); }, function (v) { return v < 3 ? 'as is' : 'flatten ' + Math.round(v) + '%'; });
           if (!st.matched) st.pts = [0, 0, 0];
         }
         if (step === 3) {
