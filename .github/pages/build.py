@@ -276,13 +276,43 @@ for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400
         _families[_name] = _f
 page_fonts = "&".join("family=" + f for f in _families.values())
 
+# What search engines and link previews show. The picture is .github/pages/static/preview.png, rendered from
+# .github/pages/card/card.html by card/render.sh; the Pages workflow copies static/ into the site.
+_owner, _repo = repo.split("/", 1)
+site_url = f"https://{_owner}.github.io/{_repo}/"
+_released = [name for name, _body, wip in plugins if not wip]
+described = (f"Free audio plug-ins by Samuel Justice: {', '.join(_released[:-1])} and {_released[-1]}. "
+             "One installer for macOS and Windows (VST3, AU and AAX), with an explainer of how each one works.")
+structured = json.dumps({
+    "@context": "https://schema.org", "@type": "WebSite", "name": "Sammy J's Plugins", "url": site_url,
+    "description": described, "image": site_url + "preview.png",
+    "author": {"@type": "Person", "name": "Samuel Justice", "url": "https://www.sweetjusticesound.com"},
+}).replace("</", "<\\/")
+
 page = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sammy J's Plugins</title>
-<meta name="description" content="{html.escape(tagline)} Audio plug-ins by Samuel Justice.">
+<title>Sammy J's Plugins: free audio plug-ins by Samuel Justice</title>
+<meta name="description" content="{html.escape(described)}">
+<meta name="author" content="Samuel Justice">
+<meta name="theme-color" content="#0f0e0c">
+<link rel="canonical" href="{site_url}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sammy J's Plugins">
+<meta property="og:title" content="Sammy J's Plugins">
+<meta property="og:description" content="{html.escape(described)}">
+<meta property="og:url" content="{site_url}">
+<meta property="og:image" content="{site_url}preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sammy J's Plugins: free audio plug-ins for macOS and Windows, by Samuel Justice">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sammy J's Plugins">
+<meta name="twitter:description" content="{html.escape(described)}">
+<meta name="twitter:image" content="{site_url}preview.png">
+<script type="application/ld+json">{structured}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?{page_fonts}&display=swap" rel="stylesheet">

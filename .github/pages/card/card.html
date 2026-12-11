@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The picture shown when the site's link is shared (og:image), 1200 x 630. After changing it, render it again:
+       .github/pages/card/render.sh
+     which writes .github/pages/static/preview.png, the file the page's meta tags point at. -->
+<html lang="en"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; background: #0f0e0c; color: #ece7dc; font-family: "Bricolage Grotesque", sans-serif; overflow: hidden; position: relative; }
+  .in { position: absolute; left: 72px; right: 72px; top: 56px; bottom: 52px; display: flex; flex-direction: column; }
+  .label { font: 500 19px/1 "Azeret Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: #9a9488; }
+  h1 { font-weight: 800; font-size: 138px; line-height: .86; letter-spacing: -.045em; margin: 28px 0 0; }
+  h1 span { display: block; color: #e0183f; }
+  svg { display: block; width: 100%; height: 64px; margin-top: 30px; }
+  p { font-size: 38px; line-height: 1.2; margin: 18px 0 0; }
+  .names { margin-top: auto; font: 500 19px/1.6 "Azeret Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #9a9488; }
+  .names span { white-space: nowrap; }
+  .names b { color: #e0183f; font-weight: 500; padding: 0 .5em; }
+</style></head><body>
+<div class="in">
+  <div class="label">Samuel Justice · audio plug-ins</div>
+  <h1>Sammy J's<span>Plugins</span></h1>
+  <svg id="w" viewBox="0 0 1056 64" preserveAspectRatio="none"></svg>
+  <p>Free audio plug-ins for macOS and Windows.</p>
+  <div class="names"><span>Roarschach</span><b>/</b> <span>Swooshbuckler</span><b>/</b> <span>Subbertone</span><b>/</b> <span>Tonal Recall</span><b>/</b> <span>Pitch Flattener</span><b>/</b> <span>Reversinator</span><b>/</b> <span>Sound Advice</span></div>
+</div>
+<script>
+  var d = '', x, y;
+  for (x = 0; x <= 1056; x += 2) {
+    var u = x / 1056, env = Math.pow(Math.sin(Math.PI * ((u * 2.2) % 1)), 6);
+    y = 32 - (3 + 27 * Math.pow(env, 0.5)) * Math.sin(x * 0.19) * Math.sin(x * 0.031 + 1);
+    d += (x ? 'L' : 'M') + x + ' ' + y.toFixed(1);
+  }
+  document.getElementById('w').innerHTML = '<path d="' + d + '" fill="none" stroke="#ece7dc" stroke-width="2"/>';
+</script>
+</body></html>
