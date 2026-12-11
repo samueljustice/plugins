@@ -163,19 +163,6 @@ A real-time reverser. It recreates the three effects of Backwards Machine (Rever
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
 [Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/reversinator/)
 
-## Sound Advice
-
-<p align="center">
-  <img src="soundadvice/docs/hero.gif" alt="Sound Advice: the cover opens and an entry is written in" width="640">
-</p>
-
-Not an effect: a page of advice. Pick what you're working on (mixing, creatures, dialogue, silence, running a team) and roll the die, and it shows you something a working sound person said or did about it, with the production it came from and a link to the source. There are 910 entries from 147 people: mixers, sound designers, editors, game audio directors, and a Disney Imagineer on leading creative work, plus a category of working tips from Sweet Justice Sound. It behaves like a book: it opens on a closed cover, each entry is written in, and rolling the die shuts the book and opens it at a new page.
-
-Audio passes straight through it, so it can sit on a mix bus, or run as an app on another screen.
-
-**App** (macOS, Windows) · **VST3** · **AU** · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/soundadvice/)
-
 ## Subbertone
 
 <p align="center">
@@ -201,6 +188,19 @@ Made mostly for cars and other engines: it follows the pitch of an engine, and a
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
 [Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/subbertone/)
+
+## Sound Advice
+
+<p align="center">
+  <img src="soundadvice/docs/hero.gif" alt="Sound Advice: the cover opens and an entry is written in" width="640">
+</p>
+
+Not an effect: a page of advice. Pick what you're working on (mixing, creatures, dialogue, silence, running a team) and roll the die, and it shows you something a working sound person said or did about it, with the production it came from and a link to the source. There are 910 entries from 147 people: mixers, sound designers, editors, game audio directors, and a Disney Imagineer on leading creative work, plus a category of working tips from Sweet Justice Sound. It behaves like a book: it opens on a closed cover, each entry is written in, and rolling the die shuts the book and opens it at a new page.
+
+Audio passes straight through it, so it can sit on a mix bus, or run as an app on another screen.
+
+**App** (macOS, Windows) · **VST3** · **AU** · **AAX**<br>
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/soundadvice/)
 
 ## Toys
 
