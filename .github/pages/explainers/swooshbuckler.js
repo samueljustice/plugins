@@ -3,9 +3,11 @@
 XP.scene('swooshbuckler', function (x) {
   'use strict';
   x.useCanvas();
-  var POOL = [['Wind', 'w'], ['Cloth', 'w'], ['Fire', 'w'], ['Thud', 'h'], ['Rope', 'w'], ['Sail', 'w'], ['Clank', 'h'], ['Steam', 'w'], ['Sand', 'w'], ['Snap', 'h']];
+  // name, sound type, and the bus that type plays on
+  var POOL = [['Wind', 'Air / Swish', 'B'], ['Fire', 'Crackle', 'A'], ['Ring', 'Tonal Content', 'A'], ['Thud', 'Impact', 'H'], ['Engine', 'Energy Bed', 'B'],
+    ['Sail', 'Air / Swish', 'B'], ['Clank', 'Impact', 'H'], ['Drone', 'Tonal Content', 'A'], ['Debris', 'Mixed Content', 'A'], ['Snap', 'Impact', 'H']];
   var PERIOD = 3.4;
-  var st = { sounds: [], swell: 0, held: false, path: 'Across the front', rendered: 0, picked: -1, rects: [] };
+  var st = { sounds: [], energy: 35, swell: 0, held: false, path: 'Across the front', rendered: 0, picked: -1, rects: [] };
   var cells = [];
   var trail = [], swing = [];
   function S() { return x.step - 1; }   // the first step is the swing; the rest count from 0
@@ -43,11 +45,10 @@ XP.scene('swooshbuckler', function (x) {
   }
 
   function add(name) {
-    var kind = POOL.filter(function (p) { return p[0] === name; })[0][1];
-    var onA = st.sounds.filter(function (s) { return s.bus === 'A'; }).length, onB = st.sounds.filter(function (s) { return s.bus === 'B'; }).length;
-    st.sounds.push({ name: name, bus: kind === 'h' ? 'H' : (onA <= onB ? 'A' : 'B'), seed: st.sounds.length * 7 + 3, drop: x.t });
+    var p = POOL.filter(function (q) { return q[0] === name; })[0];
+    st.sounds.push({ name: name, type: p[1], bus: p[2], seed: st.sounds.length * 7 + 3, drop: x.t });
   }
-  ['Wind', 'Cloth', 'Fire', 'Thud'].forEach(add);
+  ['Wind', 'Fire', 'Ring', 'Thud'].forEach(add);
   st.sounds.forEach(function (s) { s.drop = -9; });
 
   // One whoosh, as numbers: how long, where it peaks, how bright, how far its pitch falls as it passes.
@@ -66,69 +67,120 @@ XP.scene('swooshbuckler', function (x) {
   function setSwell(on) { st.held = on; x.tween(st, 'swell', on ? 1 : 0, on ? 180 : 500); }
 
   // ---- drawing ----
-  // What comes out over one whoosh: each layer's share stacked from the middle outwards (Bus A, then Bus B, then
-  // the hits), with the grain of a waveform, and a line where it is playing now.
-  function out(k) {
+  var BUSES = [['A', 'BUS A', 'a1', 'TONAL, CRACKLE, MIXED'], ['B', 'BUS B', 'a2', 'BEDS, AIR'], ['H', 'HITS', 'a3', 'IMPACTS']];
+  // How a sound of each type looks, 0..1 along its length.
+  function grain(type, q, seed, rnd) {
+    if (type === 'Impact') return Math.exp(-q * 5) * (0.5 + 0.5 * rnd);
+    if (type === 'Tonal Content') return Math.abs(Math.sin(q * 34 + seed)) * (0.45 + 0.55 * Math.exp(-q * 1.4));
+    if (type === 'Crackle') return rnd > 0.72 ? 0.5 + 0.5 * rnd : 0.1;
+    if (type === 'Energy Bed') return 0.6 + 0.4 * rnd;
+    if (type === 'Mixed Content') return 0.3 + 0.25 * rnd + (rnd > 0.85 ? 0.45 : 0);
+    return (0.4 + 0.35 * Math.sin(q * 9 + seed)) * (0.45 + 0.55 * rnd);                       // air, swish
+  }
+  // Step one of the rig: each sound's type decides its bus.
+  function sorting() {
+    var g = x.g, left = x.w < 520 ? 12 : 22, wide = x.w >= 520, labelW = wide ? 150 : 58, top = 14, laneH = (x.h - 14 - 34) / 3;
+    BUSES.forEach(function (bus, row) {
+      var y = top + row * laneH, mine = st.sounds.filter(function (s) { return s.bus === bus[0]; }), mid = y + (laneH - 8) / 2;
+      g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1; g.strokeRect(left + 0.5, y + 0.5, x.w - left * 2, laneH - 8); g.setLineDash([]);
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = x.col(bus[2]); g.font = x.font(11, 'mono', 500); g.fillText(bus[1], left + 10, mid - (wide ? 8 : 0));
+      if (wide) { g.fillStyle = x.col('dim'); g.font = x.font(9, 'mono'); g.fillText(bus[3], left + 10, mid + 9); }
+      var slot = Math.min(132, (x.w - left * 2 - labelW - 8) / Math.max(3, mine.length));
+      mine.forEach(function (s, i) {
+        var cx = left + labelW + i * slot, tw = slot - 14, r = XP.rng(s.seed + 40), fall = x.reduced ? 1 : XP.ease((x.t - s.drop) / 0.5), q;
+        g.globalAlpha = fall; g.fillStyle = x.col(bus[2]);
+        for (q = 0; q < tw; q += 2) { var th = Math.max(0.6, grain(s.type, q / tw, s.seed, r()) * 13); g.fillRect(cx + q, mid - 10 - th - (1 - fall) * 26, 1.2, th * 2); }
+        g.fillStyle = x.col('ink'); g.font = x.font(slot > 80 ? 13 : 11, 'body', 500); g.fillText(s.name, cx, mid + 13);
+        if (slot > 84) { g.fillStyle = x.col('dim'); g.font = x.font(9, 'mono'); g.fillText(s.type.toUpperCase(), cx, mid + 28); }
+        g.globalAlpha = 1;
+      });
+    });
+    g.fillStyle = x.col('dim'); g.font = x.font(10, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText('THE SOUND TYPE DECIDES THE BUS', left, x.h - 12);
+  }
+
+  // One whoosh as the rig plays it. Every track rides its own curve; Bus A's level ducks Bus B; the hit gate opens on
+  // the loudest moment and the hit pushes the buses down.
+  function model() {
+    var parts = st.sounds.map(function (s) { var rr = XP.rng(s.seed); return { s: s, bus: s.bus, offset: rr() * 0.2 - 0.1, depth: 0.55 + rr() * 0.45 }; });
+    var fl = Math.pow(10, -0.4 * st.energy / 20) * (st.energy >= 100 ? 0 : 1), push = 1 + st.swell * 0.45;
+    var as = parts.filter(function (p) { return p.bus === 'A'; }), hits = parts.some(function (p) { return p.bus === 'H'; });
+    function ride(p, u) { return (fl + (1 - fl) * shape(base, XP.clamp(u + p.offset, 0, 1))) * p.depth; }
+    function levelA(u) { var t = 0; as.forEach(function (p) { t += ride(p, u); }); return as.length ? t / as.length : 0; }
+    function hit(u) { return hits && u >= base.peak ? Math.exp(-(u - base.peak) / 0.07) : 0; }
+    return {
+      parts: parts, ride: ride, hit: hit,
+      gain: function (p, u) {
+        if (p.bus === 'H') return hit(u) * Math.min(1.15, push);
+        return Math.min(1.15, ride(p, u) * (p.bus === 'B' ? 1 - 0.6 * levelA(u) : 1) * (1 - 0.35 * hit(u)) * push);
+      }
+    };
+  }
+  function out(m, k) {
     var g = x.g, left = x.w < 520 ? 12 : 22, top = x.h - 78, h = 68, mid = top + h / 2 + 5, W = x.w - left * 2, cols = Math.floor(W / 3), r = XP.rng(5), i;
-    var parts = st.sounds.map(function (s) { var rr = XP.rng(s.seed); return { bus: s.bus, offset: rr() * 0.2 - 0.1, depth: 0.55 + rr() * 0.45 }; });
-    var gain = (1 + st.swell * 0.45) / Math.max(1.5, parts.length * 0.42), half = h / 2 - 8;
+    var scale = 1 / Math.max(1.5, m.parts.length * 0.42), half = h / 2 - 8;
     g.font = x.font(10, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = x.col('dim');
-    g.fillText('OUT, ONE WHOOSH', left, top + 4);
+    g.fillText('OUT: EACH LAYER\'S SHARE, STACKED', left, top + 4);
     g.strokeStyle = 'rgba(255,241,214,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(left, mid + 0.5); g.lineTo(left + W, mid + 0.5); g.stroke();
     for (i = 0; i < cols; i++) {
       var u = i / (cols - 1), sum = { A: 0, B: 0, H: 0 }, n = 0.4 + 0.6 * r(), xx = left + i * 3, from = 0;
-      parts.forEach(function (p) {
-        sum[p.bus] += S() === 0 ? 0.5 : p.bus === 'H' ? Math.exp(-Math.pow((u - base.peak) / 0.05, 2)) : shape(base, XP.clamp(u + p.offset, 0, 1)) * p.depth;
-      });
-      [['A', 'a1'], ['B', 'a2'], ['H', 'a3']].forEach(function (b) {
-        var to = Math.min(1, from + sum[b[0]] * gain);
-        if (to > from) { g.fillStyle = x.col(b[1]); g.globalAlpha = u > k && S() > 0 ? 0.4 : 0.95; g.fillRect(xx, mid - to * n * half, 2, (to - from) * n * half); g.fillRect(xx, mid + from * n * half, 2, (to - from) * n * half); }
+      m.parts.forEach(function (p) { sum[p.bus] += m.gain(p, u); });
+      BUSES.forEach(function (b) {
+        var to = Math.min(1, from + sum[b[0]] * scale);
+        if (to > from) { g.fillStyle = x.col(b[2]); g.globalAlpha = u > k ? 0.4 : 0.95; g.fillRect(xx, mid - to * n * half, 2, (to - from) * n * half); g.fillRect(xx, mid + from * n * half, 2, (to - from) * n * half); }
         from = to;
       });
     }
     g.globalAlpha = 1;
-    if (S() > 0) { g.fillStyle = x.col('ink'); g.fillRect(left + W * k - 0.75, top + 8, 1.5, h - 6); }
+    g.fillStyle = x.col('ink'); g.fillRect(left + W * k - 0.75, top + 8, 1.5, h - 6);
   }
   function lanes() {
-    var g = x.g, k = XP.clamp(phase(), 0, 1), names = [['A', 'BUS A'], ['B', 'BUS B'], ['H', 'HITS']];
-    var top = 14, laneH = (x.h - 14 - 88) / 3, left = x.w < 520 ? 12 : 22, labelW = x.w < 520 ? 52 : 70;
-    names.forEach(function (nm, row) {
-      var y = top + row * laneH, mine = st.sounds.filter(function (s) { return s.bus === nm[0]; });
-      g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1;
-      g.strokeRect(left + 0.5, y + 0.5, x.w - left * 2, laneH - 8); g.setLineDash([]);
-      g.fillStyle = x.col(row === 2 ? 'a3' : row ? 'a2' : 'a1'); g.font = x.font(11, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillText(nm[1], left + 10, y + (laneH - 8) / 2);
-      var slot = Math.min(104, (x.w - left * 2 - labelW - 10) / Math.max(4, mine.length));
-      mine.forEach(function (s, i) {
-        var r = XP.rng(s.seed), offset = r() * 0.2 - 0.1, depth = 0.55 + r() * 0.45;
-        var mykind = nm[0] === 'H';
-        var lv = S() === 0 ? 0.5 : mykind ? Math.exp(-Math.pow((k - base.peak) / 0.05, 2)) : shape(base, XP.clamp(k + offset, 0, 1)) * depth;
-        lv = XP.clamp(lv * (1 + st.swell * 0.45), 0, 1);
-        var cx = left + labelW + 8 + i * slot, h = laneH - 26, fy = y + 9;
-        var fall = x.reduced ? 1 : XP.ease((x.t - s.drop) / 0.5);
-        g.globalAlpha = fall;
-        g.fillStyle = 'rgba(255,241,214,.14)'; g.fillRect(cx + 5, fy, 3, h);
-        g.fillStyle = g.strokeStyle = x.col(row === 2 ? 'a3' : row ? 'a2' : 'a1');
-        g.fillRect(cx + 5, fy + h * (1 - lv), 3, h * lv);
-        g.fillStyle = x.col('ink'); g.fillRect(cx, fy + (h - 7) * (1 - lv) - (1 - fall) * 30, 13, 7);
-        if (slot > 50) {
-          g.font = x.font(slot > 80 ? 13 : 11, 'body', 500); g.fillStyle = x.col('ink'); g.fillText(s.name, cx + 20, y + (laneH - 8) / 2 - 9);
-          // the sound itself, as loud as its fader has it now
-          var tw = Math.min(slot - 30, 68), ty = y + (laneH - 8) / 2 + 10, tr = XP.rng(s.seed + 40), q;
-          g.fillStyle = x.col(row === 2 ? 'a3' : row ? 'a2' : 'a1'); g.globalAlpha = fall * 0.85;
-          for (q = 0; q < tw; q += 2) {
-            var body = mykind ? Math.exp(-q / tw * 5) : 0.45 + 0.55 * Math.abs(Math.sin(q * 0.11 + s.seed));
-            var th = Math.max(0.5, body * (0.35 + 0.65 * tr()) * (0.2 + 0.8 * lv) * 13);
-            g.fillRect(cx + 20 + q, ty - th, 1.2, th * 2);
-          }
-        }
-        g.globalAlpha = 1;
+    var g = x.g, k = XP.clamp(phase(), 0, 1), m = model(), left = x.w < 520 ? 12 : 22, wide = x.w >= 520, labelW = wide ? 96 : 54;
+    var top = 14, laneH = (x.h - 14 - 88) / 3, x0 = left + labelW, x1 = x.w - left - 8, W = x1 - x0, cols = Math.floor(W / 3), n = Math.round(W / 3);
+    BUSES.forEach(function (bus, row) {
+      var y = top + row * laneH, mine = m.parts.filter(function (p) { return p.bus === bus[0]; }), floor = y + laneH - 16, H = (laneH - 34) * 1.3, r = XP.rng(11 + row), i, u;
+      g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1; g.strokeRect(left + 0.5, y + 0.5, x.w - left * 2, laneH - 8); g.setLineDash([]);
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = x.col(bus[2]); g.font = x.font(11, 'mono', 500); g.fillText(bus[1], left + 10, y + 16);
+      g.fillStyle = x.col('dim'); g.font = x.font(wide ? 11 : 10, 'body', 500);
+      mine.slice(0, Math.max(1, Math.floor((laneH - 40) / 13))).forEach(function (p, q) { g.fillText(p.s.name, left + 10, y + 34 + q * 13); });
+      if (!mine.length) return;
+      // the bus's sound under its curves, as tall as the tracks are loud
+      g.fillStyle = x.col(bus[2]);
+      for (i = 0; i < cols; i++) {
+        u = i / (cols - 1); var sum = 0; mine.forEach(function (p) { sum += m.gain(p, u); });
+        var bh = Math.min(1.1, sum / mine.length) * (0.45 + 0.55 * r()) * H;
+        g.globalAlpha = u > k ? 0.16 : 0.42; g.fillRect(x0 + i * 3, floor - bh, 2, bh);
+      }
+      g.globalAlpha = 1;
+      if (bus[0] === 'B') {                                           // where the faders would be without Bus A's key
+        g.setLineDash([3, 4]); g.strokeStyle = x.col(bus[2]); g.globalAlpha = 0.5; g.lineWidth = 1;
+        mine.forEach(function (p) { g.beginPath(); for (i = 0; i <= n; i++) { u = i / n; var yy = floor - Math.min(1.1, m.ride(p, u)) * H; if (i) g.lineTo(x0 + W * u, yy); else g.moveTo(x0, yy); } g.stroke(); });
+        g.setLineDash([]); g.globalAlpha = 1;
+      }
+      if (bus[0] === 'H') {                                           // the gate: it opens on the buses' loudest moment
+        var gx = x0 + W * base.peak;
+        g.strokeStyle = x.col('ink'); g.globalAlpha = 0.5; g.lineWidth = 1; g.beginPath();
+        for (i = 0; i <= n; i++) { u = i / n; var lv = 0, cnt = 0; m.parts.forEach(function (p) { if (p.bus !== 'H') { lv += m.ride(p, u); cnt++; } }); var ly = floor - (cnt ? lv / cnt : 0) * H; if (i) g.lineTo(x0 + W * u, ly); else g.moveTo(x0, ly); }
+        g.stroke(); g.globalAlpha = 1;
+        g.fillStyle = x.col('ink'); g.fillRect(gx - 0.5, y + 8, 1, laneH - 24);
+        g.font = x.font(9, 'mono', 500); g.fillStyle = x.col('ink'); g.textAlign = 'right'; g.fillText(wide ? 'BUS LEVEL PEAKS: THE GATE OPENS' : 'GATE OPENS', gx - 6, y + 16);
+      }
+      // each track's fader over the whoosh, and where it is now
+      mine.forEach(function (p) {
+        g.beginPath();
+        for (i = 0; i <= n; i++) { u = i / n; var cy = floor - m.gain(p, u) * H; if (i) g.lineTo(x0 + W * u, cy); else g.moveTo(x0, cy); }
+        g.strokeStyle = x.col(bus[2]); g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
+        g.fillStyle = x.col('ink'); g.fillRect(x0 + W * k - 5, floor - m.gain(p, k) * H - 3, 10, 6);
       });
+      if (bus[0] === 'B' && wide && m.parts.some(function (p) { return p.bus === 'A'; })) {
+        g.font = x.font(9, 'mono', 500); g.fillStyle = x.col('dim'); g.textAlign = 'left'; g.fillText('DASHED: WITHOUT BUS A DUCKING IT', x0 + W * 0.62, y + 16);
+      }
     });
-    out(k);
+    g.fillStyle = 'rgba(255,241,214,.35)'; g.fillRect(x0 + W * k - 0.5, top, 1, laneH * 3 - 8);
+    out(m, k);
   }
   function pass() {
-    var g = x.g, k = XP.clamp(phase(), 0, 1), cx = x.w / 2, cy = (x.h - 70) / 2 + 6, R = Math.min(x.w * 0.42, (x.h - 70) * 0.42);
+    var g = x.g, k = XP.clamp(phase(), 0, 1), cx = x.w / 2, cy = (x.h - 100) / 2 + 6, R = Math.min(x.w * 0.42, (x.h - 100) * 0.42);
     // the room from above, with the listener in the middle
     g.strokeStyle = 'rgba(242,182,61,.4)'; g.setLineDash([4, 5]); g.lineWidth = 1;
     g.beginPath(); g.ellipse(cx, cy, R * 1.25, R, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
@@ -151,11 +203,16 @@ XP.scene('swooshbuckler', function (x) {
       g.fillStyle = x.col('a1'); g.beginPath(); g.arc(q.x, q.y, (7 + lv * 7) * (1 + q.z * 0.9), 0, Math.PI * 2); g.fill();
     }
     g.globalAlpha = 1;
-    function bend(u) { return u < base.peak - 0.12 ? base.fall : u > base.peak + 0.12 ? -base.fall : base.fall * (base.peak - u) / 0.12; }
+    function bend(u) { var d = XP.clamp((base.peak - u) / 0.12, -1, 1); return base.fall * (d > 0 ? d : d * 0.7); }      // up on the way in, down by less on the way out
     var rate = bend(k);
     // what reaches the listener: the cycles closer together on the way in, further apart on the way out
-    var left = 14, W = x.w - 28, top = x.h - 64, h = 54, mid = top + h / 2 + 4, n = Math.round(W / 1.5), cyc = W / 9, ph = 0, i;
-    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = x.col('dim'); g.font = x.font(10, 'mono', 500); g.fillText('WHAT REACHES YOU', left, top + 2);
+    var left = 14, W = x.w - 28, top = x.h - 62, h = 54, mid = top + h / 2 + 4, pm = x.h - 84, n = Math.round(W / 1.5), cyc = W / 9, ph = 0, i;
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = x.col('dim'); g.font = x.font(10, 'mono', 500); g.fillText('WHAT REACHES YOU', left, top + 4);
+    g.fillText('PITCH', left, pm - 14);
+    g.setLineDash([3, 4]); g.strokeStyle = 'rgba(255,241,214,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(left + 44, pm + 0.5); g.lineTo(left + W, pm + 0.5); g.stroke(); g.setLineDash([]);
+    g.beginPath(); for (i = 0; i <= 80; i++) { var pu = i / 80, pyy = pm - bend(pu) / base.fall * 11; if (i) g.lineTo(left + 44 + (W - 44) * pu, pyy); else g.moveTo(left + 44, pyy); }
+    g.strokeStyle = x.col('a1'); g.lineWidth = 2; g.stroke();
+    g.fillStyle = x.col('a1'); g.fillRect(left + 44 + (W - 44) * k - 3, pm - bend(k) / base.fall * 11 - 3, 6, 6);
     g.strokeStyle = 'rgba(255,241,214,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(left, mid + 0.5); g.lineTo(left + W, mid + 0.5); g.stroke();
     g.beginPath();
     for (i = 0; i <= n; i++) {
@@ -171,12 +228,25 @@ XP.scene('swooshbuckler', function (x) {
     if (st.path === 'Overhead') { g.fillStyle = x.col('dim'); g.fillText('BIGGER = HIGHER UP', 14, 38); }
   }
   function grid() {
-    var g = x.g, cols = x.w < 520 ? 10 : 20, rows = 100 / cols, pad = 12, cw = (x.w - pad * 2) / cols, chh = (x.h - pad * 2 - 18) / rows;
+    var g = x.g, cols = x.w < 520 ? 10 : 20, rows = 100 / cols, pad = 12, cw = (x.w - pad * 2) / cols, over = 62, chh = (x.h - pad * 2 - 18 - over) / rows;
     st.rects = [];
     g.font = x.font(11, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = x.col('a1');
     g.fillText(st.rendered ? Math.round(st.rendered) + ' RENDERED' + (st.picked >= 0 ? ' · NO. ' + (st.picked + 1) + ', ' + cells[st.picked].dur.toFixed(1) + ' S' + (cells[st.picked].hit ? ', WITH A HIT' : '') : '') : 'NOTHING RENDERED YET', pad, pad + 4);
+    // every rendered whoosh on one set of axes: the same sound, each with its own length, peak and tail
+    var ob = pad + 18 + over - 10, oh = over - 22, ow = x.w - pad * 2, e, sI;
+    g.strokeStyle = 'rgba(255,241,214,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(pad, ob + 0.5); g.lineTo(pad + ow, ob + 0.5); g.stroke();
+    for (e = 0; e <= Math.min(99, Math.floor(st.rendered) - 1); e++) {
+      if (e === st.picked) continue;
+      g.beginPath(); for (sI = 0; sI <= 24; sI++) g.lineTo(pad + ow * cells[e].dur / 3.3 * sI / 24, ob - shape(cells[e], sI / 24) * oh);
+      g.strokeStyle = x.col(e % 3 ? 'a2' : 'a4'); g.globalAlpha = 0.22; g.lineWidth = 1; g.stroke();
+    }
+    g.globalAlpha = 1;
+    if (st.picked >= 0 && st.picked < st.rendered) {
+      g.beginPath(); for (sI = 0; sI <= 24; sI++) g.lineTo(pad + ow * cells[st.picked].dur / 3.3 * sI / 24, ob - shape(cells[st.picked], sI / 24) * oh);
+      g.strokeStyle = x.col('a1'); g.lineWidth = 2.5; g.stroke();
+    }
     for (var i = 0; i < 100; i++) {
-      var cx = pad + (i % cols) * cw, cy = pad + 18 + Math.floor(i / cols) * chh, v = cells[i], done = i < st.rendered;
+      var cx = pad + (i % cols) * cw, cy = pad + 18 + over + Math.floor(i / cols) * chh, v = cells[i], done = i < st.rendered;
       st.rects.push([cx, cy, cw, chh]);
       g.strokeStyle = i === st.picked ? x.col('a1') : 'rgba(255,241,214,.14)'; g.lineWidth = i === st.picked ? 2 : 1;
       g.strokeRect(cx + 2.5, cy + 2.5, cw - 5, chh - 5);
@@ -210,6 +280,8 @@ XP.scene('swooshbuckler', function (x) {
           x.note(st.sounds.length + ' of 10 sounds in');
         };
         fill();
+      } else if (step === 1) {
+        x.slider('Energy', 0, 100, st.energy, 1, function (v) { st.energy = v; }, function (v) { return Math.round(v) + '%'; });
       } else if (step === 2) {
         var b = x.button('Hold for Swell', function () {}, 'go');
         b.setAttribute('aria-pressed', 'false'); held(b);
@@ -235,7 +307,7 @@ XP.scene('swooshbuckler', function (x) {
     },
     draw: function () {
       x.g.clearRect(0, 0, x.w, x.h);
-      if (S() < 0) drawSwing(); else if (S() <= 2) lanes(); else if (S() === 3) pass(); else grid();
+      if (S() < 0) drawSwing(); else if (S() === 0) sorting(); else if (S() <= 2) lanes(); else if (S() === 3) pass(); else grid();
     }
   };
 });

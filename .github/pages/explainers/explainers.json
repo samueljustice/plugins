@@ -11,11 +11,11 @@
   "swooshbuckler": {
     "steps": [
       ["A whoosh", "I wanted a quicker way to get from a pile of source sounds to a set of usable whooshes. Swing your pointer across the picture, fast. That shape is what Swooshbuckler draws with your sounds."],
-      ["Drop in some sounds", "Drop in up to ten of your own sounds. They are sorted onto two Doppler buses and a hits layer, so there is nothing to route. Add a few. The strip at the bottom is what comes out, with each layer's share stacked from the middle."],
-      ["The faders move by themselves", "The part I wanted off my hands was riding the faders. It moves every one itself, so the layers swell, pass and fall away, and a hit is aimed at the peak."],
-      ["Swell", "I still wanted something to perform. Hold Swell to push it harder. In the plug-in that is the Swell control, the space bar or a MIDI note."],
-      ["A pass", "Each bus flies its sounds past you as Doppler passes, with the pitch bend that goes with them. In surround, each pass takes a path through the room that you choose. The wave underneath is what reaches the listener."],
-      ["A hundred variations", "The renderer is where the time is saved. Dial in a whoosh you like, then ask for a hundred variations of it, or a thousand. They render in the background, as separate files or as one long file with a marker on each."]
+      ["The type decides the bus", "Drop in up to ten of your own sounds. Each one's sound type decides where it plays: tonal content, crackle and mixed content on Bus A; energy beds and air on Bus B; impacts on the hits layer. You can overrule it, but mostly there is nothing to route. Add a few."],
+      ["The ride", "The part I wanted off my hands was riding the faders. Each track rides its own curve, a little apart from the others, so the layers keep moving against each other. Bus A is the key for Bus B: when A gets loud it ducks B, so the two don't pile up. The hit gate opens on the buses' loudest moment, and the hit pushes them out of the way. Energy sets how deep the ride dips between swells."],
+      ["Swell", "I still wanted something to perform. Hold Swell and watch every curve lift. In the plug-in that is the Swell control, the space bar or a MIDI note."],
+      ["A pass", "Each bus flies its sounds past you as Doppler passes: closer means louder and brighter, and the pitch bends up on the way in and down as it goes by, the rise the bigger of the two. In surround, each pass takes a path through the room that you choose. Underneath are the pitch and the wave that reaches the listener."],
+      ["A hundred variations", "The renderer is where the time is saved. Dial in a whoosh you like, then ask for a hundred of it, or a thousand: the same settings, with different passes each time. They are overlaid at the top, so you can see how far they spread; tap one to pick it out. They render in the background, as separate files or as one long file with a marker on each."]
     ]
   },
   "roarschach": {
