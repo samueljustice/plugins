@@ -11,7 +11,7 @@
   "swooshbuckler": {
     "steps": [
       ["A whoosh", "I wanted a quicker way to make whooshes. A whoosh is mostly a shape: something swells towards you, passes and falls away. Swing your pointer across the picture, fast, and the shape of your swing is drawn underneath."],
-      ["Drop in some sounds", "A whoosh is usually several sounds layered together, so it is built from your own sounds. It takes up to ten and sorts them onto two Doppler buses and a hits layer. Add a few."],
+      ["Drop in some sounds", "A whoosh is usually several sounds layered together: some air, something with a tone, an impact. So you drop in your own sounds, up to ten, and Swooshbuckler sorts them onto two Doppler buses, which fly the sounds past you, and a hits layer. Add a few."],
       ["The faders move by themselves", "Layering by hand means riding a lot of faders at once. I wanted the plug-in to do that part. It moves every fader for you, so the layers swell, pass and fall away, and a hit lands at the peak."],
       ["Swell", "I still wanted something to play. Hold Swell to push it harder. In the plug-in you can use the Swell control, the space bar or a MIDI note."],
       ["A pass", "What makes a pass sound like something going by is the Doppler shift. As a sound comes towards you its waves bunch up and the pitch sits high; as it goes by they stretch out and the pitch drops. Each pass here has one. In surround, each pass flies through the room on a path you choose."],
