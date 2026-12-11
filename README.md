@@ -98,6 +98,32 @@ There is more in it: a spectral morph between the two buses, a third bus called 
 **App** (macOS, Windows) · **VST3** · **AU** · **AAX**<br>
 [Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/swooshbuckler/)
 
+## Subbertone
+
+<p align="center">
+  <img src="subbertone/docs/screenshot.jpg" alt="Subbertone" width="820">
+</p>
+
+Made mostly for cars and other engines: it follows the pitch of an engine, and also of a voice, bass or drone, and adds a sub an octave below. You can then draw in its harmonics, up to the sixteenth, and add deeper subs two and three octaves down, which takes it from plain sub reinforcement to a bass you can hear on small speakers, or to a growl. Phase Align lines the added harmonics up with the ones already in the sound, so they add instead of cancelling. After that come saturation, a resonant filter and a limiter. It has about 2 ms of latency, which it reports to the host. For passages that are hard to track as they play, such as engine run-ups, loop the passage in your host and press LEARN: Subbertone works out the pitch of the whole pass with hindsight, and the sub follows what it learned. LEARN is new and works best on close engine and exhaust recordings; the plug-in's [known limitations](subbertone/README.md#known-limitations) say what it doesn't handle well yet.
+
+<details>
+<summary>More screenshots</summary>
+<br>
+<p align="center">
+  <img src="subbertone/docs/harmonics.png" alt="Subbertone harmonic editor with Phase Align on" width="701">
+</p>
+<p align="center">
+  <img src="subbertone/docs/output-master.jpg" alt="Subbertone OUTPUT and MASTER sections" width="626">
+</p>
+<p align="center">
+  <img src="subbertone/docs/presets.png" alt="Subbertone presets menu" width="400">
+  <img src="subbertone/docs/patterns.png" alt="Subbertone patterns menu" width="400">
+</p>
+</details>
+
+**VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/subbertone/)
+
 ## Tonal Recall
 
 <p align="center">
@@ -162,32 +188,6 @@ A real-time reverser. It recreates the three effects of Backwards Machine (Rever
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
 [Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/reversinator/)
-
-## Subbertone
-
-<p align="center">
-  <img src="subbertone/docs/screenshot.jpg" alt="Subbertone" width="820">
-</p>
-
-Made mostly for cars and other engines: it follows the pitch of an engine, and also of a voice, bass or drone, and adds a sub an octave below. You can then draw in its harmonics, up to the sixteenth, and add deeper subs two and three octaves down, which takes it from plain sub reinforcement to a bass you can hear on small speakers, or to a growl. Phase Align lines the added harmonics up with the ones already in the sound, so they add instead of cancelling. After that come saturation, a resonant filter and a limiter. It has about 2 ms of latency, which it reports to the host. For passages that are hard to track as they play, such as engine run-ups, loop the passage in your host and press LEARN: Subbertone works out the pitch of the whole pass with hindsight, and the sub follows what it learned. LEARN is new and works best on close engine and exhaust recordings; the plug-in's [known limitations](subbertone/README.md#known-limitations) say what it doesn't handle well yet.
-
-<details>
-<summary>More screenshots</summary>
-<br>
-<p align="center">
-  <img src="subbertone/docs/harmonics.png" alt="Subbertone harmonic editor with Phase Align on" width="701">
-</p>
-<p align="center">
-  <img src="subbertone/docs/output-master.jpg" alt="Subbertone OUTPUT and MASTER sections" width="626">
-</p>
-<p align="center">
-  <img src="subbertone/docs/presets.png" alt="Subbertone presets menu" width="400">
-  <img src="subbertone/docs/patterns.png" alt="Subbertone patterns menu" width="400">
-</p>
-</details>
-
-**VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/subbertone/)
 
 ## Sound Advice
 

@@ -82,9 +82,8 @@
 .peel-flap { position: absolute; inset: 0; transform-origin: 0 0; clip-path: polygon(0 0, 0 0, 0 0); }
 .peel-flap img { display: block; width: 100%; height: 100%; border: 1px solid transparent; }
 .peel-flap::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(var(--fold, 135deg), rgba(0, 0, 0, .28), rgba(255, 255, 255, 0) 16%), var(--flap, rgba(244, 240, 232, .78)); }
-/* On a pale page a pale back of the print is lost: there the turned corner shows the theme's accent. */
-.t-roarschach { --flap: color-mix(in srgb, var(--a1) 90%, transparent); }
+  background: linear-gradient(var(--fold, 135deg), rgba(0, 0, 0, .28), rgba(255, 255, 255, 0) 16%), var(--flap, color-mix(in srgb, var(--a1, #f4f0e8) 90%, transparent)); }
+/* The back of the turned corner is each theme's accent, so it stands out from the picture and the page. */
 .t-roarschach .peel.ready .peel-shade { filter: drop-shadow(-5px -5px 9px rgba(40, 20, 16, .55)); }
 .peel.ready .peel-corner { display: block; position: absolute; right: 0; bottom: 0; width: 34%; height: 46%; min-width: 96px; min-height: 96px; max-width: 220px; max-height: 220px;
   border: 0; padding: 0; background: none; cursor: grab; touch-action: none; }
