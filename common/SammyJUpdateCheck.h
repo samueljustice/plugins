@@ -30,9 +30,10 @@ struct UpdateInfo
     juce::String pluginId;        // "subbertone"
     juce::String currentVersion;  // "1.3.1"
     juce::String latestVersion;   // "1.4.0"
-    juce::String downloadUrl;     // the plug-in's own release page on GitHub
+    juce::String downloadUrl;     // the plug-in's own release page on GitHub (Download opens the homepage)
 
-    // Opens the Sammy J's Plugins installer's download page (the repository's Latest release) in the browser.
+    // Opens the Sammy J's Plugins homepage (https://samueljustice.github.io/plugins/) in the browser: what's
+    // new in every plug-in, and the installer.
     void openDownloadPage() const;
 };
 

@@ -623,7 +623,7 @@ UpdatePopup::UpdatePopup (const WadArt& art, const Textures& tex, const sammyj::
     setCancelButton (1); // Esc and a click outside are LATER, not SKIP
 
     if (auto* b = getButton (0))
-        b->setTooltip ("Opens the download page for the Sammy J's Plugins installer in your browser.");
+        b->setTooltip ("Opens the Sammy J's Plugins page in your browser.");
     if (auto* b = getButton (1))
         b->setTooltip ("Close this. You'll be reminded next time.");
     if (auto* b = getButton (2))
@@ -1160,7 +1160,7 @@ void AboutPanel::showCheckResult (const CheckResult& r)
     // A test build's DOWNLOAD goes to that pre-release's own page (the installer leaves pre-releases out).
     const bool canDownload = r.newer && (! r.prerelease || r.url.startsWith ("https://github.com/"));
     m_downloadButton.setTooltip (r.prerelease ? "Opens this test build's release page on GitHub in your browser."
-                                              : "Opens the download page for the Sammy J's Plugins installer in your browser.");
+                                              : "Opens the Sammy J's Plugins page in your browser.");
     m_downloadButton.setVisible (canDownload);
 
     m_checkButton.setEnabled (true);

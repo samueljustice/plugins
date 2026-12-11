@@ -165,7 +165,7 @@ Click **?** at the top right for the About panel, with the version and the credi
 
 <img src="docs/about.png" alt="The About panel: SammyJs Tonal Recall, the version, copyright Samuel Justice, sweetjusticesound.com and the pitch tracking credit" width="448">
 
-When the window opens, Tonal Recall asks GitHub, at most once a day, whether a newer version is out. If there is one, it offers it once: DOWNLOAD opens the Sammy J's Plugins installer's page, LATER asks again another day, and SKIP THIS VERSION does not offer that version again. Offline, nothing happens.
+When the window opens, Tonal Recall asks GitHub, at most once a day, whether a newer version is out. If there is one, it offers it once: DOWNLOAD opens the Sammy J's Plugins page, with what's new and the installer, LATER asks again another day, and SKIP THIS VERSION does not offer that version again. Offline, nothing happens.
 
 <img src="docs/update.png" alt="The update panel: a newer Tonal Recall is available, with DOWNLOAD, LATER and SKIP THIS VERSION" width="448">
 
