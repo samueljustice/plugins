@@ -9,6 +9,12 @@ XP.scene('reversinator', function (x) {
 
   function clock() { return x.reduced ? 7.4 : x.t + 4; }
   function letter(time) { var L = st.text.length, i = Math.floor(time * RATE); return st.text.charAt(((i % L) + L) % L); }
+  // The sound each letter stands for: a burst that starts hard and dies away, so backwards it swells and stops dead.
+  function sig(time) {
+    var L = st.text.length, n = Math.floor(time * RATE), p = time * RATE - n, ch = st.text.charCodeAt(((n % L) + L) % L);
+    if (ch === 32) return 0;
+    return Math.min(1, p / 0.04) * Math.exp(-3.4 * p) * Math.sin(Math.PI * 2 * (3 + ch % 4) * p);
+  }
   function win(p) { return Math.pow(Math.sin(Math.PI * p), 2); }
   // The heads at a moment: how far back each is reading (seconds), how loud it is, and which row it is drawn on.
   function heads(at) {
@@ -24,7 +30,7 @@ XP.scene('reversinator', function (x) {
 
   function draw() {
     var g = x.g, w = x.w, h = x.h, cx = w / 2, now = clock(), names = rowNames(), i, k;
-    var hz = 84, bottom = h - 22, span = Math.max(4.6, st.time * 2.6), col = st.rev > 0.5 ? x.col('a1') : x.col('dim');
+    var PITCH = 52, hz = 134, bottom = h - 22, span = Math.max(4.6, st.time * 2.6), col = st.rev > 0.5 ? x.col('a1') : x.col('dim');
     g.clearRect(0, 0, w, h);
     function sy(d) { return hz + (bottom - hz) / (1 + d * 3.4 / span); }      // seconds back -> height on screen
     function sc(d) { return (sy(d) - hz) / (bottom - hz); }                   // and how big things are there
@@ -34,7 +40,7 @@ XP.scene('reversinator', function (x) {
     var slot = x.w < 520 ? 17 : 21, left = x.w < 520 ? 74 : 104, count = Math.floor((w - left - 10) / slot), frac = now * RATE - Math.floor(now * RATE);
     g.textBaseline = 'middle';
     names.forEach(function (nm, row) {
-      var y = 26 + row * 30;
+      var y = 22 + row * PITCH;
       g.font = x.font(10, 'mono', 500); g.textAlign = 'left'; g.fillStyle = row && st.mode === 2 ? x.col('a5') : row === 0 && st.mode === 1 && showHeads ? x.col('a3') : col;
       g.fillText(nm, 12, y);
       g.font = x.font(x.w < 520 ? 17 : 20, 'mono', 700); g.textAlign = 'center';
@@ -46,6 +52,21 @@ XP.scene('reversinator', function (x) {
         g.fillText(ch, w - 14 - (k + frac) * slot, y);
       }
       g.globalAlpha = 1;
+      // the same row as a waveform, inside the window that fades its head in and out
+      var wy = y + 25, wa = 12, xx, tm, hd2, v, started = false, rowCol = g.fillStyle = row && st.mode === 2 ? x.col('a5') : row === 0 && st.mode === 1 && showHeads ? x.col('a3') : col;
+      if (showHeads) {
+        g.beginPath();
+        for (xx = left; xx <= w - 10; xx += 3) { tm = now - ((w - 14 - xx) / slot - 0.5) / RATE; g.lineTo(xx, wy - heads(tm)[row].w * wa); }
+        for (xx = w - 10; xx >= left; xx -= 3) { tm = now - ((w - 14 - xx) / slot - 0.5) / RATE; g.lineTo(xx, wy + heads(tm)[row].w * wa); }
+        g.closePath(); g.globalAlpha = 0.16; g.fill(); g.globalAlpha = 1;
+      }
+      g.beginPath();
+      for (xx = left; xx <= w - 10; xx += 1.25) {
+        tm = now - ((w - 14 - xx) / slot - 0.5) / RATE;
+        if (showHeads) { hd2 = heads(tm)[row]; v = sig(tm - hd2.d) * hd2.w; } else v = sig(tm);
+        if (started) g.lineTo(xx, wy - v * wa); else { g.moveTo(xx, wy - v * wa); started = true; }
+      }
+      g.strokeStyle = rowCol; g.lineWidth = 1.2; g.lineJoin = 'round'; g.stroke();
     });
 
     // stars out of the horizon

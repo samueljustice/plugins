@@ -29,7 +29,7 @@
 .xp-steps h3 { margin: 0 0 6px; font: 400 24px/1.15 var(--display); color: var(--ink); letter-spacing: .01em; }
 .xp-steps p { margin: 0; max-width: 44em; color: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
 
-.xp-stage { display: none; position: relative; height: 340px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
+.xp-stage { display: none; position: relative; height: 420px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
 .xp.live .xp-stage { display: block; }
 .xp-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
 .xp-foot { display: none; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px 14px; background: var(--panel); }
@@ -56,7 +56,7 @@
 
 @media (max-width: 860px) {
   .xp { margin-left: -8px; margin-right: -8px; }
-  .xp-stage { height: 300px; }
+  .xp-stage { height: 380px; }
   .xp.live .xp-steps { min-height: 0; }
   .xp-steps { padding: 16px 14px 14px; }
   .xp-s input { width: 120px; }

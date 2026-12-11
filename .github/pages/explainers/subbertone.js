@@ -34,7 +34,7 @@ XP.scene('subbertone', function (x) {
   }
 
   function engine(dt) {
-    var g = x.g, f = hz(st.rpm), k, m = x.w < 520 ? 12 : 22, top = 30, base = Math.round(x.h * 0.5);
+    var g = x.g, f = hz(st.rpm), k, m = x.w < 520 ? 12 : 22, top = 30, base = Math.round(x.h * 0.4), scopeH = 74;
     // what is in the sound: a bar for each harmonic of the engine, low notes on the left
     g.strokeStyle = x.col('line'); g.lineWidth = 1; g.beginPath(); g.moveTo(m, base + 0.5); g.lineTo(x.w - m, base + 0.5); g.stroke();
     [20, 50, 100, 200, 500, 1000].forEach(function (v) { label(v + '', fx(v), base + 13, x.col('dim'), 'center'); });
@@ -50,7 +50,7 @@ XP.scene('subbertone', function (x) {
       label('SUB ' + Math.round(f / 2) + ' HZ', fx(f / 2) - 8, top + 22, x.col('a2'), 'right');
     }
     // its pitch over the last few seconds, newest on the right
-    var lo = base + 30, hi = x.h - 12;
+    var lo = base + 30, hi = x.h - 12 - scopeH - 22;
     function py(r, oct) { return hi - (hi - lo) * XP.clamp((r * 1.6 + 1 - oct) / 2.7, 0, 1); }
     label('PITCH', m, lo - 4, x.col('dim'));
     [[0, x.col('a1'), 2.2, 1], [1, x.col('a2'), 2.2, st.sub]].forEach(function (ln) {
@@ -61,10 +61,26 @@ XP.scene('subbertone', function (x) {
     });
     if (x.step >= 1) speakers(st.sub, 0, top + 34);
     if (x.step >= 1 && st.sub > 0.5) label('ONE OCTAVE BELOW', x.w - m, py(hist[HIST - 1], 1) + 14, x.col('a2'), 'right');
+    // the same thing against time: 40 ms of the engine, and of the sub, which turns once for every two turns of the engine
+    var st0 = x.h - 10 - scopeH, mid = st0 + scopeH / 2, amp = scopeH / 2 - 4, W = x.w - m * 2, n = Math.round(W / 1.5), i, j;
+    label('WAVEFORM, 40 MS', m, st0 - 4, x.col('dim'));
+    g.strokeStyle = x.col('line'); g.lineWidth = 1; g.beginPath(); g.moveTo(m, mid + 0.5); g.lineTo(x.w - m, mid + 0.5); g.stroke();
+    g.beginPath();
+    for (i = 0; i <= n; i++) {
+      var ang = i / n * 0.04 * f * Math.PI * 2, y = 0;
+      for (j = 1; j <= 9; j++) y += Math.sin(ang * j + j * 1.3) / Math.pow(j, 0.8);
+      if (i) g.lineTo(m + W * i / n, mid - y / 3.1 * amp); else g.moveTo(m, mid - y / 3.1 * amp);
+    }
+    g.strokeStyle = x.col('a1'); g.lineWidth = 1.4; g.lineJoin = 'round'; g.stroke();
+    if (x.step >= 1 && st.sub > 0.01) {
+      g.beginPath();
+      for (i = 0; i <= n; i++) { var ys = Math.sin(i / n * 0.04 * f * Math.PI + 1.3) * st.sub; if (i) g.lineTo(m + W * i / n, mid - ys * amp * 0.9); else g.moveTo(m, mid - ys * amp * 0.9); }
+      g.strokeStyle = x.col('a2'); g.lineWidth = 2.6; g.stroke();
+    }
     void dt;
   }
 
-  function barBox() { var m = x.w < 520 ? 12 : 22; return { l: m, r: x.w - m, t: 132, b: x.h - 26 }; }
+  function barBox() { var m = x.w < 520 ? 12 : 22; return { l: m, r: x.w - m, t: x.h > 360 ? 206 : 132, b: x.h - 26 }; }
   function harmonics() {
     var g = x.g, b = barBox(), n, bw = (b.r - b.l) / 16;
     // one cycle of the sub with what has been drawn
@@ -80,6 +96,21 @@ XP.scene('subbertone', function (x) {
     pts.forEach(function (v, k) { var xx = b.l + (b.r - b.l - 200) * k / 160, yy = mid - v / Math.max(1.2, total) * amp; if (k) g.lineTo(xx, yy); else g.moveTo(xx, yy); });
     g.strokeStyle = x.col('a2'); g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
     label('THE SUB', b.l, 16, x.col('a2'));
+    if (b.t > 180) {
+      // what a small speaker makes of it: the low partials are gone, and the harmonics that are left carry the pitch
+      var mid2 = 150, amp2 = 30;
+      g.strokeStyle = x.col('line'); g.lineWidth = 1; g.beginPath(); g.moveTo(b.l, mid2 + 0.5); g.lineTo(b.r - 200, mid2 + 0.5); g.stroke();
+      g.beginPath();
+      for (var q = 0; q <= 160; q++) {
+        var a2 = q / 160 * Math.PI * 4 + (x.reduced ? 0 : x.t * 2.4), y2 = 0;
+        for (n = 2; n < 16; n++) y2 += st.bars[n] * Math.min(1, n / 4) * Math.sin(a2 * (n + 1));
+        var xq = b.l + (b.r - b.l - 200) * q / 160, yq = mid2 - y2 / Math.max(1.2, total) * amp;
+        if (q) g.lineTo(xq, yq); else g.moveTo(xq, yq);
+      }
+      g.strokeStyle = x.col('a3'); g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+      label('THROUGH THE SMALL SPEAKER', b.l, 114, x.col('a3'));
+      void amp2;
+    }
     var low = st.bars[0] + st.bars[1] * 0.5 + (st.oct2 ? 0.6 : 0) + (st.oct3 ? 0.6 : 0), highs = 0;
     for (n = 2; n < 16; n++) highs += st.bars[n] * Math.min(1, n / 4);
     speakers(low, highs * 0.8, 48);

@@ -66,19 +66,32 @@ XP.scene('swooshbuckler', function (x) {
   function setSwell(on) { st.held = on; x.tween(st, 'swell', on ? 1 : 0, on ? 180 : 500); }
 
   // ---- drawing ----
-  function sea(level) {
-    var g = x.g, y0 = x.h - 26, i;
-    for (var layer = 0; layer < 2; layer++) {
-      g.beginPath(); g.moveTo(0, x.h);
-      for (i = 0; i <= x.w; i += 8) g.lineTo(i, y0 + layer * 9 - (4 + level * 16) * Math.sin(i * 0.018 + x.t * (1.1 + layer * 0.5) + layer * 2) * Math.sin(i * 0.006 + layer));
-      g.lineTo(x.w, x.h); g.closePath();
-      g.fillStyle = layer ? 'rgba(63,202,177,.28)' : 'rgba(63,202,177,.14)'; g.fill();
+  // What comes out over one whoosh: each layer's share stacked from the middle outwards (Bus A, then Bus B, then
+  // the hits), with the grain of a waveform, and a line where it is playing now.
+  function out(k) {
+    var g = x.g, left = x.w < 520 ? 12 : 22, top = x.h - 78, h = 68, mid = top + h / 2 + 5, W = x.w - left * 2, cols = Math.floor(W / 3), r = XP.rng(5), i;
+    var parts = st.sounds.map(function (s) { var rr = XP.rng(s.seed); return { bus: s.bus, offset: rr() * 0.2 - 0.1, depth: 0.55 + rr() * 0.45 }; });
+    var gain = (1 + st.swell * 0.45) / Math.max(1.5, parts.length * 0.42), half = h / 2 - 8;
+    g.font = x.font(10, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = x.col('dim');
+    g.fillText('OUT, ONE WHOOSH', left, top + 4);
+    g.strokeStyle = 'rgba(255,241,214,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(left, mid + 0.5); g.lineTo(left + W, mid + 0.5); g.stroke();
+    for (i = 0; i < cols; i++) {
+      var u = i / (cols - 1), sum = { A: 0, B: 0, H: 0 }, n = 0.4 + 0.6 * r(), xx = left + i * 3, from = 0;
+      parts.forEach(function (p) {
+        sum[p.bus] += S() === 0 ? 0.5 : p.bus === 'H' ? Math.exp(-Math.pow((u - base.peak) / 0.05, 2)) : shape(base, XP.clamp(u + p.offset, 0, 1)) * p.depth;
+      });
+      [['A', 'a1'], ['B', 'a2'], ['H', 'a3']].forEach(function (b) {
+        var to = Math.min(1, from + sum[b[0]] * gain);
+        if (to > from) { g.fillStyle = x.col(b[1]); g.globalAlpha = u > k && S() > 0 ? 0.4 : 0.95; g.fillRect(xx, mid - to * n * half, 2, (to - from) * n * half); g.fillRect(xx, mid + from * n * half, 2, (to - from) * n * half); }
+        from = to;
+      });
     }
+    g.globalAlpha = 1;
+    if (S() > 0) { g.fillStyle = x.col('ink'); g.fillRect(left + W * k - 0.75, top + 8, 1.5, h - 6); }
   }
   function lanes() {
     var g = x.g, k = XP.clamp(phase(), 0, 1), names = [['A', 'BUS A'], ['B', 'BUS B'], ['H', 'HITS']];
-    var top = 16, laneH = (x.h - 62) / 3, left = x.w < 520 ? 12 : 22, labelW = x.w < 520 ? 52 : 70;
-    var level = S() === 0 ? 0 : shape(base, k) * (1 + st.swell * 0.5);
+    var top = 14, laneH = (x.h - 14 - 88) / 3, left = x.w < 520 ? 12 : 22, labelW = x.w < 520 ? 52 : 70;
     names.forEach(function (nm, row) {
       var y = top + row * laneH, mine = st.sounds.filter(function (s) { return s.bus === nm[0]; });
       g.setLineDash([4, 5]); g.strokeStyle = 'rgba(242,182,61,.45)'; g.lineWidth = 1;
@@ -98,14 +111,24 @@ XP.scene('swooshbuckler', function (x) {
         g.fillStyle = g.strokeStyle = x.col(row === 2 ? 'a3' : row ? 'a2' : 'a1');
         g.fillRect(cx + 5, fy + h * (1 - lv), 3, h * lv);
         g.fillStyle = x.col('ink'); g.fillRect(cx, fy + (h - 7) * (1 - lv) - (1 - fall) * 30, 13, 7);
-        if (slot > 50) { g.font = x.font(slot > 80 ? 13 : 11, 'body', 500); g.fillStyle = x.col('ink'); g.fillText(s.name, cx + 20, y + (laneH - 8) / 2); }
+        if (slot > 50) {
+          g.font = x.font(slot > 80 ? 13 : 11, 'body', 500); g.fillStyle = x.col('ink'); g.fillText(s.name, cx + 20, y + (laneH - 8) / 2 - 9);
+          // the sound itself, as loud as its fader has it now
+          var tw = Math.min(slot - 30, 68), ty = y + (laneH - 8) / 2 + 10, tr = XP.rng(s.seed + 40), q;
+          g.fillStyle = x.col(row === 2 ? 'a3' : row ? 'a2' : 'a1'); g.globalAlpha = fall * 0.85;
+          for (q = 0; q < tw; q += 2) {
+            var body = mykind ? Math.exp(-q / tw * 5) : 0.45 + 0.55 * Math.abs(Math.sin(q * 0.11 + s.seed));
+            var th = Math.max(0.5, body * (0.35 + 0.65 * tr()) * (0.2 + 0.8 * lv) * 13);
+            g.fillRect(cx + 20 + q, ty - th, 1.2, th * 2);
+          }
+        }
         g.globalAlpha = 1;
       });
     });
-    sea(level);
+    out(k);
   }
   function pass() {
-    var g = x.g, k = XP.clamp(phase(), 0, 1), cx = x.w / 2, cy = x.h / 2 + 6, R = Math.min(x.w * 0.42, x.h * 0.42);
+    var g = x.g, k = XP.clamp(phase(), 0, 1), cx = x.w / 2, cy = (x.h - 70) / 2 + 6, R = Math.min(x.w * 0.42, (x.h - 70) * 0.42);
     // the room from above, with the listener in the middle
     g.strokeStyle = 'rgba(242,182,61,.4)'; g.setLineDash([4, 5]); g.lineWidth = 1;
     g.beginPath(); g.ellipse(cx, cy, R * 1.25, R, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
@@ -128,7 +151,21 @@ XP.scene('swooshbuckler', function (x) {
       g.fillStyle = x.col('a1'); g.beginPath(); g.arc(q.x, q.y, (7 + lv * 7) * (1 + q.z * 0.9), 0, Math.PI * 2); g.fill();
     }
     g.globalAlpha = 1;
-    var rate = k < base.peak - 0.12 ? base.fall : k > base.peak + 0.12 ? -base.fall : base.fall * (base.peak - k) / 0.12;
+    function bend(u) { return u < base.peak - 0.12 ? base.fall : u > base.peak + 0.12 ? -base.fall : base.fall * (base.peak - u) / 0.12; }
+    var rate = bend(k);
+    // what reaches the listener: the cycles closer together on the way in, further apart on the way out
+    var left = 14, W = x.w - 28, top = x.h - 64, h = 54, mid = top + h / 2 + 4, n = Math.round(W / 1.5), cyc = W / 9, ph = 0, i;
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = x.col('dim'); g.font = x.font(10, 'mono', 500); g.fillText('WHAT REACHES YOU', left, top + 2);
+    g.strokeStyle = 'rgba(255,241,214,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(left, mid + 0.5); g.lineTo(left + W, mid + 0.5); g.stroke();
+    g.beginPath();
+    for (i = 0; i <= n; i++) {
+      var uw = i / n; ph += Math.PI * 2 * cyc / n * (1 + bend(uw));
+      var yw = mid - Math.sin(ph) * (0.12 + 0.88 * shape(base, uw)) * (h / 2 - 6);
+      if (i) g.lineTo(left + W * uw, yw); else g.moveTo(left, yw);
+    }
+    g.strokeStyle = x.col('a2'); g.lineWidth = 1.3; g.lineJoin = 'round'; g.stroke();
+    g.fillStyle = x.col('ink'); g.fillRect(left + W * k - 0.75, top + 6, 1.5, h - 4);
+    g.textBaseline = 'middle';
     g.textAlign = 'left'; g.fillStyle = x.col('a2'); g.font = x.font(11, 'mono', 500);
     g.fillText('PITCH ' + (rate >= 0 ? '+' : '') + (12 * Math.log(1 + rate) / Math.log(2)).toFixed(1) + ' ST', 14, 20);
     if (st.path === 'Overhead') { g.fillStyle = x.col('dim'); g.fillText('BIGGER = HIGHER UP', 14, 38); }

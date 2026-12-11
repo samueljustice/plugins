@@ -24,9 +24,9 @@ XP.scene('tonalrecall', function (x) {
     st.matched = 1;
   }
 
-  function box() { var m = x.w < 520 ? 10 : 20; return { l: m + 32, r: x.w - m, t: 14, b: x.h - (x.step >= 2 ? 128 : 30) }; }
+  function box() { var m = x.w < 520 ? 10 : 20; return { l: m + 32, r: x.w - m, t: 14, b: x.h - (x.step >= 2 ? 128 : 30) - (x.step === 1 || x.step === 2 ? 64 : 0) }; }
   function py(b, s) { return b.b - (b.b - b.t) * (s - LO) / (HI - LO); }
-  function strip(b) { return { t: b.b + 46, b: x.h - 12 }; }
+  function strip(b) { return { t: b.b + 46 + 64, b: x.h - 12 }; }
   function sy(sb, v) { return (sb.t + sb.b) / 2 - XP.clamp(v / 3, -1, 1) * (sb.b - sb.t) / 2; }
 
   function clip(top, h, colour, fill, label) {
@@ -86,7 +86,7 @@ XP.scene('tonalrecall', function (x) {
     }
     if (x.step === 0 && st.heard > 0 && st.heard < 1) { g.fillStyle = x.col('ink'); g.fillRect(b.l + (b.r - b.l) * st.heard - 1, b.t, 2, b.b - b.t); }
     g.textAlign = 'left'; g.fillStyle = x.col('a1'); g.textBaseline = 'alphabetic';
-    g.fillText(st.heard >= 1 ? 'MUSIC: D  F  A' : st.heard > 0 ? 'LISTENING' : 'NO MUSIC YET', b.l, b.b + 16);
+    if (x.step === 0 || x.w >= 520) g.fillText(st.heard >= 1 ? 'MUSIC: D  F  A' : st.heard > 0 ? 'LISTENING' : 'NO MUSIC YET', b.l, b.b + 16);
 
     if (x.step >= 1) {
       var shifted = x.step >= 2, on = true, x0 = b.l + (b.r - b.l) * 0.12, x1 = b.l + (b.r - b.l) * 0.88;
@@ -111,6 +111,27 @@ XP.scene('tonalrecall', function (x) {
       var where = effect(0) + (shifted ? curve(0) : 0), near = nearest(where), off = where - near;
       g.textAlign = 'right'; g.fillStyle = Math.abs(off) < 0.06 ? x.col('ink') : x.col('a2');
       g.fillText('EFFECT: ' + name(where) + (Math.abs(off) < 0.06 ? ', ON THE MUSIC\'S ' + NAMES[near] : ', ' + Math.abs(off).toFixed(1) + ' ST ' + (off > 0 ? 'ABOVE ' : 'BELOW ') + NAMES[near]), b.r, b.b + 16);
+    }
+    if (x.step === 1 || x.step === 2) {
+      // the effect played with the music's nearest note: off the note the two beat, and the level pumps; on it, it holds
+      var top = b.b + 26, hh = 40, mid = top + hh / 2, sx0 = b.l + (b.r - b.l) * 0.12, sx1 = b.l + (b.r - b.l) * 0.88, n = Math.round((sx1 - sx0) / 2), dphi = x.reduced ? 0 : x.t * 5, env = [], worst = 0, j;
+      for (j = 0; j <= n; j++) {
+        var uu = j / n, vv = effect(uu) + (x.step === 2 ? curve(uu) : 0), dd = vv - nearest(vv);
+        dphi += Math.PI * 2 * 170 * (Math.pow(2, dd / 12) - 1) / n; worst = Math.max(worst, Math.abs(dd));
+        env.push(Math.abs(Math.cos(dphi / 2)) * (0.45 + 0.55 * Math.exp(-uu * 1.6)));
+      }
+      g.strokeStyle = x.col('line'); g.lineWidth = 1; g.strokeRect(b.l + 0.5, top + 0.5, b.r - b.l, hh);
+      g.beginPath();
+      for (j = 0; j <= n; j++) g.lineTo(XP.lerp(sx0, sx1, j / n), mid - env[j] * (hh / 2 - 4));
+      for (j = n; j >= 0; j--) g.lineTo(XP.lerp(sx0, sx1, j / n), mid + env[j] * (hh / 2 - 4));
+      g.closePath(); g.fillStyle = worst < 0.12 ? x.col('ink') : x.col('a2'); g.globalAlpha = 0.3; g.fill(); g.globalAlpha = 1;
+      g.beginPath();
+      for (j = 0; j <= n; j++) { var yy = mid - env[j] * (hh / 2 - 4) * Math.sin(j * 1.9); if (j) g.lineTo(XP.lerp(sx0, sx1, j / n), yy); else g.moveTo(sx0, yy); }
+      g.strokeStyle = worst < 0.12 ? x.col('ink') : x.col('a2'); g.lineWidth = 1; g.stroke();
+      g.font = x.font(9, 'mono', 500); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = x.col('dim');
+      g.fillText(x.w < 520 ? 'MIX' : 'EFFECT + MUSIC', b.l + 5, top + 11);
+      g.textAlign = 'right'; g.fillStyle = worst < 0.12 ? x.col('ink') : x.col('a2'); g.fillText(worst < 0.12 ? 'STEADY' : 'BEATING', b.r - 5, top + 11);
+      g.font = x.font(10, 'mono');
     }
     if (x.step === 2) {
       var sb = strip(b), xs = [0.12, 0.5, 0.88];

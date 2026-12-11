@@ -86,11 +86,26 @@ XP.scene('roarschach', function (x) {
     }
     return y;
   }
+  // What each box holds besides the wave: how much there is at each multiple of the voice's pitch, in half steps
+  // from half the pitch up to ten times it. Worked out once for each chain and setting.
+  var BARS = 20, specs = {}, kept = 0;
+  function spectrum(chain, upto) {
+    var key = chain.slice(0, upto).map(function (m) { return m.id + m.amt.toFixed(2); }).join('|'), S = 256, span = Math.PI * 16, out = [], ys = [], i, j;
+    if (specs[key]) return specs[key];
+    for (i = 0; i < S; i++) ys.push(through(i / S * span, chain, upto) * (0.5 - 0.5 * Math.cos(Math.PI * 2 * i / S)));
+    for (j = 1; j <= BARS; j++) {
+      var re = 0, im = 0;
+      for (i = 0; i < S; i++) { var a = i / S * span * j * 0.5; re += ys[i] * Math.cos(a); im += ys[i] * Math.sin(a); }
+      out.push(Math.sqrt(re * re + im * im) / S * 4);
+    }
+    if (++kept > 300) { specs = {}; kept = 0; }
+    return (specs[key] = out);
+  }
   function wave(top, height) {
     var g = x.g, chain = mods.filter(function (m) { return m.on; }), cols = chain.length + 1, lv = env(now()), ph = x.reduced ? 0 : x.t * 5;
     var p = on('pitch'), stretch = p ? XP.lerp(0.95, 0.52, p.amt) : 1, gap = 8, cw = (x.w - 16 - gap * (cols - 1)) / cols, c, i;
     for (c = 0; c < cols; c++) {
-      var left = 8 + c * (cw + gap), mid = top + 22 + (height - 22) / 2, n = Math.max(24, Math.round(cw / 2));
+      var specH = height > 130 ? 40 : 0, waveH = height - 22 - specH, left = 8 + c * (cw + gap), mid = top + 22 + waveH / 2, n = Math.max(24, Math.round(cw / 2));
       g.fillStyle = c ? x.col('a1') : x.col('ink'); g.fillRect(left, top, cw, 18);
       g.fillStyle = x.col('panel'); g.font = x.font(cw < 62 ? 9 : 10, 'body', 600); g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(c ? SHORT[chain[c - 1].id] : 'VOICE', left + cw / 2, top + 9.5);
@@ -98,10 +113,21 @@ XP.scene('roarschach', function (x) {
       g.beginPath();
       for (i = 0; i <= n; i++) {
         var a = i / n * (cw / 34) * stretch * Math.PI * 2 + ph;
-        var yy = mid - XP.clamp(through(a, chain, c), -1.15, 1.15) * ((height - 30) / 2) * (0.15 + 0.85 * lv);
+        var yy = mid - XP.clamp(through(a, chain, c), -1.15, 1.15) * ((waveH - 8) / 2) * (0.15 + 0.85 * lv);
         if (i) g.lineTo(left + 3 + (cw - 6) * i / n, yy); else g.moveTo(left + 3, yy);
       }
       g.strokeStyle = c ? x.col('a1') : x.col('ink'); g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
+      if (specH) {
+        var sp = spectrum(chain, c), bw = (cw - 8) / BARS, floor = top + height - 4, most = Math.max.apply(null, sp) || 1;
+        g.strokeStyle = x.col('line'); g.lineWidth = 1; g.beginPath(); g.moveTo(left + 3, floor - specH + 4.5); g.lineTo(left + cw - 3, floor - specH + 4.5); g.stroke();
+        g.fillStyle = c ? x.col('a1') : x.col('ink');
+        for (i = 0; i < BARS; i++) {
+          var bh = Math.sqrt(sp[i] / most) * (specH - 8) * (0.15 + 0.85 * lv);
+          g.globalAlpha = i % 2 ? 0.95 : 0.45;                      // whole multiples of the pitch solid, the halves between them paler
+          g.fillRect(left + 4 + i * bw, floor - bh, Math.max(1, bw - 1), bh);
+        }
+        g.globalAlpha = 1;
+      }
       if (c) { g.fillStyle = x.col('dim'); g.beginPath(); g.moveTo(left - gap + 1, mid - 4); g.lineTo(left - 1, mid); g.lineTo(left - gap + 1, mid + 4); g.fill(); }
     }
   }
@@ -174,7 +200,7 @@ XP.scene('roarschach', function (x) {
       st.form += ((0.25 + 0.75 * Math.min(1, st.level * 1.5)) - st.form) * Math.min(1, (dt || 0.016) * (lv > st.form ? 4.5 : 1.1));
       if (x.reduced) { st.level = 0.6; st.form = 0.95; }
       g.clearRect(0, 0, x.w, x.h);
-      var waveH = x.step === 4 ? 0 : 104;
+      var waveH = x.step === 4 ? 0 : x.h > 360 ? 152 : 104;
       blot(4, x.h - waveH - (waveH ? 12 : 4));
       if (waveH) wave(x.h - waveH - 6, waveH);
     }
