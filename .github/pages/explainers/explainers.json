@@ -20,8 +20,8 @@
   },
   "roarschach": {
     "steps": [
-      ["A voice goes in", "I built Roarschach for exploring what a voice can be turned into, and for fun. The box at the bottom is the voice going in. The ink blot above it gathers out of cloud each time the voice speaks."],
-      ["Modules", "A creature voice is rarely one effect. It is several, each doing a small job. So the plug-in has fifteen modules, and six of them are sketched here. Switch some on. Each one joins the chain as a box that shows the voice as it comes out."],
+      ["A voice goes in", "Roarschach is a voice processor. I built it for exploring what a voice can be turned into, and for fun: a bigger, wider voice, a creature, a machine, or anything in between. The box at the bottom is the voice going in. The ink blot above it gathers out of cloud each time the voice speaks."],
+      ["Modules", "A processed voice is rarely one effect. It is several, each doing a small job, and which ones you pick decides what you end up with. So the plug-in has fifteen modules, and six of them are sketched here. Switch some on. Each one joins the chain as a box that shows the voice as it comes out."],
       ["Any order", "I wanted the order to be yours, because the order changes the result. A ring modulator multiplies the voice by a tone, and tube saturation adds overtones. Saturate first and the ring modulator has more to work on; ring first and the saturation thickens what it made. Drag a module, or select one and move it with the arrows."],
       ["The die", "Exploring should be quick, so each module has a die that randomises its settings within ranges that stay usable. Roll them."],
       ["The ink blot", "The ink blot is there for fun. It forms out of cloud and moves with the voice. It does nothing to the sound."]
