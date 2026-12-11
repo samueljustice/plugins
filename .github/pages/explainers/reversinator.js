@@ -18,7 +18,7 @@ XP.scene('reversinator', function (x) {
   function win(p) { return Math.pow(Math.sin(Math.PI * p), 2); }
   // The heads at a moment: how far back each is reading (seconds), how loud it is, and which row it is drawn on.
   function heads(at) {
-    var T = st.time, p = (at / T) % 1, q = (p + 0.5) % 1;
+    var T = st.time, p = (((at / T) % 1) + 1) % 1, q = (p + 0.5) % 1;      // times before the scene started are negative
     if (st.mode === 0) return [{ d: 2 * T * p, w: win(p), row: 0 }, { d: 2 * T * q, w: win(q), row: 1 }];
     if (st.mode === 1) return [{ d: 0, w: 1 - win(p), row: 0, now: true }, { d: 2 * T * p, w: win(p), row: 1 }];
     return [{ d: 2 * T * p, w: win(p), row: 0 }, { d: 2 * T * q + T / 2, w: win(q) * 0.75, row: 1, repeat: true }];
@@ -30,7 +30,7 @@ XP.scene('reversinator', function (x) {
 
   function draw() {
     var g = x.g, w = x.w, h = x.h, cx = w / 2, now = clock(), names = rowNames(), i, k;
-    var PITCH = 52, hz = 134, bottom = h - 22, span = Math.max(4.6, st.time * 2.6), col = st.rev > 0.5 ? x.col('a1') : x.col('dim');
+    var PITCH = 52, hz = x.step > 0 ? 228 : 134, bottom = h - 22, span = Math.max(4.6, st.time * 2.6), col = st.rev > 0.5 ? x.col('a1') : x.col('dim');
     g.clearRect(0, 0, w, h);
     function sy(d) { return hz + (bottom - hz) / (1 + d * 3.4 / span); }      // seconds back -> height on screen
     function sc(d) { return (sy(d) - hz) / (bottom - hz); }                   // and how big things are there
@@ -68,6 +68,44 @@ XP.scene('reversinator', function (x) {
       }
       g.strokeStyle = rowCol; g.lineWidth = 1.2; g.lineJoin = 'round'; g.stroke();
     });
+
+    // The mechanism, on the same time axis as the rows above: each head's delay. It ramps from zero to twice TIME,
+    // so the head reads backwards at normal speed, and jumps back while its window is shut.
+    if (x.step > 0) {
+      var dt = 132, db = 198, top2 = st.mode === 2 && showHeads ? 2.5 : 2, xr = w - 10, px, pd, seg;
+      function dy(dl) { return db - (db - dt) * dl / (top2 * st.time); }
+      function tmAt(xx) { return now - ((w - 14 - xx) / slot - 0.5) / RATE; }
+      g.font = x.font(10, 'mono', 500); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = x.col('dim');
+      g.fillText('DELAY', 12, (dt + db) / 2); g.font = x.font(9, 'mono');
+      g.fillText(x.w < 520 ? '2×TIME' : '2 × TIME', 12, dy(2 * st.time)); g.fillText('0', 12, db);
+      g.strokeStyle = 'rgba(236,231,221,.16)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+      g.beginPath(); g.moveTo(left, Math.round(dy(2 * st.time)) + 0.5); g.lineTo(xr, Math.round(dy(2 * st.time)) + 0.5); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(left, db + 0.5); g.lineTo(xr, db + 0.5); g.stroke();
+      if (!showHeads) {
+        g.strokeStyle = x.col('dim'); g.lineWidth = 2; g.beginPath(); g.moveTo(left, db); g.lineTo(xr, db); g.stroke();
+        g.font = x.font(9, 'mono', 500); g.textAlign = 'right'; g.fillText('REVERSER OFF: NO DELAY', xr, db - 10);
+      } else {
+        // where head 1's sweep last jumped back
+        var jt = Math.floor(now / st.time) * st.time, jx = w - 14 - ((now - jt) * RATE + 0.5) * slot;
+        {
+          if (jx > left + 4) {
+            g.strokeStyle = 'rgba(236,231,221,.4)'; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(jx + 0.5, 14); g.lineTo(jx + 0.5, db); g.stroke(); g.setLineDash([]);
+            if (x.w >= 520 && jx > left + 190) { g.font = x.font(9, 'mono', 500); g.fillStyle = x.col('ink'); g.textAlign = 'right'; g.fillText('THE SWEEP JUMPS BACK: WINDOW SHUT', jx - 6, dt + 2); }
+          }
+        }
+        names.forEach(function (nm, row) {
+          var c = row && st.mode === 2 ? x.col('a5') : row === 0 && st.mode === 1 ? x.col('a3') : col;
+          g.strokeStyle = c; g.lineWidth = 2; px = null;
+          for (seg = left; seg <= xr; seg += 2) {
+            var hh = heads(tmAt(seg))[row];
+            if (px !== null && Math.abs(hh.d - pd) < st.time) { g.globalAlpha = XP.clamp(hh.w, 0.1, 1); g.beginPath(); g.moveTo(px, dy(pd)); g.lineTo(seg, dy(hh.d)); g.stroke(); }
+            px = seg; pd = hh.d;
+          }
+          g.globalAlpha = 1;
+          var hn = heads(now)[row]; g.fillStyle = c; g.globalAlpha = XP.clamp(hn.w, 0.25, 1); g.beginPath(); g.arc(Math.min(xr, w - 14 - 0.5 * slot), dy(hn.d), 3.5, 0, 7); g.fill(); g.globalAlpha = 1;
+        });
+      }
+    }
 
     // stars out of the horizon
     var r = XP.rng(9);

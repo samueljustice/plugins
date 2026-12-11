@@ -38,10 +38,10 @@
   "reversinator": {
     "steps": [
       ["Sound comes in", "Reversinator is my rebuild of the three effects of Backwards Machine, a plug-in from 2007 that reverses sound as it arrives. I wanted to see the reverser at work, so the display is a road: NOW is the near edge, and the past runs away to the horizon. Letters stand in for the sound here, so type a word. Under each letter is the sound it stands for: a burst that starts hard and dies away."],
-      ["Reverse Playback", "Each effect is built from the same voice: a delay whose time sweeps from zero to twice TIME over each TIME period, so the read head runs backwards through the input at normal speed. A window fades each snippet in and out and is silent at the moment the sweep jumps back, so nothing clicks. Reverse Playback runs two voices half a period apart, and their windows always add up to one. The rows show what each head plays, inside its window."],
-      ["Forward Backwards", "One backwards voice is crossfaded against the dry input on the opposite window. The sound turns from forwards to backwards and back again, once per TIME period."],
-      ["Reverse Repeat", "One backwards voice, plus a copy of it played again half a period later with a slight 5 Hz vibrato. Each snippet is heard backwards twice."],
-      ["TIME and REVERSER", "TIME sets the length of each snippet, from half a second to four seconds. REVERSER switches between the effect and the forwards sound."]
+      ["Reverse Playback", "Each effect is built from the same voice: a delay whose time sweeps from zero to twice TIME over each TIME period, so the read head runs backwards through the input at normal speed. That sweep is the graph in the middle, on the same time axis as the rows above it. A window fades each snippet in and out and is shut at the moment the sweep jumps back, so nothing clicks. Reverse Playback runs two voices half a period apart, and their windows always add up to one."],
+      ["Forward Backwards", "One backwards voice is crossfaded against the dry input on the opposite window. On the graph the dry input is the line at zero delay: it is loudest while the sweep jumps back. The sound turns from forwards to backwards and back again, once per TIME period."],
+      ["Reverse Repeat", "One backwards voice, plus a copy of it played again half a period later with a slight 5 Hz vibrato. The copy's sweep sits further back, so it reads the snippet the first voice has just played. Each snippet is heard backwards twice."],
+      ["TIME and REVERSER", "TIME sets the length of each snippet, from half a second to four seconds, and so the height and the period of the sweep. REVERSER switches between the effect and the forwards sound, which has no delay at all."]
     ]
   },
   "subbertone": {
