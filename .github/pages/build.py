@@ -436,6 +436,7 @@ page = f"""<!doctype html>
     <h1>Sammy J's<br><em>Plugins</em></h1>
     {wave}
     <p class="tagline">{tagline_html}</p>
+    <p class="tagline learn">Learn how they work below (turn the page on each one).</p>
     <p class="count{' ready' if downloads else ''}" id="count" data-retired="{retired}"><span class="n">{downloads}</span><span class="label">downloads so far</span></p>
   </div>
 
