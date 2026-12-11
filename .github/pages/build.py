@@ -294,7 +294,7 @@ page = f"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sammy J's Plugins: free audio plug-ins by Samuel Justice</title>
+<title>Sammy J's Plugins: free audio plug-ins by Samuel Justice of Sweet Justice Sound Group</title>
 <meta name="description" content="{html.escape(described)}">
 <meta name="author" content="Samuel Justice">
 <meta name="theme-color" content="#0f0e0c">
