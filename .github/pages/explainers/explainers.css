@@ -1,0 +1,104 @@
+/* The explainers on the landing page (see explainers/core.js). Each one sits in its plug-in's own colours,
+   which build.py sets on the .xp element from that plug-in's manual theme. */
+.xp { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 34px; overflow: hidden;
+  font: 400 16px/1.5 var(--body); letter-spacing: 0; text-transform: none; }
+.xp button { font: inherit; color: inherit; cursor: pointer; }
+.xp button:focus-visible, .xp input:focus-visible, .xp a:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.xp-head { display: none; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+  font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.xp.live .xp-head { display: flex; }
+.xp-where { margin-right: auto; }
+.xp-dots { display: flex; gap: 2px; }
+.xp-dots button { width: 26px; height: 32px; padding: 0; border: 0; background: none; position: relative; }
+.xp-dots button::before { content: ""; position: absolute; left: 7px; top: 10px; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--dim); box-sizing: border-box; }
+.xp-dots button[aria-current="step"]::before { background: var(--a1); border-color: var(--a1); }
+.xp-nav { display: flex; gap: 8px; }
+.xp-b { min-height: 38px; padding: 8px 13px; border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: var(--radius, 3px); background: transparent;
+  font: 500 12px/1.2 var(--mono) !important; letter-spacing: .08em; text-transform: uppercase; }
+.xp-b:hover:not(:disabled) { border-color: var(--a1); }
+.xp-b:disabled { opacity: .35; cursor: default; }
+.xp-b[aria-pressed="true"], .xp-b.go { background: var(--a1); border-color: var(--a1); color: var(--bg); }
+.xp-next { background: var(--ink); border-color: var(--ink); color: var(--bg) !important; }
+.xp-next:disabled { background: transparent; color: inherit !important; }
+
+.xp-steps { list-style: none; margin: 0; padding: 18px 18px 6px; }
+.xp-steps li + li { margin-top: 14px; }
+.xp.live .xp-steps { min-height: 8.6em; }
+.xp.live .xp-steps li { display: none; margin: 0; }
+.xp.live .xp-steps li.on { display: block; }
+.xp-steps h3 { margin: 0 0 6px; font: 400 24px/1.15 var(--display); color: var(--ink); letter-spacing: .01em; }
+.xp-steps p { margin: 0; max-width: 44em; color: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
+
+.xp-stage { display: none; position: relative; height: 420px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
+.xp.live .xp-stage { display: block; }
+.xp-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.xp-foot { display: none; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px 14px; background: var(--panel); }
+.xp.live .xp-foot { display: flex; }
+.xp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 320px; min-height: 38px; }
+.xp-c { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.xp-c > span, .xp-s > span, .xp-s output, .xp-n { font: 500 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.xp-c > span { margin-right: 4px; }
+.xp-s { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.xp-s input { width: 150px; accent-color: var(--a1); }
+.xp-s output { min-width: 4.5em; color: var(--ink); }
+.xp-n { margin: 0; flex-basis: 100%; }
+.xp-chain { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.xp-chip { touch-action: manipulation; }
+.xp-chip.sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.xp-chip.dragging { opacity: .6; }
+
+/* Each plug-in's own lettering for the step titles. */
+.xp-pitchflattener .xp-steps h3 { font-size: 19px; letter-spacing: .08em; text-transform: uppercase; color: var(--a1); }
+.xp-swooshbuckler .xp-steps h3 { font-size: 32px; color: var(--a1); }
+.xp-roarschach .xp-steps h3 { font-size: 22px; letter-spacing: .1em; text-transform: uppercase; }
+.xp-tonalrecall .xp-steps h3, .xp-reversinator .xp-steps h3, .xp-subbertone .xp-steps h3 { font-size: 16px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.xp-tonalrecall .xp-steps h3 { color: var(--a1); }
+
+@media (max-width: 860px) {
+  .xp { margin-left: -8px; margin-right: -8px; }
+  .xp-stage { height: 380px; }
+  .xp.live .xp-steps { min-height: 0; }
+  .xp-steps { padding: 16px 14px 14px; }
+  .xp-s input { width: 120px; }
+}
+
+/* Reversinator's word. */
+.xp-in { width: 170px !important; min-height: 38px; padding: 6px 10px; background: transparent; color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: var(--radius, 3px);
+  font: 700 15px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+
+/* The picture over an explainer, with its corner turned up (explainers/peel.js). Until the script takes over
+   (.ready) the two simply follow one another. */
+.peel { position: relative; margin: 0 0 34px; }
+.peel .xp { margin: 0; }
+.peel:not(.ready) .xp { margin-bottom: 28px; }
+.peel-top { position: relative; }
+.peel-shade, .peel-corner, .peel-hint { display: none; }
+.peel.ready.closed { overflow: hidden; border-radius: 6px; }
+.peel.ready.closed .xp { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.peel.ready.open .peel-top { display: none; }
+.peel.ready .peel-top { z-index: 2; }
+.peel.ready .hero { display: block; }
+.peel.ready .peel-shade { display: block; position: absolute; inset: 0; pointer-events: none; filter: drop-shadow(-5px -5px 9px rgba(0, 0, 0, .5)); }
+.peel-flap { position: absolute; inset: 0; transform-origin: 0 0; clip-path: polygon(0 0, 0 0, 0 0); }
+.peel-flap img { display: block; width: 100%; height: 100%; border: 1px solid transparent; }
+.peel-flap::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(var(--fold, 135deg), rgba(0, 0, 0, .28), rgba(255, 255, 255, 0) 16%), var(--flap, color-mix(in srgb, var(--a1, #f4f0e8) 90%, transparent)); }
+/* The back of the turned corner is each theme's accent, so it stands out from the picture and the page. */
+.t-roarschach .peel.ready .peel-shade { filter: drop-shadow(-5px -5px 9px rgba(40, 20, 16, .55)); }
+.peel.ready .peel-corner { display: block; position: absolute; right: 0; bottom: 0; width: 34%; height: 46%; min-width: 96px; min-height: 96px; max-width: 220px; max-height: 220px;
+  border: 0; padding: 0; background: none; cursor: grab; touch-action: none; }
+.peel-corner:active { cursor: grabbing; }
+.peel-corner:focus-visible { outline: 2px solid var(--a1); outline-offset: -4px; }
+.peel.ready .peel-hint { display: block; position: absolute; right: 23%; bottom: 12px; padding: 7px 11px; pointer-events: none; white-space: nowrap;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--a1); border-radius: var(--radius, 3px); font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.peel-hint::after { content: " \2198"; color: var(--a1); }
+.peel.peeling .peel-hint { display: none; }
+.xp-cover { margin-right: 4px; }
+@media (max-width: 860px) {
+  .peel { margin-left: -8px; margin-right: -8px; }
+  .peel .xp { margin-left: 0; margin-right: 0; }
+  .peel.ready .peel-hint { right: 30%; bottom: 8px; font-size: 10px; padding: 5px 8px; }
+}
+
+/* A step with nothing to press has no bar for controls. */
+.xp-foot:not(:has(.xp-controls > *)) { display: none !important; }

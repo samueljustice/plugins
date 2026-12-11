@@ -17,6 +17,7 @@ import re
 import sys
 import urllib.request
 
+import explainers
 import releases
 
 rendered, out, repo = sys.argv[1:4]
@@ -131,13 +132,16 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
             prose.append(f"<p>{fix_links(inner)}</p>")
     if not hero or not prose:
         # Not a shape we know: show the section as GitHub rendered it.
-        return f'<section class="entry plain" id="{slug(name)}"><h2>{html.escape(name)}</h2>{fix_links(body)}</section>'
+        return f'<section class="entry plain" id="{slug(name)}"><div class="wrap"><h2>{html.escape(name)}</h2>{fix_links(body)}</div></section>'
     tag = '<span class="wip">Work in progress</span>' if wip else ""
     version = VERSIONS.get(name)
     version_html = (f'<p class="version" data-plugin="{html.escape(name)}">Version <span>{html.escape(version)}</span> in the installer</p>'
                     if version else "")
+    pid, look = explainers.theme(name)
+    themed = f' themed t-{pid}" style="{html.escape(look)}' if look else ""
     return f"""
-<section class="entry" id="{slug(name)}">
+<section class="entry{themed}" id="{slug(name)}">
+ <div class="wrap">
   <header>
     <span class="no">{number:02d}</span>
     <h2>{html.escape(name)}</h2>
@@ -146,11 +150,11 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
     <p class="formats">{html.escape(formats)}</p>
     <p class="links"><a href="#get">Get it</a>{links}</p>
   </header>
-  <div class="body">
-    <a class="hero shot" href="{html.escape(hero)}" data-caption="{html.escape(name)}"><img src="{html.escape(hero)}" alt="{html.escape(name)}"></a>
+  <div class="body">{explainers.cover(name, hero)}
     <div class="prose">{''.join(prose)}</div>
     {f'<div class="gallery">{gallery}</div>' if gallery else ''}
   </div>
+ </div>
 </section>"""
 
 
@@ -261,6 +265,17 @@ for x in range(0, 1201, 4):
     points.append(f"{x},{y:.1f}")
 wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="{" ".join(points)}"/></svg>'
 
+# The explainers (explainers.py): their two files go into the site, and their themes' fonts join the page's own.
+outdir = pathlib.Path(out)
+outdir.mkdir(parents=True, exist_ok=True)
+explainer_files = explainers.write(outdir)
+_families = {}
+for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts():
+    _name = _f.split(":")[0]   # one request per family: the fullest set of weights asked for
+    if len(_f) > len(_families.get(_name, "")):
+        _families[_name] = _f
+page_fonts = "&".join("family=" + f for f in _families.values())
+
 page = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -270,7 +285,7 @@ page = f"""<!doctype html>
 <meta name="description" content="{html.escape(tagline)} Audio plug-ins by Samuel Justice.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?{page_fonts}&display=swap" rel="stylesheet">
 <style>
   :root {{
     --ink: #0f0e0c; --paper: #ece7dc; --dim: #9a9488; --rule: #2e2b26; --red: #e0183f;
@@ -317,7 +332,26 @@ page = f"""<!doctype html>
   nav a:hover {{ color: var(--paper); }}
   nav span {{ color: var(--red); margin-right: 8px; }}
 
-  .entry {{ display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; padding: 72px 0; border-bottom: 1px solid var(--rule); scroll-margin-top: 48px; }}
+  .entry {{ padding: 72px 0; border-bottom: 1px solid var(--rule); scroll-margin-top: 48px; }}
+  .entry > .wrap {{ display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; }}
+  /* Each plug-in's section wears its manual's theme: its colours come in as variables on the section. */
+  .entry.themed {{ --paper: var(--ink); --rule: var(--line); --red: var(--a1); background: var(--bg); color: var(--ink); font-family: var(--body); border-bottom: 0; }}
+  .entry.themed .formats {{ color: var(--dim); }}
+  .entry.themed .hero img, .entry.themed .gallery img {{ border-color: var(--line); }}
+  .t-swooshbuckler {{ background: radial-gradient(1200px 500px at 70% -80px, #123746 0, transparent 70%), var(--bg) !important; }}
+  .t-swooshbuckler h2 {{ font-weight: 400; font-size: 44px; letter-spacing: .01em; color: var(--a1); overflow-wrap: normal; }}
+  .t-pitchflattener {{ background: linear-gradient(rgba(41, 208, 242, .045) 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, rgba(41, 208, 242, .045) 1px, transparent 1px) 0 0 / 28px 100%, var(--bg) !important; }}
+  .t-pitchflattener h2 {{ font-weight: 400; font-size: 27px; line-height: 1.15; letter-spacing: .08em; text-transform: uppercase; transform: skewX(-10deg); transform-origin: left bottom; }}
+  .t-pitchflattener h2::after {{ content: ""; display: block; height: 4px; margin-top: 12px; max-width: 220px; background: linear-gradient(90deg, var(--a3) 0 42%, var(--a2) 42%); }}
+  .t-roarschach {{ background: radial-gradient(900px 420px at 18% 40px, rgba(226, 122, 100, .38) 0, transparent 70%), radial-gradient(700px 360px at 78% 120px, rgba(222, 240, 246, .7) 0, transparent 70%), var(--bg) !important; background-repeat: no-repeat !important; }}
+  .t-roarschach h2 {{ font-weight: 400; font-size: 32px; letter-spacing: .08em; text-transform: uppercase; }}
+  .t-tonalrecall {{ background: linear-gradient(rgba(69, 211, 197, .03) 1px, transparent 1px) 0 0 / 100% 4px, var(--bg) !important; }}
+  .t-tonalrecall h2, .t-reversinator h2, .t-subbertone h2 {{ font-weight: 700; font-size: 25px; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; }}
+  .t-tonalrecall h2::after {{ content: ""; display: block; height: 3px; width: 108px; margin-top: 14px; background: linear-gradient(90deg, var(--a1) 0 48px, transparent 48px 60px, var(--a2) 60px); }}
+  .t-reversinator h2::before {{ content: "\\2190"; color: var(--a1); margin-right: .3em; letter-spacing: 0; }}
+  .t-soundadvice h2 {{ font-weight: 500; font-size: 50px; letter-spacing: 0; }}
+  .t-soundadvice .prose {{ font-size: 21px; font-weight: 500; line-height: 1.45; }}
+  .t-soundadvice .no, .t-soundadvice .version, .t-soundadvice .formats, .t-soundadvice .links {{ font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: .2em; }}
   .entry header {{ position: sticky; top: 76px; align-self: start; min-width: 0; }}
   .no {{ display: block; color: var(--red); margin-bottom: 14px; }}
   .version {{ font: 400 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--paper); margin: 10px 0 0; }}
@@ -336,7 +370,7 @@ page = f"""<!doctype html>
   .gallery {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 22px; }}
   .gallery img {{ display: block; width: 100%; height: 96px; object-fit: cover; object-position: top left; border: 1px solid var(--rule); border-radius: 2px; opacity: .8; transition: opacity .15s; }}
   .gallery a:hover img {{ opacity: 1; }}
-  .entry.plain {{ display: block; }}
+  .entry.plain > .wrap {{ display: block; }}
   .entry.plain img {{ max-width: 100%; height: auto; }}
 
   .toys {{ display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; padding: 48px 0; border-bottom: 1px solid var(--rule); scroll-margin-top: 48px; }}
@@ -383,7 +417,7 @@ page = f"""<!doctype html>
     body {{ font-size: 17px; }}
     .wrap {{ padding: 0 20px; }}
     .top {{ padding-top: 44px; }}
-    .get, .entry, .toys, footer {{ grid-template-columns: 1fr; }}
+    .get, .entry > .wrap, .toys, footer {{ grid-template-columns: 1fr; }}
     .toys h2 {{ margin-bottom: 14px; }}
     .toys li {{ grid-template-columns: 1fr; }}
     .toys .thumb {{ float: none; width: 100%; max-width: 360px; margin: 4px 0 12px; }}
@@ -393,6 +427,7 @@ page = f"""<!doctype html>
     footer h3 {{ margin-bottom: 18px; }}
   }}
 </style>
+{explainer_files}
 </head>
 <body>
 <div class="wrap">
@@ -401,6 +436,7 @@ page = f"""<!doctype html>
     <h1>Sammy J's<br><em>Plugins</em></h1>
     {wave}
     <p class="tagline">{tagline_html}</p>
+    <p class="tagline learn">Learn how they work below (turn the page on each one).</p>
     <p class="count{' ready' if downloads else ''}" id="count" data-retired="{retired}"><span class="n">{downloads}</span><span class="label">downloads so far</span></p>
   </div>
 
@@ -412,7 +448,7 @@ page = f"""<!doctype html>
     <div>
       <ul class="inside">{inside_html}</ul>
       <p>One installer with the newest version of every plug-in: apps, VST3, AU and AAX. It replaces older copies and comes with an uninstaller. Older versions are on the <a href="https://github.com/{repo}/releases">releases page</a>.</p>
-      <p class="built">{f"Built {html.escape(built)}" if built else ""}</p>
+      <p class="built">{f"Built {html.escape(built)}. " if built else ""}Both installers are signed.</p>
       {f'<p>If these get some use in your work and you would like to chip in, you can <a href="{html.escape(donate)}">toss a coin in the jar</a> on PayPal.</p>' if donate else ''}
     </div>
   </div>
@@ -420,8 +456,8 @@ page = f"""<!doctype html>
 
 <nav><div class="wrap"><ol>{index}</ol></div></nav>
 
-<div class="wrap">
 {entries}
+<div class="wrap">
 {toys_html}
   <footer>
     <h3>Made by<br>Samuel Justice</h3>
@@ -548,8 +584,6 @@ page = f"""<!doctype html>
 </body>
 </html>
 """
-outdir = pathlib.Path(out)
-outdir.mkdir(parents=True, exist_ok=True)
 (outdir / "index.html").write_text(page, encoding="utf-8")
 (outdir / ".nojekyll").write_text("", encoding="utf-8")
 print(f"Wrote {outdir / 'index.html'}: {len(plugins)} plug-ins, {len(inside)} in the installer")
