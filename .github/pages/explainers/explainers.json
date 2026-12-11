@@ -46,7 +46,7 @@
   },
   "subbertone": {
     "steps": [
-      ["An engine", "I made Subbertone mostly for cars and other engines, to give a thin recording weight that follows the revs. It starts by tracking the engine's pitch. Move the throttle to rev this one. The bars show what is in its sound, with the low end on the left."],
+      ["An engine", "I made Subbertone mostly for cars and other engines, to hype them up: a sub and harmonics that follow the revs, so the engine hits harder than the recording does. It starts by tracking the engine's pitch. Move the throttle to rev this one. The bars show what is in its sound, with the low end on the left."],
       ["A sub an octave below", "It synthesises a clean sine an octave below the tracked pitch. A big speaker can play that. A small one can't."],
       ["Draw its harmonics", "I wanted the weight to carry on small speakers too, so you can build the sub's harmonics bar by bar, up to the sixteenth, and add deeper subs two and three octaves down. That takes it from plain reinforcement to a bass you can hear on a phone, or to a growl. Drag the bars and watch the small speaker."],
       ["Phase Align", "Added harmonics can land on ones already in the recording and cancel them. Phase Align measures the phase of the recording's own harmonics and turns each added one onto it, so they reinforce."],
