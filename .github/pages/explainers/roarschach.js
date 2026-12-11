@@ -3,7 +3,7 @@
 XP.scene('roarschach', function (x) {
   'use strict';
   x.useCanvas();
-  var PERIOD = 2.0, LEN = 1.15;
+  var PERIOD = 2.5, LEN = 1.15;
   var mods = [
     { id: 'pitch', name: 'Pitch & throat', on: false, amt: 0.5 },
     { id: 'speaker', name: 'Small speaker', on: false, amt: 0.5 },
@@ -14,9 +14,10 @@ XP.scene('roarschach', function (x) {
   ];
   var st = { sel: null, level: 0, form: 0 };
 
-  function env(k) {   // the voice's loudness through one "ah", k in seconds
+  var said = -1, loud = 1;
+  function env(k) {   // the voice's loudness through one "ah", k in seconds; every "ah" has its own length and weight
     if (k < 0 || k > LEN) return 0;
-    return Math.min(1, k / 0.07) * Math.min(1, (LEN - k) / 0.35) * (0.85 + 0.15 * Math.sin(k * 19));
+    return loud * Math.min(1, k / 0.07) * Math.min(1, (LEN - k) / 0.35) * (0.85 + 0.15 * Math.sin(k * 19));
   }
   function on(id) { var m = mods.filter(function (q) { return q.id === id; })[0]; return m.on ? m : null; }
 
@@ -26,11 +27,28 @@ XP.scene('roarschach', function (x) {
   // ---- the blot: a field of soft blobs and their mirror image, dark where it is dense ----
   var FW = 132, FH = 76, field = document.createElement('canvas'), fg, img, blobs = [], r = XP.rng(51);
   field.width = FW; field.height = FH; fg = field.getContext('2d'); img = fg.createImageData(FW, FH);
-  for (var b = 0; b < 13; b++) blobs.push({ x: r() * 0.27, y: 0.2 + r() * 0.6, r: 0.045 + r() * 0.075, p: r() * 6.3, s: 0.3 + r() * 0.6, wx: 0.2 + r() * 0.3, wy: r() * 0.6 - 0.3 });
+  for (var b = 0; b < 20; b++) blobs.push({ x: 0, y: 0.5, r: 0.05, tx: 0, ty: 0.5, tr: 0.05, p: r() * 6.3, s: 0.3 + r() * 0.6, wx: 0.2 + r() * 0.3, wy: r() * 0.6 - 0.3 });
+  // A new blot for each "ah": while the last one is still cloud, every blob is given somewhere new to gather.
+  function reshape(n) {
+    var q = XP.rng(n * 7919 + 13), wide = 0.13 + q() * 0.22, high = 0.3 + q() * 0.36, mid = 0.5 + (q() - 0.5) * 0.12;
+    loud = 0.8 + q() * 0.2; LEN = 1.05 + q() * 0.6;
+    blobs.forEach(function (bl, i) {
+      // a few always sit on the fold, so the two halves join; some shrink to specks, so the outline changes
+      bl.tx = i < 3 ? q() * 0.03 : 0.02 + q() * wide;
+      bl.ty = mid + (q() - 0.5) * (i < 3 ? 0.22 : high); bl.tr = i < 3 ? 0.06 + q() * 0.04 : q() < 0.3 ? 0.015 + q() * 0.02 : 0.032 + q() * 0.058;
+      bl.wx = 0.15 + q() * 0.4; bl.wy = q() * 0.7 - 0.35; bl.p = q() * 6.3;
+      if (said < 0) { bl.x = bl.tx; bl.y = bl.ty; bl.r = bl.tr; }
+    });
+    said = n;
+  }
+  reshape(0);
   function blot(top, height) {
     var g = x.g, t = x.t, f = st.form, lv = st.level, d = img.data, i, bx = [], by = [], br = [];
+    var n = x.reduced ? 0 : Math.floor(x.t / PERIOD), ease = x.reduced ? 1 : 0.05;
+    if (n !== said) reshape(n);
     for (i = 0; i < blobs.length; i++) {
       var q = blobs[i], spread = 1 - f;
+      q.x += (q.tx - q.x) * ease; q.y += (q.ty - q.y) * ease; q.r += (q.tr - q.r) * ease;
       bx.push((q.x + spread * q.wx + 0.012 * Math.sin(t * q.s + q.p)) * FW);
       by.push((q.y + spread * q.wy + 0.03 * Math.sin(t * q.s * 0.7 + q.p * 2) - lv * 0.03 * Math.sin(q.p)) * FH);
       br.push(q.r * FH * (0.75 + 0.3 * f + 0.45 * lv * (0.5 + 0.5 * Math.sin(q.p * 3))));
@@ -153,7 +171,7 @@ XP.scene('roarschach', function (x) {
     draw: function (dt) {
       var g = x.g, lv = env(now());
       st.level += (lv - st.level) * Math.min(1, (dt || 0.016) * 9);
-      st.form += ((0.25 + 0.75 * Math.min(1, st.level * 1.5)) - st.form) * Math.min(1, (dt || 0.016) * (lv > st.form ? 3.2 : 1.1));
+      st.form += ((0.25 + 0.75 * Math.min(1, st.level * 1.5)) - st.form) * Math.min(1, (dt || 0.016) * (lv > st.form ? 4.5 : 1.1));
       if (x.reduced) { st.level = 0.6; st.form = 0.95; }
       g.clearRect(0, 0, x.w, x.h);
       var waveH = x.step === 4 ? 0 : 104;

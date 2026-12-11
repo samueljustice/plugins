@@ -170,7 +170,7 @@ var XP = (function () {
         x.dirty = true;
         if (x.tweens.length) again = true;
       }
-      if (!x.visible) return;
+      if (!x.visible || x.covered) return;
       var moving = !reduced.matches && !document.hidden;
       if (moving) { x.t += dt; again = true; }
       if (moving || x.dirty) {
@@ -195,6 +195,7 @@ var XP = (function () {
       var make = scenes[root.dataset.xp]; if (!make) return;
       var x = new Explainer(root);
       root._xp = x;
+      x.covered = !!(root.closest && root.closest('.peel.closed'));   // under its picture until that is peeled back (peel.js)
       x.prev = root.querySelector('.xp-prev'); x.next = root.querySelector('.xp-next');
       x.where = root.querySelector('.xp-where');
       x.dots = Array.prototype.slice.call(root.querySelectorAll('.xp-dots button'));

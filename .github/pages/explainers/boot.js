@@ -1,1 +1,4 @@
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', XP.boot); else XP.boot();
+(function () {
+  function go() { XP.boot(); XP.peel(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();

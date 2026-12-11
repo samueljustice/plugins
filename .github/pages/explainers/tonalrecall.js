@@ -135,7 +135,7 @@ XP.scene('tonalrecall', function (x) {
   return {
     enter: function (step) {
       if (step === 0) {
-        x.button('Play it the music', function () { st.heard = 0.001; x.tween(st, 'heard', 1, 1500); }, 'go');
+        x.button('Play the music', function () { st.heard = 0.001; x.tween(st, 'heard', 1, 1500); }, 'go');
       } else {
         st.heard = 1;
         if (step === 1) { x.drag('none'); x.note('Drag the orange line up and down'); }

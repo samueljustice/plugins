@@ -55,6 +55,7 @@ def block(name: str) -> str:
     return f"""
     <div class="xp xp-{pid}" data-xp="{pid}" data-name="{html.escape(name)}" style="{html.escape(theme.get('vars', ''))}">
       <div class="xp-head">
+        <button type="button" class="xp-b xp-cover" hidden>Picture</button>
         <span class="xp-where" aria-live="polite">Step 1 of {len(steps)}</span>
         <span class="xp-dots">{dots}</span>
         <span class="xp-nav"><button type="button" class="xp-b xp-prev">Back</button><button type="button" class="xp-b xp-next">Next</button></span>
@@ -67,11 +68,37 @@ def block(name: str) -> str:
     </div>"""
 
 
+def theme(name: str) -> tuple:
+    """(id, CSS variables) of the manual theme for the plug-in with this display name: its section wears it."""
+    pid = IDS.get(name, "")
+    return pid, THEMES.get(pid, {}).get("vars", "")
+
+
+def cover(name: str, hero: str) -> str:
+    """The plug-in's picture, and under it its explainer if it has one: the picture's corner is turned up, and
+    peeling it back shows the explainer (explainers/peel.js). Without an explainer, or without JavaScript, it
+    is the picture as it always was."""
+    src, alt = html.escape(hero), html.escape(name)
+    picture = f'<a class="hero shot" href="{src}" data-caption="{alt}"><img src="{src}" alt="{alt}"></a>'
+    inner = block(name)
+    if not inner:
+        return picture
+    return f"""
+    <div class="peel closed">{inner}
+      <div class="peel-top">
+        {picture}
+        <div class="peel-shade" aria-hidden="true"><div class="peel-flap"><img src="{src}" alt=""></div></div>
+        <span class="peel-hint" aria-hidden="true">Peel to see how it works</span>
+        <button type="button" class="peel-corner" aria-label="Peel back the picture to see how {alt} works"></button>
+      </div>
+    </div>"""
+
+
 def fonts() -> list:
     """The Google Fonts families the explainers' themes use."""
     out = []
-    for pid in DATA:
-        if _has(pid):
+    for pid in IDS.values():   # every plug-in's section wears its theme, with or without an explainer
+        if pid in THEMES:
             for f in THEMES.get(pid, {}).get("fonts", []):
                 if f not in out:
                     out.append(f)
@@ -84,7 +111,7 @@ def write(outdir: pathlib.Path) -> str:
     if not ids:
         return ""
     css = (DIR / "explainers.css").read_text(encoding="utf-8")
-    js = "\n".join((DIR / f).read_text(encoding="utf-8") for f in ["core.js"] + [f"{pid}.js" for pid in ids] + ["boot.js"])
+    js = "\n".join((DIR / f).read_text(encoding="utf-8") for f in ["core.js"] + [f"{pid}.js" for pid in ids] + ["peel.js", "boot.js"])
     (outdir / "explainers.css").write_text(css, encoding="utf-8")
     (outdir / "explainers.js").write_text(js, encoding="utf-8")
     v = hashlib.sha1((css + js).encode()).hexdigest()[:10]   # a new address when they change, so no stale copy is used
