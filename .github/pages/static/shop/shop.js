@@ -151,6 +151,7 @@
       ]);
       if (introApplies(p)) box.appendChild(el('p', { class: 'shop-intro', 'data-shop-intro': '', text: 'Launch price ' + p.introPrice + ' until ' + longDate(p.introEnds) + '.' }));
       if (p.trialDays) box.appendChild(el('p', { class: 'shop-trial', text: p.trialDays + '-day free trial: download the installer and run it without a code.' }));
+      box.appendChild(el('p', { class: 'shop-tax', text: 'Tax is added at checkout where it applies.' }));
       if (p.seats) box.appendChild(el('p', { text: 'One code authorises up to ' + p.seats + ' computers.' }));
       target.appendChild(box);
     });

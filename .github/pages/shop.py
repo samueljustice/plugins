@@ -75,7 +75,7 @@ def buy(pid: str, p: dict) -> str:
     return (f'<div class="shop-buy" data-shop-product="{e(pid)}">'
             f'<p class="shop-price"><span>{e(p.get("price", ""))}</span>'
             f'<button type="button" class="button shop-button" data-shop-buy>Buy</button></p>'
-            f'{intro}{trial}</div>')
+            f'{intro}{trial}<p class="shop-tax">Tax is added at checkout where it applies.</p></div>')
 
 
 # The shop's look on the homepage (its own variables: --paper is the text colour) and on a manual page
