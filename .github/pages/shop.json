@@ -1,6 +1,6 @@
 {
   "service": "https://c1m3raihii.execute-api.eu-west-2.amazonaws.com",
-  "footerLinks": false,
+  "footerLinks": true,
   "paddle": {
     "environment": "sandbox",
     "clientToken": "test_42613290bc32f3cfbdd9c70f967"
