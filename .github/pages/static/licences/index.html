@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Licences: Sammy J Plugins</title>
+<meta name="theme-color" content="#0f0e0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shop/site.css">
+<script src="licences.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <p class="label">Samuel Justice · audio plug-ins · <a href="../">Sammy J's Plugins</a></p>
+    <h1>Licences</h1>
+  </div>
+
+  <main>
+    <aside>
+      <p>A registration code can be authorised on a set number of computers at once. This page shows which computers a code is on, and lets you remove one you no longer use, so the code can go on another.</p>
+      <p>The code you type stays in this page while it is open. It is not saved anywhere.</p>
+    </aside>
+    <div class="prose">
+      <noscript><p class="message">This page needs JavaScript to reach the licence service.</p></noscript>
+
+      <section class="part" aria-labelledby="see">
+        <h2 id="see">See or remove authorised computers</h2>
+        <form id="code-form" novalidate>
+          <label for="code">Registration code</label>
+          <div class="field">
+            <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-hint code-status">
+            <button class="button fill" type="submit">Show computers</button>
+          </div>
+          <p class="hint" id="code-hint">It is in the email you got after buying: five groups of five letters and numbers.</p>
+          <p class="message" id="code-status" role="status" aria-live="polite"></p>
+        </form>
+        <div id="result" hidden>
+          <p class="count" id="count"></p>
+          <ul class="machines" id="machines"></ul>
+          <p class="hint">A computer you remove stops being authorised. To use the plug-in on it again, enter the code on it.</p>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="lost">
+        <h2 id="lost">Lost your code?</h2>
+        <p>Enter the email address you bought with. Every code bought with that address is sent to it again.</p>
+        <form id="recover-form" novalidate>
+          <label for="email">Email address</label>
+          <div class="field">
+            <input type="email" id="email" autocomplete="email" spellcheck="false" aria-describedby="recover-status">
+            <button class="button" type="submit">Send my codes</button>
+          </div>
+          <p class="message" id="recover-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <h3>Made by<br>Samuel Justice</h3>
+    <p class="small"><a href="../">Sammy J's Plugins</a><a href="../licences/">Licences</a><a href="../terms/">Terms</a><a href="../refunds/">Refunds</a><a href="../privacy/">Privacy</a></p>
+  </footer>
+</div>
+</body>
+</html>

@@ -19,6 +19,7 @@ import urllib.request
 
 import explainers
 import releases
+import shop
 
 rendered, out, repo = sys.argv[1:4]
 doc = pathlib.Path(rendered).read_text(encoding="utf-8")
@@ -96,6 +97,12 @@ for item in (html.unescape(_inside.group(1)).split("·") if _inside else []):
         VERSIONS[m.group(1)] = m.group(2)
 
 
+def shop_buy(name: str) -> str:
+    # A paid plug-in listed in shop.json: its price and Buy button under the links (nothing otherwise).
+    found = shop.by_name(name)
+    return "\n    " + shop.buy(*found) if found else ""
+
+
 def entry(number: int, name: str, body: str, group_wip: bool) -> str:
     wip = group_wip or "WORK_IN_PROGRESS" in body
     gallery = ""
@@ -148,7 +155,7 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
     {version_html}
     {tag}
     <p class="formats">{html.escape(formats)}</p>
-    <p class="links"><a href="#get">Get it</a>{links}</p>
+    <p class="links"><a href="#get">Get it</a>{links}</p>{shop_buy(name)}
   </header>
   <div class="body">{explainers.cover(name, hero)}
     <div class="prose">{''.join(prose)}</div>
@@ -269,6 +276,7 @@ wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria
 outdir = pathlib.Path(out)
 outdir.mkdir(parents=True, exist_ok=True)
 explainer_files = explainers.write(outdir)
+shop.copy_config(outdir)   # /shop/shop.json, read by the shop's script and the Licences page
 _families = {}
 for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts():
     _name = _f.split(":")[0]   # one request per family: the fullest set of weights asked for
@@ -457,7 +465,7 @@ page = f"""<!doctype html>
     footer h3 {{ margin-bottom: 18px; }}
   }}
 </style>
-{explainer_files}
+{explainer_files}{shop.head('', shop.HOME_CSS) if shop.LISTED else ''}
 </head>
 <body>
 <div class="wrap">
@@ -493,7 +501,7 @@ page = f"""<!doctype html>
     <h3>Made by<br>Samuel Justice</h3>
     <div>
       {fix_links(footer_html)}
-      <p class="small"><a href="https://github.com/{repo}">Source code, manuals and every release on GitHub</a></p>
+      <p class="small"><a href="https://github.com/{repo}">Source code, manuals and every release on GitHub</a>{shop.footer_links('', ' · ')}</p>
     </div>
   </footer>
 </div>
