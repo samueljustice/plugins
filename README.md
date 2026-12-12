@@ -63,7 +63,7 @@ The picture above the chain is an ink blot that forms out of cloud and moves wit
 </details>
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/roarschach/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/roarschach/)
 
 ## Swooshbuckler
 
@@ -96,7 +96,7 @@ There is more in it: a spectral morph between the two buses, a third bus called 
 </details>
 
 **App** (macOS, Windows) · **VST3** · **AU** · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/swooshbuckler/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/swooshbuckler/)
 
 ## Subbertone
 
@@ -122,7 +122,7 @@ Made mostly for cars and other engines: it follows the pitch of an engine, and a
 </details>
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/subbertone/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/subbertone/)
 
 ## Tonal Recall
 
@@ -149,7 +149,7 @@ It is an offline tool for Pro Tools AudioSuite, not a live effect. The VST3 and 
 </details>
 
 **AAX AudioSuite** (macOS, Windows) · **VST3** and **AU** for offline use in other hosts<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/tonalrecall/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/tonalrecall/)
 
 ## Pitch Flattener
 
@@ -176,7 +176,7 @@ It can hold the sound at the top of its pitch, the bottom, the middle, where it 
 </details>
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/pitchflattener/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/pitchflattener/)
 
 ## Reversinator
 
@@ -187,7 +187,7 @@ It can hold the sound at the top of its pitch, the bottom, the middle, where it 
 A real-time reverser. It recreates the three effects of Backwards Machine (Reverse Playback, Forward Backwards and Reverse Repeat), rebuilt from a study of the original's signal flow and checked against the original's own renders, which it matches at better than 0.999 correlation. What's different is a resizable window, a display that shows the read heads sweeping back along a road into the past, and no clicks when you change a setting.
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/reversinator/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/reversinator/)
 
 ## Sound Advice
 
@@ -200,7 +200,7 @@ Not an effect: a page of advice. Pick what you're working on (mixing, creatures,
 Audio passes straight through it, so it can sit on a mix bus, or run as an app on another screen.
 
 **App** (macOS, Windows) · **VST3** · **AU** · **AAX**<br>
-[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://samueljustice.github.io/plugins/soundadvice/)
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/soundadvice/)
 
 ## Toys
 
@@ -251,7 +251,7 @@ The tag prefixes are `swooshbuckler-v`, `soundadvice-v`, `subbertone-v`, `pitchf
 
 1. Bump the version (each project's CMakeLists, and where its workflow says so, its installer script).
 2. Say what's new in the plug-in's own docs: its `CHANGELOG.md`, the version history in its `README.md`, or its `RELEASE_NOTES.md` (which becomes the release text, so head it with the new version). Update its README's tour and screenshots for anything that looks or works differently.
-3. Update the plug-in's section on this page. This README is also the website, [samueljustice.github.io/plugins](https://samueljustice.github.io/plugins/), which the Pages workflow republishes whenever it changes.
+3. Update the plug-in's section on this page. This README is also the website, [sammyjplugins.com](https://sammyjplugins.com/), which the Pages workflow republishes whenever it changes.
 4. Run `bundle/check-release-docs.sh <id> <version>`. The Release docs workflow runs it again on the tag and fails (GitHub emails) if a step was missed.
 5. Push the tag, one tag per push (GitHub ignores pushes of more than three tags). Every update must be its own tagged release: installed copies find new versions by their plug-in's own tag (`<prefix>X.Y.Z`), not by the combined installer.
 6. Sign the AAX when the AAX signing run asks (iLok in the Mac, **Sign AAX**, then the PC); the combined installer then rebuilds.

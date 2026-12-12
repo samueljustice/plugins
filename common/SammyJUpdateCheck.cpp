@@ -10,7 +10,7 @@ namespace sammyj
 namespace
 {
     const char* const releasesUrl = "https://api.github.com/repos/samueljustice/plugins/releases?per_page=100";
-    const char* const homepageUrl = "https://samueljustice.github.io/plugins/";
+    const char* const homepageUrl = "https://sammyjplugins.com/";
     constexpr juce::int64 checkIntervalMs = 24 * 60 * 60 * 1000; // once a day per plug-in
     constexpr int timeoutMs = 5000;
 
