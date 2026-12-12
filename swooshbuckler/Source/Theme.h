@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "BinaryData.h"
 
+#include <array>
 #include <unordered_map>
 
 /**
@@ -623,24 +624,77 @@ namespace Theme
     {
         if (text.isEmpty() || box.getWidth() <= 0.0f || box.getHeight() <= 0.0f)
             return;
-        juce::Font used = font;
-        juce::TextLayout layout;
-        bool shrunk = false;
-        for (;;)
+        // Laying a paragraph out is costly, and a paragraph that is repainted many times a second (the sea's note
+        // on the water) is the same paragraph each time: the last few layouts are kept, by everything that shapes
+        // them. Message thread only, as all painting is; deleted with JUCE (DeletedAtShutdown), so it holds no
+        // font past it.
+        JUCE_ASSERT_MESSAGE_THREAD
+        struct Kept
         {
-            juce::AttributedString s;
-            s.setJustification(justification);
-            s.setWordWrap(juce::AttributedString::byWord);
-            s.append(text, used, colour);
-            layout.createLayout(s, box.getWidth());
-            if (layout.getHeight() <= box.getHeight() + 0.5f || used.getHeight() <= c_minFontHeight + 0.01f)
+            juce::String text;
+            juce::Font font { juce::FontOptions {} };
+            float width = 0.0f, height = 0.0f;
+            int justification = 0;
+            juce::uint32 argb = 0;
+            juce::TextLayout layout;
+            float usedHeight = 0.0f;
+            bool shrunk = false;
+        };
+        struct KeptLayouts final : public juce::DeletedAtShutdown
+        {
+            ~KeptLayouts() override { slot() = nullptr; }
+            static KeptLayouts*& slot()
+            {
+                static KeptLayouts* layouts = nullptr;
+                return layouts;
+            }
+            std::array<Kept, 16> kept;
+            size_t next = 0;
+        };
+        auto*& layouts = KeptLayouts::slot();
+        if (layouts == nullptr)
+            layouts = new KeptLayouts();
+        auto& kept = layouts->kept;
+        auto& next = layouts->next;
+        Kept* found = nullptr;
+        for (auto& k : kept)
+            if (k.width == box.getWidth() && k.height == box.getHeight() && k.justification == justification.getFlags()
+                && k.argb == colour.getARGB() && k.font == font && k.text == text)
+            {
+                found = &k;
                 break;
-            used = used.withHeight(juce::jmax(c_minFontHeight, used.getHeight() - 0.5f));
-            shrunk = true;
+            }
+        if (found == nullptr)
+        {
+            found = &kept[next];
+            next = (next + 1) % kept.size();
+            juce::Font used = font;
+            bool shrunk = false;
+            for (;;)
+            {
+                juce::AttributedString s;
+                s.setJustification(justification);
+                s.setWordWrap(juce::AttributedString::byWord);
+                s.append(text, used, colour);
+                found->layout.createLayout(s, box.getWidth());
+                if (found->layout.getHeight() <= box.getHeight() + 0.5f || used.getHeight() <= c_minFontHeight + 0.01f)
+                    break;
+                used = used.withHeight(juce::jmax(c_minFontHeight, used.getHeight() - 0.5f));
+                shrunk = true;
+            }
+            found->text = text;
+            found->font = font;
+            found->width = box.getWidth();
+            found->height = box.getHeight();
+            found->justification = justification.getFlags();
+            found->argb = colour.getARGB();
+            found->usedHeight = used.getHeight();
+            found->shrunk = shrunk;
         }
+        const auto& layout = found->layout;
         layout.draw(g, box);
         if (auto* probe = textProbe())
-            probe->textDrawn(g, text, box, box.withHeight(layout.getHeight()), used.getHeight(), Fit::Sentence, shrunk,
+            probe->textDrawn(g, text, box, box.withHeight(layout.getHeight()), found->usedHeight, Fit::Sentence, found->shrunk,
                              layout.getHeight() > box.getHeight() + 0.5f);
     }
     inline void fitLines(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> box, const juce::Font& font,

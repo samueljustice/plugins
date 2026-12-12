@@ -2916,7 +2916,7 @@ int main(int argc, char* argv[])
             rig.run(0.2);
         }
 
-        // The sea keeps time. Busy it steps on every frame, quiet it steps a third as often - but either way the
+        // The sea keeps time. Busy it steps 30 times a second, quiet 20 - but either way the
         // same number of frames must carry it the same distance, or the swell rolls fast whenever nothing plays.
         {
             proc.setPlaying(true);

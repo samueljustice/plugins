@@ -758,7 +758,7 @@ void MorphPad::updateTimer()
     if (needed && ! isTimerRunning())
     {
         m_lastTick = juce::Time::getMillisecondCounterHiRes();
-        startTimerHz(60);
+        startTimerHz(30); // the window's frame rate (it draws on the host's interface thread)
     }
     else if (! needed && isTimerRunning())
     {

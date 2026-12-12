@@ -152,7 +152,7 @@ private:
     // Wander state
     bool m_wander = false;
     float m_rotation = 0.0f;                 // radians: how far the shape has turned
-    static constexpr int c_trail = 40;
+    static constexpr int c_trail = 20; // one point a frame, 30 frames a second
     std::array<juce::Point<float>, c_trail> m_trail {};
     int m_trailCount = 0, m_trailHead = 0;
     double m_lastTick = 0.0;

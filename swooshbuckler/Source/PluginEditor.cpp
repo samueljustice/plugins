@@ -1327,13 +1327,20 @@ public:
             sum[bus] += engine.getRide(t);
             ++count[bus];
         }
+        // Once both lines have held still for the strip's whole width the picture is the same every frame, and is
+        // not painted again (the window is painted on the host's interface thread).
+        bool same = true;
         for (size_t bus = 0; bus < 2; ++bus)
         {
-            m_used[bus] = count[bus] > 0;
-            m_history[bus][static_cast<size_t>(m_head)] = count[bus] > 0 ? sum[bus] / static_cast<float>(count[bus]) : 0.0f;
+            const bool used = count[bus] > 0;
+            const float value = used ? sum[bus] / static_cast<float>(count[bus]) : 0.0f;
+            same = same && used == m_used[bus] && value == m_history[bus][static_cast<size_t>((m_head + c_points - 1) % c_points)];
+            m_used[bus] = used;
+            m_history[bus][static_cast<size_t>(m_head)] = value;
         }
+        m_samePushes = same ? m_samePushes + 1 : 0;
         m_head = (m_head + 1) % c_points;
-        if (Theme::isShownInWindow(*this))
+        if (m_samePushes <= c_points && Theme::isShownInWindow(*this))
             repaint();
     }
 
@@ -1343,6 +1350,7 @@ private:
     const Theme::Fonts& m_fonts;
     std::array<std::array<float, c_points>, 2> m_history;
     std::array<bool, 2> m_used { false, false };
+    int m_samePushes = 0;
     int m_head = 0;
     juce::Path m_path;
 };
@@ -2133,7 +2141,10 @@ SwooshbucklerAudioProcessorEditor::SwooshbucklerAudioProcessorEditor(Swooshbuckl
     }
    #endif
 
-    startTimerHz(60);
+    // The window's one frame clock. 30 a second: everything here is painted on the host's interface thread (a
+    // plug-in's window shares it with the host), so it is held to what the eye needs. The counts below that run
+    // something every few frames are counted at this rate.
+    startTimerHz(30);
 
     // Checks GitHub at most once a day in the background, silently; only an editor ever asks.
     if (checkForUpdates)
@@ -4300,8 +4311,15 @@ void SwooshbucklerAudioProcessorEditor::timerCallback()
     // the interface up in one step instead of running it in slow motion.
     const double frameNow = juce::Time::getMillisecondCounterHiRes() * 0.001;
     const float dt = m_frameTime > 0.0 ? juce::jlimit(0.0f, Motion::c_maxStep, static_cast<float>(frameNow - m_frameTime))
-                                       : 1.0f / 60.0f;
+                                       : 1.0f / 30.0f;
     m_frameTime = frameNow;
+    // A window that is hidden or in the Dock draws nothing, so nothing in it needs to move. A glide under way
+    // lands where it was heading first, so no parameter is left part-way with its host gesture open.
+    if (auto* peer = getPeer(); peer != nullptr && (! peer->isShowing() || ! isShowing()))
+    {
+        m_morph.finish();
+        return;
+    }
     // While a panel covers the window (Settings, Takes, Render Variations, About) nothing under it moves: what
     // shows through its dimming is a still picture, and nothing behind it repaints frame after frame. The panels
     // keep their own timers, the header still counts takes and a batch's progress, and a toast still rises and fades.
@@ -4336,9 +4354,9 @@ void SwooshbucklerAudioProcessorEditor::timerCallback()
             m_content.repaint(m_tremGroup);
         }
     }
-    if ((++m_morphSyncTick % 6) == 0)
+    if ((++m_morphSyncTick % 3) == 0)
         syncMorphPad();
-    if ((m_morphSyncTick & 1) == 0 && ! covered)
+    if (! covered)
         m_rideStrip->step();
     {
         // Ride Mode rests (hollow, still usable) while Auto Ride is off, or on Follow Master with no Master track.
@@ -4374,16 +4392,15 @@ void SwooshbucklerAudioProcessorEditor::timerCallback()
         if (moved)
             applyLayers();
         updateNotches();
-        if ((m_notchTick % 6) == 3)
+        if ((m_notchTick % 3) == 1)
             m_eqKey.refresh();
-        if (isEqPlateOpen() && (m_notchTick & 1) == 0)
+        if (isEqPlateOpen())
             m_eqPlate->refresh();
-        if ((m_notchTick & 1) == 0)
-            for (auto& plate : m_busPlates)
-                if (plate->isVisible())
-                    plate->refresh();
+        for (auto& plate : m_busPlates)
+            if (plate->isVisible())
+                plate->refresh();
         // A page shows or hides its Varispeed with the Swirl type: its cable follows.
-        if ((m_notchTick % 6) == 0)
+        if ((m_notchTick % 3) == 0)
             for (const auto& host : m_layers)
                 for (auto* target : host->wireTargets())
                     if (target != nullptr && target->isModulated() && target->isReachable() != static_cast<bool>(target->getProperties()["wasReachable"]))
@@ -4475,7 +4492,7 @@ void SwooshbucklerAudioProcessorEditor::timerCallback()
             m_variationsButton.setToggleState(rendering, juce::dontSendNotification);
         }
     }
-    if ((++m_slowTick % 30) == 0)
+    if ((++m_slowTick % 15) == 0)
         if (const auto error = m_processor.takeRecordingError(); error.isNotEmpty())
             toast("The tape couldn't write: " + error);
     if (m_followHost.getToggleState() != m_processor.getFollowHost())
@@ -4785,7 +4802,7 @@ void SwooshbucklerAudioProcessorEditor::rebuildWireTargets()
 
 void SwooshbucklerAudioProcessorEditor::updateNotches(bool force)
 {
-    if (! force && (++m_notchTick % 6) != 0)
+    if (! force && (++m_notchTick % 3) != 0)
         return;
     auto& state = m_processor.getState();
     auto choice = [&state](const char* id) { return juce::roundToInt(state.getRawParameterValue(id)->load()); };

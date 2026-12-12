@@ -1,5 +1,9 @@
 # Swooshbuckler changelog
 
+## Unreleased
+
+- **The window asks less of the host.** A plug-in's window is drawn on the same thread as the host's own screen, and with Swooshbuckler's window open some hosts slowed right down. The sea now draws 30 frames a second at most, where it had drawn up to 75 on a fast screen, and the window's other moving parts keep to the same 30. The track lanes, the modulation scopes and the ride strip no longer redraw while nothing in them is moving, and nothing in the window moves while it is in the Dock. The note on the water is no longer laid out again on every frame. The sound is unchanged.
+
 ## 2.4.0
 
 ### See what Filter and Swirl are doing

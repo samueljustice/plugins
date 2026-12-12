@@ -243,9 +243,14 @@ public:
 
     void push()
     {
-        m_history[static_cast<size_t>(m_head)] = m_owner.m_processor.getMods().getSourceValue(m_source);
+        // The scope scrolls; once the modulator has held one value for its whole width the picture is the same
+        // every frame, and is not painted again (the window is painted on the host's interface thread).
+        const float value = m_owner.m_processor.getMods().getSourceValue(m_source);
+        m_samePushes = value == m_history[static_cast<size_t>((m_head + c_history - 1) % c_history)] ? m_samePushes + 1 : 0;
+        m_history[static_cast<size_t>(m_head)] = value;
         m_head = (m_head + 1) % c_history;
-        repaint(m_scopeArea);
+        if (m_samePushes <= c_history)
+            repaint(m_scopeArea);
         const int wires = m_owner.m_processor.getMods().numRoutes(m_source);
         const int generation = m_owner.m_processor.getMods().generation();
         // The summary is written when the wiring changes, and looked at again twice a second (a wire can move
@@ -307,6 +312,7 @@ private:
     int m_generation = -1, m_summaryTick = 0;
     std::array<float, c_history> m_history {};
     int m_head = 0;
+    int m_samePushes = 0;
     int m_wires = -1;
     bool m_dragging = false;
 };

@@ -705,11 +705,44 @@ public:
     /** Called at the UI rate with this track's current gain (fader x ride x mute/solo). */
     void pushRide(float gain)
     {
+        // (How long the ride has held one value: once it has for the whole history, the line scrolling past is
+        // flat and the same picture every frame.)
+        m_samePushes = gain == m_history[static_cast<size_t>((m_historyHead + c_history - 1) % c_history)] ? m_samePushes + 1 : 0;
         m_history[static_cast<size_t>(m_historyHead)] = gain;
         m_historyHead = (m_historyHead + 1) % c_history;
         // The lane's colour stripe breathes with the ride, so the left edge of the track list reads as a row of
         // lanterns. It is only repainted when the drawn width or tone would actually change.
         m_stripe += (juce::jlimit(0.0f, 1.0f, gain) - m_stripe) * 0.35f;
+    }
+
+    /** Whether the live parts of the waveform (the ride scrolling past, the playheads, the start marker, the
+        sync line and its flash) would be drawn any differently from last time it was asked. A lane sitting still
+        is not repainted 30 times a second: the window is painted on the host's interface thread. */
+    bool liveChanged()
+    {
+        const bool resting = hasData() && m_owner.trackWaits(m_track);
+        std::array<double, 13> now {};
+        size_t i = 0;
+        now[i++] = m_samePushes >= c_history ? 0.0 : static_cast<double>(++m_liveFrame); // a moving ride: every frame
+        now[i++] = m_history[static_cast<size_t>((m_historyHead + c_history - 1) % c_history)];
+        now[i++] = resting ? 1.0 : 0.0;
+        for (int h = 0; h < 2; ++h)
+        {
+            const float pos = m_owner.m_hold.playheads[static_cast<size_t>(m_track)][static_cast<size_t>(h)].load();
+            now[i++] = pos < 0.0f || resting ? -1.0 : std::floor(xForFraction(pos));
+        }
+        now[i++] = xForFraction(m_owner.m_hold.getStart(m_track));
+        now[i++] = m_align;
+        now[i++] = m_align > 0.0f ? std::round(m_owner.m_beatFlash * 100.0f) : 0.0;
+        now[i++] = m_w0;
+        now[i++] = m_w1;
+        now[i++] = m_syncIndex;
+        now[i++] = m_syncCount;
+        now[i++] = m_align > 0.5f && m_owner.m_processor.getState().getRawParameterValue(ParamIDs::hitAim)->load() > 0.5f ? 1.0 : 0.0; // "Aimed" or "Synced"
+        if (now == m_liveShown)
+            return false;
+        m_liveShown = now;
+        return true;
     }
 
     /** Where the colour stripe is, and whether it has moved enough to be worth redrawing. */
@@ -780,6 +813,9 @@ private:
         m_w1 = juce::jmax(w0 + 1.0, w1);
     }
     int m_historyHead = 0;
+    int m_samePushes = 0;
+    juce::uint32 m_liveFrame = 0;
+    std::array<double, 13> m_liveShown {};
 
     void commitRename()
     {
@@ -1245,7 +1281,8 @@ void CargoHoldView::timerCallback()
     for (auto& lane : m_lanes)
         if (lane->isVisible())
         {
-            lane->repaint(lane->waveArea().withLeft(lane->waveArea().getX() - 14));
+            if (lane->liveChanged())
+                lane->repaint(lane->waveArea().withLeft(lane->waveArea().getX() - 14));
             if (lane->stripeMoved())
                 lane->repaint(lane->stripeArea());
         }

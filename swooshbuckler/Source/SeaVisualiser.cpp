@@ -181,15 +181,21 @@ void SeaVisualiser::analyse()
 
 void SeaVisualiser::step(float dt)
 {
-    // Under a panel that covers the window the sea holds still: a dimmed picture, not 60 repaints a second behind it.
+    // Under a panel that covers the window the sea holds still: a dimmed picture, not repaints behind it. Nor does
+    // it move while its window is hidden or in the Dock (the offline rigs have no window, and step).
     if (Theme::isCovered(*this))
         return;
-    // The sea keeps its own rate: 60 a second however fast the screen is, and after five seconds of quiet 20 a
-    // second - a big picture that costs little when there is nothing to show. The time between steps is gathered
-    // up and handed on whole, so the swell rolls at the same speed whichever rate it is running at.
+    if (auto* peer = getPeer(); peer != nullptr && (! peer->isShowing() || ! isShowing()))
+        return;
+    // The sea keeps its own rate: 30 a second however fast the screen is, and after five seconds of quiet 20 a
+    // second - a big picture that costs little when there is nothing to show. It is painted on the host's own
+    // interface thread (a plug-in's window shares it with the host's), so it is held to what the eye needs. The
+    // time between steps is gathered up and handed on whole, so the swell rolls at the same speed at any rate.
+    // The gate has a few milliseconds' slack: two frames of a 60 Hz screen add up to a thirtieth of a second
+    // give or take a rounding, and without it a hair short would wait for a third frame (20 a second, uneven).
     m_sinceStep += juce::jlimit(0.0f, 0.25f, dt);
     const float want = m_quietSeconds > 5.0f ? c_idleStepSeconds : c_stepSeconds;
-    if (m_sinceStep < want)
+    if (m_sinceStep < want - c_stepSlack)
         return;
     dt = m_sinceStep;
     m_sinceStep = 0.0f;

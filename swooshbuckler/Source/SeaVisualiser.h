@@ -64,8 +64,9 @@ private:
  * The sea's foot is a plate of its frame (setFootHeight): the window puts the room strip's controls on it.
  *
  * Drawn with juce::Graphics. One frame clock: a VBlankAttachment when the window is on a screen, a 60 Hz timer
- * when it is not (the offline rigs in tools/ and Tests/ step timerCallback() by hand). After five seconds of
- * quiet the sea steps at a third of the rate.
+ * when it is not (the offline rigs in tools/ and Tests/ step timerCallback() by hand). It steps 30 times a second
+ * at most, 20 after five seconds of quiet, and not at all while its window is hidden: it is painted on the host's
+ * interface thread, which a plug-in's window shares with the host.
  *
  * The sky (its gradient and the still stars) is kept in an image and redrawn only when the view changes shape;
  * everything that moves is painted over it.
@@ -151,10 +152,11 @@ public:
 private:
     static constexpr int c_bands = 80;
     static constexpr int c_rows = 34;
-    static constexpr int c_trail = 34;
+    static constexpr int c_trail = 17;      // points of a comet's trail, one a step (about half a second)
     static constexpr float c_rowsPerSecond = 12.0f; // how fast the waves roll away along the sea's lines (which stay put)
-    static constexpr float c_stepSeconds = 1.0f / 75.0f;  // never step more often than this, however fast the screen is
+    static constexpr float c_stepSeconds = 1.0f / 30.0f;  // never step more often than this, however fast the screen is
     static constexpr float c_idleStepSeconds = 1.0f / 20.0f; // and after five seconds of quiet, only this often
+    static constexpr float c_stepSlack = 0.004f;              // how early a step may come (a frame's rounding)
 
     struct P3 { float x, y, z; };
 
@@ -193,7 +195,7 @@ private:
     std::array<std::deque<P3>, 2> m_stowTrails;
     std::array<float, 2> m_stowEnv {}, m_stowFlash {}, m_stowLastX {};
     std::array<float, ParamIDs::numStowModes> m_stowShown {}; // its level, in the Mode it is in (the others fall away)
-    static constexpr int c_wakePoints = 64;
+    static constexpr int c_wakePoints = 32;
     struct WakePoint { float x = 0.0f, z = 0.0f, strength = 0.0f; };
     std::deque<WakePoint> m_wakeTrail;                         // where bus A's comet has been over the water (Wake)
     juce::Point<float> m_stowLabelAt;                          // where Stowaway's name goes (set as it is painted)
