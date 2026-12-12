@@ -4,7 +4,7 @@
 #   1. the plug-in's own docs to say what's in this version: <id>/CHANGELOG.md, a version history in
 #      <id>/README.md, or <id>/RELEASE_NOTES.md (any of them mentioning the version);
 #   2. <id>/RELEASE_NOTES.md, where there is one (it becomes the release text), headed with this version;
-#   3. a section for the plug-in on the landing page (README.md, which is also samueljustice.github.io/plugins).
+#   3. a section for the plug-in on the landing page (README.md, which is also sammyjplugins.com).
 # The "Get them all" block and download links are written by the installer workflow; nothing to do there.
 #
 #   bundle/check-release-docs.sh <id> <version>      e.g. bundle/check-release-docs.sh subbertone 1.3.3

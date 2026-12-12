@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds a manual page for each plug-in (samueljustice.github.io/plugins/<id>/) from its own README.
+"""Builds a manual page for each plug-in (sammyjplugins.com/<id>/) from its own README.
 
     manuals.py <out dir> <owner/repo>
 
@@ -40,12 +40,12 @@ if len(sys.argv) > 1 and sys.argv[1] == "--single":
     ap = argparse.ArgumentParser(prog="manuals.py --single")
     ap.add_argument("markdown"); ap.add_argument("out")
     ap.add_argument("--id", required=True); ap.add_argument("--name", required=True)
-    ap.add_argument("--home", default="https://samueljustice.github.io/plugins/")
+    ap.add_argument("--home", default="https://sammyjplugins.com/")
     ap.add_argument("--home-label", default="Sammy J's Plugins")
     ap.add_argument("--get", default=""); ap.add_argument("--get-label", default="Download")
     ap.add_argument("--note", default=""); ap.add_argument("--noindex", action="store_true")
     ap.add_argument("--maker", default="Samuel Justice")
-    ap.add_argument("--brand-home", default="https://samueljustice.github.io/plugins/")
+    ap.add_argument("--brand-home", default="https://sammyjplugins.com/")
     ap.add_argument("--brand-label", default="Sammy J's Plugins")
     ap.add_argument("--inline-pictures", action="store_true")
     SINGLE = ap.parse_args(sys.argv[2:])

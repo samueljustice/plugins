@@ -32,7 +32,7 @@ struct UpdateInfo
     juce::String latestVersion;   // "1.4.0"
     juce::String downloadUrl;     // the plug-in's own release page on GitHub (Download opens the homepage)
 
-    // Opens the Sammy J's Plugins homepage (https://samueljustice.github.io/plugins/) in the browser: what's
+    // Opens the Sammy J's Plugins homepage (https://sammyjplugins.com/) in the browser: what's
     // new in every plug-in, and the installer.
     void openDownloadPage() const;
 };
