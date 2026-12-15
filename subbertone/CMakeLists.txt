@@ -7,7 +7,7 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(Subbertone VERSION 1.4.1)
+project(Subbertone VERSION 1.5.0)
 
 # The copyright year is the year it was built, so it never goes stale.
 string(TIMESTAMP COPYRIGHT_YEAR "%Y")
@@ -93,6 +93,8 @@ target_sources(Subbertone
     Source/HarmonicStrip.cpp
     Source/LogoOutline.cpp
     Source/MasterProcessor.cpp
+    Source/WeldProcessor.cpp
+    Source/WeldStrip.cpp
     Source/SubharmonicEngine.cpp
     Source/WaveformVisualizer.cpp
     Source/AboutWindow.cpp

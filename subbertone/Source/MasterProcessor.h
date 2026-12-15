@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -58,6 +59,12 @@ public:
     };
 
     void prepare(double sampleRate, int maxChannels);   // allocate here only
+
+    /** The input reaches this stage after a fixed delay of `samples` that starts out silent (WELD's, in Subbertone).
+        Set before prepare(). The limiter's moving averages then start that far back in their laps, so that after each
+        prepare() or reset() the output is bit for bit the output of the undelayed input, delayed by `samples`. (Their
+        running sums are re-added once per lap, and the rounding depends on where in its lap a sample lands.) */
+    void setInputDelay(int samples) { m_inputDelay = std::max(0, samples); }
     void reset();
     void setParameters(const Parameters& p);            // called once per block from the audio thread
     void process(float* const* channels, int numChannels, int numSamples); // in place, any block size;
@@ -152,7 +159,7 @@ private:
         double sum = 1.0;
 
         void prepare(int lengthSamples);
-        void reset();
+        void reset(int delay = 0);   // delay: the lap starts that many samples early (setInputDelay())
         double push(double value);
     };
 
@@ -187,6 +194,7 @@ private:
     int m_numChannels = 0;
     int m_lookahead = 1;
     int m_latency = 1;
+    int m_inputDelay = 0;           // setInputDelay()
 
     // Halfband FIR (2x up and down share it): only the 2K off-centre taps are stored,
     // the centre tap is 0.5 and every other tap is zero.

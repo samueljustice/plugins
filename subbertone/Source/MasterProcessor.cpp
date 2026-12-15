@@ -269,10 +269,11 @@ void MasterProcessor::BoxFilter::prepare(int lengthSamples)
     reset();
 }
 
-void MasterProcessor::BoxFilter::reset()
+void MasterProcessor::BoxFilter::reset(int delay)
 {
+    // Silence (unity gain) fills the ring, so the sum is exact wherever the lap starts.
     std::fill(ring.begin(), ring.end(), 1.0);
-    position = 0;
+    position = (length - delay % length) % length;
     sum = static_cast<double>(length);
 }
 
@@ -418,8 +419,8 @@ void MasterProcessor::reset()
     m_inflateWarmup = 0;
 
     m_minimum.reset();
-    m_box1.reset();
-    m_box2.reset();
+    m_box1.reset(m_inputDelay);
+    m_box2.reset(m_inputDelay);
     m_releaseGain = 1.0;
 
     m_safetyClampCount.store(0, std::memory_order_relaxed);

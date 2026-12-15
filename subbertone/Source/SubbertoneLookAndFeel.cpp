@@ -435,6 +435,17 @@ juce::Slider::SliderLayout SubbertoneLookAndFeel::getSliderLayout(juce::Slider& 
     }
 
     auto bounds = slider.getLocalBounds();
+
+    if (slider.getTextBoxPosition() == juce::Slider::TextBoxRight)
+    {
+        // A compact knob (the WELD strip): the knob a square on the left, its value to the right in the lower half,
+        // under the name the strip puts above it.
+        layout.sliderBounds = bounds.removeFromLeft(bounds.getHeight());
+        bounds.removeFromLeft(2);
+        layout.textBoxBounds = bounds.withTop(bounds.getCentreY() - 1).withHeight(std::min(18, bounds.getHeight() / 2 + 1));
+        return layout;
+    }
+
     layout.textBoxBounds = bounds.removeFromBottom(18).withSizeKeepingCentre(std::min(bounds.getWidth(), 84), 18);
     bounds.removeFromBottom(2);
     layout.sliderBounds = bounds;
@@ -463,10 +474,19 @@ juce::Label* SubbertoneLookAndFeel::createSliderTextBox(juce::Slider& slider)
     {
         if (auto* editor = label->getCurrentTextEditor())
         {
-            editor->setJustification(juce::Justification::centred);
+            editor->setJustification(label->getJustificationType());
             editor->setIndents(2, 0);
         }
     };
+
+    if (slider.getTextBoxPosition() == juce::Slider::TextBoxRight)
+    {
+        // The compact knobs' values: left-aligned under their names, a little smaller, with a narrow border.
+        label->setFont(m_fonts.body(11.0f));
+        label->setJustificationType(juce::Justification::centredLeft);
+        label->setBorderSize({ 1, 1, 1, 1 });
+    }
+
     return label;
 }
 
@@ -527,8 +547,8 @@ juce::Font SubbertoneLookAndFeel::getLabelFont(juce::Label& label)
 {
     // Knob value boxes show values; every other editor label is a caption. A label whose code set one of the
     // theme's fonts keeps it (e.g. the About window's status line); JUCE's default label font never shows.
-    if (dynamic_cast<juce::Slider*>(label.getParentComponent()) != nullptr)
-        return m_fonts.body(12.0f);
+    if (auto* slider = dynamic_cast<juce::Slider*>(label.getParentComponent()))
+        return m_fonts.body(slider->getTextBoxPosition() == juce::Slider::TextBoxRight ? 11.0f : 12.0f);   // compact knobs: smaller
 
     if (dynamic_cast<juce::ComboBox*>(label.getParentComponent()) == nullptr)
     {

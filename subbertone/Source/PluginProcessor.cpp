@@ -113,6 +113,18 @@ SubbertoneAudioProcessor::SubbertoneAudioProcessor()
     m_phaseAlignParam       = m_parameters.getRawParameterValue("phaseAlign");
     m_subOctave2Param       = m_parameters.getRawParameterValue("subOctave2");
     m_subOctave3Param       = m_parameters.getRawParameterValue("subOctave3");
+    m_weldOnParam           = m_parameters.getRawParameterValue("weldOn");
+    m_weldAmountParam       = m_parameters.getRawParameterValue("weldAmount");
+    m_weldSplitParam        = m_parameters.getRawParameterValue("weldSplit");
+    m_weldCharacterParam    = m_parameters.getRawParameterValue("weldCharacter");
+    m_weldPushLowParam      = m_parameters.getRawParameterValue("weldPushLow");
+    m_weldPushHighParam     = m_parameters.getRawParameterValue("weldPushHigh");
+    m_weldLevelLowParam     = m_parameters.getRawParameterValue("weldLevelLow");
+    m_weldLevelHighParam    = m_parameters.getRawParameterValue("weldLevelHigh");
+    m_weldSlopeParam        = m_parameters.getRawParameterValue("weldSlope");
+    m_weldSqueezeParam      = m_parameters.getRawParameterValue("weldSqueeze");
+    m_weldHeatParam         = m_parameters.getRawParameterValue("weldHeat");
+    m_weldSubGlueParam      = m_parameters.getRawParameterValue("weldSubGlue");
 
     // What is learned is saved with the session, so a change to it (on whatever thread made it: the worker
     // publishes new regions) should make the host see the session as changed.
@@ -207,6 +219,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubbertoneAudioProcessor::cr
     // without them loads them at 0.
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("subOctave2", 4), "Sub Level (S2, 1/4)", Range(0.0f, 100.0f, 0.1f), 0.0f, percent()));
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("subOctave3", 4), "Sub Level (S3, 1/8)", Range(0.0f, 100.0f, 0.1f), 0.0f, percent()));
+
+    // WELD, the two-band saturator between OUTPUT and MASTER (WeldProcessor.h), appended after every earlier parameter.
+    // Off by default, and a state or preset without these loads with WELD off: the sound is then what it was, delayed by
+    // WELD's fixed delay, which is always reported with the rest of the latency. The TUNE set follows the four on the
+    // strip; everything else WeldProcessor has stays at its own default.
+    parameterLayout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("weldOn", 5), "WELD", false));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldAmount", 5), "WELD Amount", Range(0.0f, 100.0f, 0.1f), 35.0f, percent()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSplit", 5), "WELD Split", Range(40.0f, 8000.0f, 0.1f, 0.3f), 400.0f, hertz()));
+    parameterLayout.add(std::make_unique<Choice>(juce::ParameterID("weldCharacter", 5), "WELD Character", juce::StringArray { "FLARE", "WARM" }, 0));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushLow", 5), "WELD Push Low", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushHigh", 5), "WELD Push High", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelLow", 5), "WELD Level Low", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelHigh", 5), "WELD Level High", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
+    parameterLayout.add(std::make_unique<Choice>(juce::ParameterID("weldSlope", 5), "WELD Slope", juce::StringArray { "6 dB/oct", "12 dB/oct", "24 dB/oct" }, 1));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSqueeze", 5), "WELD Squeeze", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldHeat", 5), "WELD Heat", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSubGlue", 5), "WELD Sub Glue", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));
 
     return parameterLayout;
 }
@@ -525,11 +554,13 @@ void SubbertoneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
     m_subharmonicEngine.prepare(sampleRate);
 
     // The limiter's look-ahead delays the whole output by a fixed amount, whether
-    // or not it is switched on, so the reported latency never changes.
+    // or not it is switched on, and so does WELD's (on or off), so the reported latency never changes.
     const int numChannels = std::max(2, getTotalNumOutputChannels());
+    prepareWeld(sampleRate, numChannels);
     m_master.setParameters(readMasterParameters());
+    m_master.setInputDelay(m_weldLatency);   // so that with WELD off the output is the earlier one delayed, bit for bit
     m_master.prepare(sampleRate, numChannels);
-    setLatencySamples(m_master.getLatencySamples());
+    setLatencySamples(m_master.getLatencySamples() + m_weldLatency);
 
     // Bypass path: a delay of exactly the reported latency, per channel.
     m_dryDelayLength = std::max(0, getLatencySamples());
@@ -606,6 +637,268 @@ SubharmonicEngine::Parameters SubbertoneAudioProcessor::readEngineParameters() c
     return p;
 }
 
+int SubbertoneAudioProcessor::readWeldSlope() const
+{
+    const int index = juce::jlimit(0, 2, static_cast<int>(m_weldSlopeParam->load()));
+    return index == 0 ? 6 : (index == 1 ? 12 : 24);
+}
+
+WeldProcessor::Parameters SubbertoneAudioProcessor::readWeldParameters() const
+{
+    WeldProcessor::Parameters p;
+    p.amount        = static_cast<double>(m_weldAmountParam->load()) * 0.01;
+    p.splitHz       = static_cast<double>(m_weldSplitParam->load());
+    p.character     = m_weldCharacterParam->load() >= 0.5f ? WeldProcessor::Character::warm : WeldProcessor::Character::flare;
+    p.glowPushDb    = { static_cast<double>(m_weldPushLowParam->load()), static_cast<double>(m_weldPushHighParam->load()) };
+    p.levelDb       = { static_cast<double>(m_weldLevelLowParam->load()), static_cast<double>(m_weldLevelHighParam->load()) };
+    p.slope         = readWeldSlope();
+    p.squeeze       = static_cast<double>(m_weldSqueezeParam->load()) * 0.01;
+    p.heat          = static_cast<double>(m_weldHeatParam->load()) * 0.01;
+    p.subGlue       = static_cast<double>(m_weldSubGlueParam->load()) * 0.01;
+    return p;
+}
+
+void SubbertoneAudioProcessor::prepareWeld(double sampleRate, int numChannels)
+{
+    const auto parameters = readWeldParameters();
+
+    for (auto& weld : m_weld)
+    {
+        weld.prepare(sampleRate, numChannels, c_chunkSize);
+        weld.setParameters(parameters);
+    }
+
+    m_weldLatency = m_weld[0].getLatencySamples();
+
+    const auto channels = static_cast<size_t>(numChannels);
+    m_weldDelay.assign(channels, std::vector<float>(static_cast<size_t>(m_weldLatency), 0.0f));
+    m_weldPlain.assign(channels, std::vector<float>(c_chunkSize, 0.0f));
+    m_weldSource.assign(channels, std::vector<float>(c_chunkSize, 0.0f));
+    m_weldOther.assign(channels, std::vector<float>(c_chunkSize, 0.0f));
+    m_weldSub.assign(c_chunkSize, 0.0f);
+    m_weldPointers.assign(channels, nullptr);
+
+    const double rate = sampleRate > 0.0 ? sampleRate : 44100.0;
+    m_weldFadeStep = static_cast<float>(1.0 / std::max(1.0, c_weldFadeSeconds * rate));
+    m_weldSlopeFadeStep = static_cast<float>(1.0 / std::max(1.0, c_weldSlopeFadeSeconds * rate));
+
+    resetWeld();
+}
+
+void SubbertoneAudioProcessor::resetWeld()
+{
+    // Audio thread (or prepareToPlay): no allocation. Both processors start from rest, on today's values.
+    for (auto& weld : m_weld)
+        weld.reset();
+
+    for (auto& channel : m_weldDelay)
+        std::fill(channel.begin(), channel.end(), 0.0f);
+
+    m_weldDelayPosition = 0;
+    m_weldTarget = m_weldOnParam->load() >= 0.5f;
+    m_weldRunning = m_weldTarget;
+    m_weldFade = m_weldTarget ? 1.0f : 0.0f;
+    m_weldSlope = m_weldNextSlope = readWeldSlope();
+    m_weldSlopeFading = false;
+    m_weldSlopeFade = 0.0f;
+
+    for (auto& shaping : m_weldShaping)
+        shaping.store(0.0f, std::memory_order_relaxed);
+}
+
+void SubbertoneAudioProcessor::beginWeldBlock()
+{
+    m_weldTarget = m_weldOnParam->load() >= 0.5f;
+    const int slope = readWeldSlope();
+
+    if (m_weldTarget && ! m_weldRunning)
+    {
+        // Switched on from off: WELD starts from rest, with today's slope, and fades in over the plain path.
+        m_weld[static_cast<size_t>(m_weldActive)].reset();
+        m_weldSlope = slope;
+        m_weldRunning = true;
+    }
+
+    if (m_weldRunning && m_weldTarget && ! m_weldSlopeFading && slope != m_weldSlope)
+    {
+        // A new Slope starts in the other processor, from rest, and takes over over c_weldSlopeFadeSeconds. A Slope
+        // changed again meanwhile is picked up once this crossfade is done.
+        m_weld[static_cast<size_t>(1 - m_weldActive)].reset();
+        m_weldNextSlope = slope;
+        m_weldSlopeFading = true;
+        m_weldSlopeFade = 0.0f;
+    }
+
+    if (! m_weldRunning)
+        return;
+
+    auto parameters = readWeldParameters();
+    parameters.slope = m_weldSlope;
+    m_weld[static_cast<size_t>(m_weldActive)].setParameters(parameters);
+
+    if (m_weldSlopeFading)
+    {
+        parameters.slope = m_weldNextSlope;
+        m_weld[static_cast<size_t>(1 - m_weldActive)].setParameters(parameters);
+    }
+}
+
+void SubbertoneAudioProcessor::processWeld(juce::AudioBuffer<float>& buffer, int start, int numSamples, int numWeldChannels,
+                                           int numOutChannels)
+{
+    // The plain path, always fed, so it is warm whenever WELD is switched.
+    for (int ch = 0; ch < numOutChannels; ++ch)
+    {
+        const float* in = buffer.getReadPointer(ch, start);
+        float* out = m_weldPlain[static_cast<size_t>(ch)].data();
+
+        if (m_weldLatency == 0)
+        {
+            std::copy(in, in + numSamples, out);
+            continue;
+        }
+
+        float* ring = m_weldDelay[static_cast<size_t>(ch)].data();
+        int position = m_weldDelayPosition;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            out[i] = ring[position];
+            ring[position] = in[i];
+
+            if (++position == m_weldLatency)
+                position = 0;
+        }
+    }
+
+    if (m_weldLatency > 0)
+        m_weldDelayPosition = (m_weldDelayPosition + numSamples) % m_weldLatency;
+
+    if (! m_weldRunning)
+    {
+        // WELD off: the plain delay, bit for bit.
+        for (int ch = 0; ch < numOutChannels; ++ch)
+            std::copy_n(m_weldPlain[static_cast<size_t>(ch)].data(), numSamples, buffer.getWritePointer(ch, start));
+        return;
+    }
+
+    // WELD, in place on the input's share of the mix (m_weldSource, filled by the mix loop), with the generated sub's
+    // share given separately. During a Slope change the other processor runs on a copy of the same.
+    const auto active = static_cast<size_t>(m_weldActive);
+    const auto other = static_cast<size_t>(1 - m_weldActive);
+
+    if (m_weldSlopeFading)
+    {
+        for (int ch = 0; ch < numWeldChannels; ++ch)
+        {
+            std::copy_n(m_weldSource[static_cast<size_t>(ch)].data(), numSamples, m_weldOther[static_cast<size_t>(ch)].data());
+            m_weldPointers[static_cast<size_t>(ch)] = m_weldOther[static_cast<size_t>(ch)].data();
+        }
+
+        m_weld[other].process(m_weldPointers.data(), numWeldChannels, m_weldSub.data(), numSamples);
+    }
+
+    for (int ch = 0; ch < numWeldChannels; ++ch)
+        m_weldPointers[static_cast<size_t>(ch)] = m_weldSource[static_cast<size_t>(ch)].data();
+
+    m_weld[active].process(m_weldPointers.data(), numWeldChannels, m_weldSub.data(), numSamples);
+
+    if (m_weldSlopeFading)
+    {
+        float fade = m_weldSlopeFade;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            fade = std::min(1.0f, fade + m_weldSlopeFadeStep);
+            m_weldSlopeWeights[static_cast<size_t>(i)] = fade * fade * (3.0f - 2.0f * fade);
+        }
+
+        m_weldSlopeFade = fade;
+
+        for (int ch = 0; ch < numWeldChannels; ++ch)
+        {
+            float* a = m_weldSource[static_cast<size_t>(ch)].data();
+            const float* b = m_weldOther[static_cast<size_t>(ch)].data();
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float w = m_weldSlopeWeights[static_cast<size_t>(i)];
+                a[i] = w >= 1.0f ? b[i] : a[i] + w * (b[i] - a[i]);
+            }
+        }
+
+        if (fade >= 1.0f)
+        {
+            // The new slope has taken over.
+            m_weldActive = 1 - m_weldActive;
+            m_weldSlope = m_weldNextSlope;
+            m_weldSlopeFading = false;
+            m_weldSlopeFade = 0.0f;
+        }
+    }
+
+    // The switch: a crossfade between the plain path and WELD's output (smoothstep of a linear ramp).
+    const float target = m_weldTarget ? 1.0f : 0.0f;
+    const bool settled = juce::exactlyEqual(m_weldFade, target);
+
+    if (! settled)
+    {
+        float fade = m_weldFade;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            fade = target > fade ? std::min(target, fade + m_weldFadeStep) : std::max(target, fade - m_weldFadeStep);
+            m_weldWeights[static_cast<size_t>(i)] = fade * fade * (3.0f - 2.0f * fade);
+        }
+
+        m_weldFade = fade;
+    }
+
+    for (int ch = 0; ch < numOutChannels; ++ch)
+    {
+        float* out = buffer.getWritePointer(ch, start);
+        const float* plain = m_weldPlain[static_cast<size_t>(ch)].data();
+
+        if (ch >= numWeldChannels)
+        {
+            std::copy_n(plain, numSamples, out);   // a silent channel WELD does not run on
+            continue;
+        }
+
+        const float* weld = m_weldSource[static_cast<size_t>(ch)].data();
+
+        if (settled)
+        {
+            std::copy_n(target >= 1.0f ? weld : plain, numSamples, out);
+            continue;
+        }
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float w = m_weldWeights[static_cast<size_t>(i)];
+            out[i] = w >= 1.0f ? weld[i] : (w <= 0.0f ? plain[i] : plain[i] + w * (weld[i] - plain[i]));
+        }
+    }
+
+    if (! m_weldTarget && m_weldFade <= 0.0f)
+    {
+        // Faded out: WELD stops until it is switched on again.
+        m_weldRunning = false;
+        m_weldSlopeFading = false;
+        m_weldSlopeFade = 0.0f;
+    }
+}
+
+void SubbertoneAudioProcessor::endWeldBlock()
+{
+    double low = 0.0, high = 0.0, unused = 0.0;
+    m_weld[static_cast<size_t>(1 - m_weldActive)].takeShaping(unused, unused);
+    m_weld[static_cast<size_t>(m_weldActive)].takeShaping(low, high);
+    const double heard = m_weldRunning ? static_cast<double>(m_weldFade) : 0.0;
+    m_weldShaping[0].store(static_cast<float>(low * heard), std::memory_order_relaxed);
+    m_weldShaping[1].store(static_cast<float>(high * heard), std::memory_order_relaxed);
+}
+
 void SubbertoneAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused(midiMessages);
@@ -647,6 +940,7 @@ void SubbertoneAudioProcessor::handlePendingReset(bool bypassed)
     m_mixSmoothed.setCurrentAndTargetValue(m_mixParam->load() * 0.01f);
     m_outputGainSmoothed.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(m_outputGainParam->load()));
     m_bypassFade = bypassed ? 1.0f : 0.0f;
+    resetWeld();
 }
 
 void SubbertoneAudioProcessor::delayDry(const juce::AudioBuffer<float>& buffer, int start, int numSamples, int numInputs, int numChannels)
@@ -752,6 +1046,7 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
     m_master.setParameters(readMasterParameters());
     m_mixSmoothed.setTargetValue(m_mixParam->load() * 0.01f);
     m_outputGainSmoothed.setTargetValue(juce::Decibels::decibelsToGain(m_outputGainParam->load()));
+    beginWeldBlock();
 
     // LEARN: where this block lies on the host's timeline. Until Learn is first used the play head is read only
     // while an editor shows (to tell whether the host has a timeline at all), and no guide is ever given, so the
@@ -839,7 +1134,10 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
             m_learnAudio.addTrailPoint(m_subharmonicEngine.getDetector().getFrequency(), m_subharmonicEngine.getSubFrequency(),
                                        m_subharmonicEngine.isGuided());
 
-        // Mix: smoothers advance once per sample, shared by every channel.
+        // Mix: smoothers advance once per sample, shared by every channel. While WELD runs it also gets the input's
+        // share and the generated sub's share apart (the sub is mono, the same in every channel).
+        const bool weldRunning = m_weldRunning;
+
         for (int i = 0; i < n; ++i)
         {
             const float mix  = m_mixSmoothed.getNextValue();
@@ -851,13 +1149,35 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
                 float* data = buffer.getWritePointer(ch);
                 const float dry = data[start + i];
                 data[start + i] = gain * (dry * (1.0f - mix) + wet * mix);
+
+                if (weldRunning)
+                    m_weldSource[static_cast<size_t>(ch)][static_cast<size_t>(i)] = gain * (dry * (1.0f - mix));
             }
+
+            if (weldRunning)
+                m_weldSub[static_cast<size_t>(i)] = gain * (wet * mix);
         }
 
         pushVisualSamples(m_monoBuffer.data(), buffer.getReadPointer(0) + start, m_residualBuffer.data(), n);
 
+        // WELD runs on the channels that carry the mix: a mono input feeding a stereo output is heard on both.
+        int numWeldChannels = std::min(numChannels, numOutChannels);
+
         if (numInputs == 1 && numOutputs >= 2 && numBufferChannels >= 2)
+        {
             buffer.copyFrom(1, start, buffer, 0, start, n);
+
+            if (numOutChannels >= 2)
+            {
+                numWeldChannels = 2;
+
+                if (weldRunning)
+                    std::copy_n(m_weldSource[0].data(), n, m_weldSource[1].data());
+            }
+        }
+
+        // WELD, after OUTPUT and before MASTER: or, while it is off, a plain delay of the same length.
+        processWeld(buffer, start, n, numWeldChannels, numOutChannels);
 
         // MASTER: inflate + brickwall limiter on the final output (all channels, linked).
         for (int ch = 0; ch < numOutChannels; ++ch)
@@ -868,6 +1188,7 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
         applyBypassFade(buffer, start, n, numOutChannels, bypassTarget);
     }
 
+    endWeldBlock();
     m_gainReductionDb.store(m_master.getGainReductionDb(), std::memory_order_relaxed);
 
     m_currentFundamental.store(m_subharmonicEngine.getFundamental());

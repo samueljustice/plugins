@@ -18,6 +18,7 @@ namespace
     constexpr float c_minScale = 0.55f, c_maxScale = 1.4f, c_defaultScale = 0.8f;
 
     const juce::Identifier c_viewEditorScale { "viewEditorScale" };
+    const juce::Identifier c_viewWeldTune { "viewWeldTune" };   // WELD's TUNE open (absent: closed)
 
     juce::String formatHertz(double v)
     {
@@ -320,6 +321,14 @@ SubbertoneAudioProcessorEditor::SubbertoneAudioProcessorEditor(SubbertoneAudioPr
     if (const float gr = m_audioProcessor.getGainReductionDb(); std::isfinite(gr))
         m_lastGainReductionDb = gr;
 
+    // WELD, along the bottom, under the sections it sits between (after OUTPUT, before MASTER).
+    m_weldStrip = std::make_unique<WeldStrip>(m_audioProcessor.m_parameters, *m_fonts,
+                                              [this] { return m_audioProcessor.getViewOption(c_viewWeldTune, false); },
+                                              [this](bool open) { m_audioProcessor.setViewOption(c_viewWeldTune, open); });
+    m_weldStrip->onTuneChanged = [this] { layoutWeldStrip(); };
+    m_content.addAndMakeVisible(*m_weldStrip);
+    m_weldStrip->sendLookAndFeelChange();   // made before it had a parent: its knobs' value boxes are made again with ours
+
     m_aboutButton.setButtonText("?");
     m_aboutButton.setTooltip("About SammyJs Subbertone");
     m_aboutButton.onClick = [this] { showAboutWindow(); };
@@ -362,6 +371,7 @@ SubbertoneAudioProcessorEditor::~SubbertoneAudioProcessorEditor()
     m_learnButton.setGlow(nullptr);   // the glow goes before them
     m_learnPrompt.setGlow(nullptr);
     m_limiterButton.onStateChange = nullptr;
+    m_weldStrip->onTuneChanged = nullptr;
 
     // Nothing the editor opened may outlive it: the update check (stopped first, so its callback can't
     // run), the update popup, the About window (and its update check), any popup menu (it would keep
@@ -509,9 +519,19 @@ void SubbertoneAudioProcessorEditor::paint(juce::Graphics& g)
     g.fillAll(Theme::Colours::background);
 }
 
+void SubbertoneAudioProcessorEditor::layoutWeldStrip()
+{
+    // Under the sections, from the left margin; with TUNE open, across the editor to the right margin, level with MASTER.
+    const int top = c_mainHeight - c_margin + c_sectionGap;
+    const int full = c_baseWidth - 2 * c_margin;
+    const int width = m_weldStrip->isTuneOpen() ? full : std::min(WeldStrip::getWidthFor(false), full);
+    m_weldStrip->setBounds(c_margin, top, width, std::min(WeldStrip::c_height, c_baseHeight - c_margin - top));
+}
+
 void SubbertoneAudioProcessorEditor::layoutContent()
 {
-    auto bounds = m_content.getLocalBounds();
+    // Everything but WELD's strip is laid out in the top c_mainHeight, exactly as before the strip was added.
+    auto bounds = m_content.getLocalBounds().withHeight(c_mainHeight);
 
     auto header = bounds.removeFromTop(c_headerHeight).reduced(c_margin, 0);
     m_aboutButton.setBounds(header.removeFromRight(26).withSizeKeepingCentre(26, 26));
@@ -618,6 +638,7 @@ void SubbertoneAudioProcessorEditor::layoutContent()
         m_learnView->setBounds(m_waveformVisualizer.getBounds());
 
     m_learnGlow.setLayout(m_content.getLocalBounds());
+    layoutWeldStrip();
 
     // Header-row controls: filter mode selector, limiter switch (+ gain-reduction readout area).
     auto filterHeader = m_sections[2].bounds.withHeight(c_sectionHeaderHeight).reduced(8, 5);
@@ -794,6 +815,7 @@ void SubbertoneAudioProcessorEditor::timerCallback()
     m_waveformVisualizer.setSignalText(levelText, signalDb > threshold);
 
     updateLimiterReadout();
+    m_weldStrip->setShaping(m_audioProcessor.getWeldShaping(0), m_audioProcessor.getWeldShaping(1));
     updateLearn();
 }
 
