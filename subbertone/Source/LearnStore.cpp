@@ -1,5 +1,8 @@
 #include "LearnStore.h"
 
+#include "LearnSound.h"
+#include "SoundRegistry.h"
+
 #include <JuceHeader.h>
 
 #include <algorithm>
@@ -45,23 +48,34 @@ namespace subbertone::learn
         // Version 2 is the same without the learn order, and version 1 without the silence level as well. Both are
         // still read: their regions count as learned in timeline order, and version 1's get c_unknownSilenceDbfs, so
         // they play as they always did (their silent frames stay silent whatever the Threshold).
+        //
+        // Version 4 adds sounds learned without a timeline: flag 2 in a region's flags says it has an anchor, and after
+        // its prints come u64 sound id, u8 start rule, u32 learned at (Unix seconds), f32 sound start seconds,
+        // f32 scale, u32 codes, then the codes (the anchor track, 8-bit mu-law). Version 3 is still written, byte for
+        // byte as before, whenever no region has an anchor.
         constexpr std::uint8_t c_magic[4] { 'S', 'B', 'L', 'N' };
-        constexpr std::uint16_t c_formatVersion = 3;
+        constexpr std::uint16_t c_formatVersion = 4;
+        constexpr std::uint16_t c_timelineFormatVersion = 3;
         constexpr std::uint16_t c_oldestFormatVersion = 1;
         constexpr std::size_t c_headerBytes = 16;
         constexpr std::uint8_t c_regionUncertain = 1;
+        constexpr std::uint8_t c_regionHasAnchor = 2;
+        constexpr std::size_t c_anchorFixedBytes = 29;
         constexpr std::size_t c_fixedRegionBytes = 64;   // the fields before the candidates
         constexpr std::size_t c_candidateBytes = 12;
         constexpr std::size_t c_frameBytes = 5;          // flags, pitch (2), confidence, presence
         constexpr std::size_t c_printBytes = 8;
 
         // Every limit at its maximum gives a body of about 1.1 MB (64 regions; 10 minutes as ~120 000 frames and
-        // ~60 000 hops), so these caps leave room while bounding what a damaged state can make us allocate. Base64
-        // holds 3 bytes in 4 characters, and zlib may grow incompressible data slightly.
-        constexpr std::size_t c_maxPayloadBytes = std::size_t { 2 } << 20;
+        // ~60 000 hops), plus 1.8 MB of anchor codes when all of it was learned by sound: about 2.9 MB. These caps leave
+        // room while bounding what a damaged state can make us allocate. Base64 holds 3 bytes in 4 characters, and
+        // zlib may grow incompressible data slightly.
+        constexpr std::size_t c_maxPayloadBytes = std::size_t { 4 } << 20;
         constexpr std::size_t c_maxTextBytes = std::size_t { 4 } << 20;
         constexpr std::uint32_t c_maxFramesPerRegion = 12100;   // a guard before allocating; findProblem() is exact
         constexpr std::uint32_t c_maxRegionId = 0x7fffffff;
+        const std::uint32_t c_maxCodesPerRegion = static_cast<std::uint32_t>(std::ceil(c_maxRegionSeconds * c_trackRate)) + 2;
+        const std::uint64_t c_maxCodesInAll = static_cast<std::uint64_t>(std::ceil(c_maxLearnedSeconds * c_trackRate)) + 2 * c_maxRegions;
 
         // Pitch in quarter cents above 10 Hz: 0.125 cent at most from the analysed value, 16 bits up to 128 kHz.
         constexpr double c_logTenHz = 2.302585092994045684;                  // ln 10
@@ -218,6 +232,7 @@ namespace subbertone::learn
             std::uint16_t u16() noexcept { return static_cast<std::uint16_t>(get(2)); }
             std::uint32_t u32() noexcept { return static_cast<std::uint32_t>(get(4)); }
             std::int64_t i64() noexcept { return static_cast<std::int64_t>(get(8)); }
+            std::uint64_t u64() noexcept { return get(8); }
             float f32() noexcept { return std::bit_cast<float>(u32()); }
             double f64() noexcept { return std::bit_cast<double>(get(8)); }
 
@@ -245,7 +260,7 @@ namespace subbertone::learn
 
         //==============================================================================
         // `learnRank`: the region's place in the order the regions were learned (0 = first).
-        void writeRegion(ByteWriter& out, const Region& region, std::uint32_t learnRank)
+        void writeRegion(ByteWriter& out, const Region& region, std::uint32_t learnRank, std::uint16_t version)
         {
             const auto numFrames = region.frames.size();
 
@@ -258,7 +273,8 @@ namespace subbertone::learn
             out.u8(static_cast<std::uint8_t>(region.candidates.size()));
             out.u8(static_cast<std::uint8_t>(region.requested));
             out.u8(static_cast<std::uint8_t>(region.used));
-            out.u8(region.uncertain ? c_regionUncertain : std::uint8_t { 0 });
+            out.u8(static_cast<std::uint8_t>((region.uncertain ? c_regionUncertain : 0)
+                                             | (version >= 4 && region.anchor != nullptr ? c_regionHasAnchor : 0)));
             out.f32(region.lineRatio);
             out.f32(region.gapFillSeconds);
             out.f64(region.alignmentSeconds);
@@ -325,6 +341,20 @@ namespace subbertone::learn
                     previousBand = print.band[band];
                 }
             }
+
+            if (version >= 4 && region.anchor != nullptr)
+            {
+                const auto& anchor = *region.anchor;
+                out.u64(anchor.soundId);
+                out.u8(anchor.startRule);
+                out.u32(anchor.learnedAt);
+                out.f32(anchor.soundStartSeconds);
+                out.f32(anchor.scale);
+                out.u32(static_cast<std::uint32_t>(anchor.codes.size()));
+
+                for (const auto code : anchor.codes)
+                    out.u8(code);
+            }
         }
 
         // One region of a body in format `version`, without an id, or nothing if anything about it is off. Its place in
@@ -359,7 +389,7 @@ namespace subbertone::learn
                 || numFrames == 0 || numFrames > c_maxFramesPerRegion || numCandidates > c_maxCandidates
                 || requested > static_cast<std::uint8_t>(Method::Tonal)
                 || (used != static_cast<std::uint8_t>(Method::Engine) && used != static_cast<std::uint8_t>(Method::Tonal))
-                || (flags & ~c_regionUncertain) != 0)
+                || (flags & ~(version >= 4 ? (c_regionUncertain | c_regionHasAnchor) : c_regionUncertain)) != 0)
                 return std::nullopt;
 
             if (in.remaining() < numCandidates * c_candidateBytes + numFrames * c_frameBytes + numHops * c_printBytes)
@@ -438,6 +468,32 @@ namespace subbertone::learn
                     band[b] = (band[b] + bands[b][i]) & 0xff;
                     print.band[b] = static_cast<std::uint8_t>(band[b]);
                 }
+            }
+
+            if ((flags & c_regionHasAnchor) != 0)
+            {
+                auto anchor = std::make_shared<SoundAnchor>();
+                anchor->soundId = in.u64();
+                anchor->startRule = in.u8();
+                anchor->learnedAt = in.u32();
+                anchor->soundStartSeconds = in.f32();
+                anchor->scale = in.f32();
+                const std::uint32_t numCodes = in.u32();
+
+                // Checked against the limits and what is left before anything is allocated.
+                if (! in.ok() || numCodes > c_maxCodesPerRegion || numCodes > in.remaining())
+                    return std::nullopt;
+
+                const std::uint8_t* codes = in.take(numCodes);
+
+                if (! in.ok())
+                    return std::nullopt;
+
+                anchor->codes.assign(codes, codes + numCodes);
+                decodeAnchor(*anchor);   // before it is published: the audio thread reads the decoded track
+
+                // Instances given the same sound share one track.
+                region.anchor = SoundRegistry::instance().intern(std::move(anchor));
             }
 
             canonicalise(region);
@@ -812,6 +868,36 @@ namespace subbertone::learn
         if (! (region.silenceDbfs >= c_minSilenceDbfs && region.silenceDbfs <= c_maxSilenceDbfs))
             return "silence level out of range";
 
+        if (region.anchor != nullptr)
+        {
+            const auto& anchor = *region.anchor;
+
+            if (anchor.soundId == 0)
+                return "sound without an id";
+
+            if (region.firstHop < c_soundFirstHop || region.firstHop >= c_soundFirstHop + c_soundSlotHops * c_maxRegions
+                || region.firstHop + region.numHops() > c_soundFirstHop + c_soundSlotHops * (1 + (region.firstHop - c_soundFirstHop) / c_soundSlotHops))
+                return "sound not on a slot of its own";
+
+            if (std::abs(static_cast<double>(anchor.codes.size()) - std::ceil(region.durationSeconds() * c_trackRate)) > 2.0)
+                return "anchor length does not fit the region";
+
+            if (anchor.track.size() != anchor.codes.size() + static_cast<std::size_t>(SoundAnchor::c_anchorPadding))
+                return "anchor not decoded";
+
+            if (! (std::isfinite(anchor.scale) && anchor.scale > 0.0f && anchor.scale <= 1.0e4f))
+                return "anchor scale out of range";
+
+            if (! (anchor.soundStartSeconds >= 0.0f && static_cast<double>(anchor.soundStartSeconds) < region.durationSeconds()))
+                return "sound start outside the region";
+
+            if (anchor.startRule > 1)
+                return "unknown start rule";
+
+            if (region.alignmentSeconds != 0.0)
+                return "a sound is never aligned";
+        }
+
         return nullptr;
     }
 
@@ -847,6 +933,15 @@ namespace subbertone::learn
         if (! fitsLimits(regions))
             return "more learned than an instance holds";
 
+        std::uint64_t codes = 0;
+
+        for (const auto& region : regions)
+            if (region->anchor != nullptr)
+                codes += region->anchor->codes.size();
+
+        if (codes > c_maxCodesInAll)
+            return "more sounds than an instance holds";
+
         return nullptr;
     }
 
@@ -854,10 +949,22 @@ namespace subbertone::learn
     std::vector<std::uint8_t> encodeRegions(const RegionList& regions)
     {
         std::size_t expected = c_headerBytes + 4;
+        bool anyAnchor = false;
 
         for (const auto& region : regions)
+        {
             expected += c_fixedRegionBytes + region->candidates.size() * c_candidateBytes
                       + region->frames.size() * c_frameBytes + region->prints.size() * c_printBytes;
+
+            if (region->anchor != nullptr)
+            {
+                expected += c_anchorFixedBytes + region->anchor->codes.size();
+                anyAnchor = true;
+            }
+        }
+
+        // Without a sound learned by sound, exactly what 1.4 wrote.
+        const std::uint16_t version = anyAnchor ? c_formatVersion : c_timelineFormatVersion;
 
         // Each region's place in the order they were learned, which a load numbers them by.
         std::vector<std::size_t> learned(regions.size());
@@ -878,7 +985,7 @@ namespace subbertone::learn
         body.u32(static_cast<std::uint32_t>(regions.size()));
 
         for (std::size_t i = 0; i < regions.size(); ++i)
-            writeRegion(body, *regions[i], learnRanks[i]);
+            writeRegion(body, *regions[i], learnRanks[i], version);
 
         const std::size_t bodyBytes = blob.size() - c_headerBytes;
         std::vector<std::uint8_t> header;
@@ -887,7 +994,7 @@ namespace subbertone::learn
         for (const auto byte : c_magic)
             headerOut.u8(byte);
 
-        headerOut.u16(c_formatVersion);
+        headerOut.u16(version);
         headerOut.u16(0);
         headerOut.u32(static_cast<std::uint32_t>(bodyBytes));
         headerOut.u32(crc32(blob.data() + c_headerBytes, bodyBytes));
@@ -1001,7 +1108,106 @@ namespace subbertone::learn
         return m_owner;
     }
 
-    LearnStore::AddResult LearnStore::add(Region region, std::optional<std::uint64_t> epoch)
+    std::int64_t LearnStore::allocateSoundSlot(std::uint64_t excludeSlots) const
+    {
+        const std::lock_guard<std::mutex> lock(m_lock);
+        std::uint64_t used = excludeSlots;
+        static_assert(c_maxRegions <= 64, "one bit per slot");
+
+        const auto mark = [&used](const RegionList& regions)
+        {
+            for (const auto& region : regions)
+                if (region->firstHop >= c_soundFirstHop)
+                {
+                    const auto k = (region->firstHop - c_soundFirstHop) / c_soundSlotHops;
+
+                    if (k >= 0 && k < c_maxRegions)
+                        used |= std::uint64_t { 1 } << k;
+                }
+        };
+
+        mark(m_owner->regions);
+        mark(m_forgotten);   // UNDO brings a forgotten sound back to its own slot
+
+        for (std::int64_t k = 0; k < c_maxRegions; ++k)
+            if ((used & (std::uint64_t { 1 } << k)) == 0)
+                return c_soundFirstHop + k * c_soundSlotHops;
+
+        // Every slot taken (64 sounds and UNDO's): the oldest sound's, which learning this one forgets.
+        const Region* oldest = nullptr;
+
+        for (const auto& region : m_owner->regions)
+            if (region->isBySound() && (oldest == nullptr || region->learnedBefore(*oldest)))
+                oldest = region.get();
+
+        return oldest != nullptr ? c_soundFirstHop + (oldest->firstHop - c_soundFirstHop) / c_soundSlotHops * c_soundSlotHops
+                                 : c_soundFirstHop;
+    }
+
+    int LearnStore::addSounds(const std::vector<std::shared_ptr<const Region>>& sounds)
+    {
+        int added = 0;
+
+        {
+            const std::lock_guard<std::mutex> lock(m_lock);
+            RegionList regions = m_owner->regions;
+
+            for (const auto& sound : sounds)
+            {
+                if (sound == nullptr || sound->anchor == nullptr || m_owner->findSound(sound->anchor->soundId) != nullptr)
+                    continue;
+
+                Region copy = *sound;
+                copy.id = m_nextId++;
+                copy.learnOrder = copy.id;
+                copy.live = std::make_shared<RegionLive>();
+
+                // Learned in another instance, maybe on a slot taken here: moved to a free one by whole slots, which
+                // moves nothing within it.
+                const auto slotOf = [](const Region& r) { return (r.firstHop - c_soundFirstHop) / c_soundSlotHops; };
+                const auto taken = [&regions, &slotOf](std::int64_t k)
+                {
+                    return std::any_of(regions.begin(), regions.end(), [&](const auto& r) { return r->isBySound() && slotOf(*r) == k; });
+                };
+
+                if (taken(slotOf(copy)))
+                {
+                    std::int64_t k = 0;
+
+                    while (k < c_maxRegions && taken(k))
+                        ++k;
+
+                    if (k >= c_maxRegions)
+                        continue;
+
+                    const std::int64_t shift = (k - slotOf(copy)) * c_soundSlotHops;
+                    copy.firstHop += shift;
+                    copy.firstFrameSeconds += static_cast<double>(shift * copy.hopSamples) / copy.learnedRate;
+                }
+
+                RegionList with = regions;
+                with.push_back(std::make_shared<const Region>(std::move(copy)));
+                sortByStart(with);
+
+                if (findProblem(with) != nullptr)
+                    continue;
+
+                regions = std::move(with);
+                ++added;
+            }
+
+            if (added == 0)
+                return 0;
+
+            publishLocked(std::move(regions), m_owner->follow, true);
+        }
+
+        notifyChange();
+        return added;
+    }
+
+    LearnStore::AddResult LearnStore::add(Region region, std::optional<std::uint64_t> epoch,
+                                          const std::vector<std::uint32_t>& replaceIds)
     {
         AddResult result;
         region.live = std::make_shared<RegionLive>();   // a new region starts with its own playback status
@@ -1029,6 +1235,13 @@ namespace subbertone::learn
 
             for (const auto& old : m_owner->regions)
             {
+                // A sound learned again replaces what it was learned as before.
+                if (std::find(replaceIds.begin(), replaceIds.end(), old->id) != replaceIds.end())
+                {
+                    ++result.replaced;
+                    continue;
+                }
+
                 if (! overlap(*old, region))
                 {
                     regions.push_back(old);

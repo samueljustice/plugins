@@ -6,6 +6,7 @@
 #include "PitchDetector.h"
 #include "PresetManager.h"
 #include "MasterProcessor.h"
+#include "WeldProcessor.h"
 #include "LearnAudio.h"
 #include "LearnStore.h"
 #include "LearnWorker.h"
@@ -78,6 +79,16 @@ public:
     juce::var getViewValue(const juce::Identifier& option, const juce::var& defaultValue) const;
     void setViewValue(const juce::Identifier& option, const juce::var& value);
 
+    /** WELD: how much the band (0 low, 1 high) is being shaped right now, as the level of what WELD adds against the
+        band's own level (0 = nothing; 0 while WELD is off). Any thread, for the editor's meters. */
+    float getWeldShaping(int band) const
+    {
+        return (band == 0 || band == 1) ? m_weldShaping[static_cast<size_t>(band)].load(std::memory_order_relaxed) : 0.0f;
+    }
+
+    /** WELD's fixed delay at the current rate (part of getLatencySamples(), WELD on or off). */
+    int getWeldLatencySamples() const { return m_weldLatency; }
+
     /** Master limiter gain reduction in dB (<= 0), for the editor's meter. */
     float getGainReductionDb() const { return m_gainReductionDb.load(std::memory_order_relaxed); }
 
@@ -116,6 +127,19 @@ public:
         any block has said (a plug-in host nearly always has one). Any thread. */
     bool hasHostTimeline() const;
     bool isStandaloneApp() const { return wrapperType == wrapperType_Standalone; }
+
+    /** Whether LEARN learns sounds here (no usable host timeline: AudioSuite, the standalone app, a sound library's
+        rack, or a host that has not played yet) rather than passages of the timeline. Any thread. */
+    bool learnsBySound() const;
+    /** Not yet known: a host that looks like a stopped DAW and has not played (LEARN speaks of both ways). */
+    bool mayLearnEitherWay() const;
+
+    /** The host's offline flag: counted, so learning by sound sees each render start and end as a run of its own. */
+    void setNonRealtime(bool isNonRealtime) noexcept override;
+
+    /** Tests: behave as in Pro Tools' AudioSuite (set before prepareToPlay), and the listener (its clock). */
+    void setAudioSuiteForTesting(bool audioSuite) { m_audioSuiteForTesting = audioSuite ? 1 : 0; }
+    subbertone::learn::SoundListener& getSoundListenerForTesting() { return m_soundListener; }
 
     /** While an editor shows, the play head is read on every block for hasHostTimeline(), even before Learn is used
         (reading it changes nothing in the sound). */
@@ -182,6 +206,44 @@ private:
     bool m_wasBypassed = false;
     bool m_snapBypassFade = true;                 // first block after prepareToPlay: no fade
 
+    // WELD: the two-band saturator between OUTPUT and MASTER. Its fixed delay is always in the path and always
+    // reported: while WELD is off the signal goes through a plain delay of the same length, bit for bit, so switching
+    // it never changes timing. Switching crossfades between the plain delay and WELD's output; WELD itself only runs
+    // while it is on or fading out. There are two processors only so that a Slope change can crossfade too: the
+    // new slope starts in the other one, which takes over.
+    WeldProcessor::Parameters readWeldParameters() const;
+    int readWeldSlope() const;
+    void prepareWeld(double sampleRate, int numChannels);
+    void resetWeld();
+    void beginWeldBlock();
+    void processWeld(juce::AudioBuffer<float>& buffer, int start, int numSamples, int numWeldChannels, int numOutChannels);
+    void endWeldBlock();
+
+    static constexpr double c_weldFadeSeconds = 0.020;
+    static constexpr double c_weldSlopeFadeSeconds = 0.030;
+    std::array<WeldProcessor, 2> m_weld;
+    int m_weldActive = 0;                         // the processor heard (the other runs only during a Slope change)
+    int m_weldLatency = 0;
+    bool m_weldRunning = false;                   // the active processor runs: WELD on, or fading out
+    bool m_weldSlopeFading = false;               // the other processor is fading in with m_weldNextSlope
+    int m_weldSlope = 12;                         // the active processor's slope
+    int m_weldNextSlope = 12;
+    float m_weldFade = 0.0f;                      // 0 = the plain delay, 1 = WELD's output
+    float m_weldFadeStep = 1.0f;
+    float m_weldSlopeFade = 0.0f;                 // 0 = the active processor, 1 = the other
+    float m_weldSlopeFadeStep = 1.0f;
+    bool m_weldTarget = false;                    // WELD's switch, read at the start of each block
+    std::vector<std::vector<float>> m_weldDelay;  // per channel, m_weldLatency long: the plain path
+    int m_weldDelayPosition = 0;
+    std::vector<std::vector<float>> m_weldPlain;  // per channel, c_chunkSize: the plain path's output for this chunk
+    std::vector<std::vector<float>> m_weldSource; // per channel, c_chunkSize: the input's share of the mix
+    std::vector<std::vector<float>> m_weldOther;  // per channel, c_chunkSize: the other processor's output
+    std::vector<float> m_weldSub;                 // c_chunkSize: the generated sub's share of the mix (mono)
+    std::vector<float*> m_weldPointers;
+    std::array<float, c_chunkSize> m_weldWeights {};
+    std::array<float, c_chunkSize> m_weldSlopeWeights {};
+    std::array<std::atomic<float>, 2> m_weldShaping {};
+
     // AudioProcessor::reset() may come from any thread (AU Reset on the main thread while
     // rendering, VST3 setProcessing(false)); it only counts the request, and the audio thread
     // acts on new requests at the start of the next block.
@@ -214,6 +276,18 @@ private:
     std::atomic<float>* m_phaseAlignParam = nullptr;
     std::atomic<float>* m_subOctave2Param = nullptr;
     std::atomic<float>* m_subOctave3Param = nullptr;
+    std::atomic<float>* m_weldOnParam = nullptr;
+    std::atomic<float>* m_weldAmountParam = nullptr;
+    std::atomic<float>* m_weldSplitParam = nullptr;
+    std::atomic<float>* m_weldCharacterParam = nullptr;
+    std::atomic<float>* m_weldPushLowParam = nullptr;
+    std::atomic<float>* m_weldPushHighParam = nullptr;
+    std::atomic<float>* m_weldLevelLowParam = nullptr;
+    std::atomic<float>* m_weldLevelHighParam = nullptr;
+    std::atomic<float>* m_weldSlopeParam = nullptr;
+    std::atomic<float>* m_weldSqueezeParam = nullptr;
+    std::atomic<float>* m_weldHeatParam = nullptr;
+    std::atomic<float>* m_weldSubGlueParam = nullptr;
 
     // Live per-harmonic activity (0..1) for the harmonic strip, written once per block.
     std::array<std::atomic<float>, 17> m_harmonicActivity {};
@@ -253,7 +327,11 @@ private:
                                                    // timeline, 1 a timeline (see isUsableTimeline())
     std::atomic<bool> m_inAudioSuite { false };    // Pro Tools' AudioSuite: no timeline to learn on
     bool m_hostHasPlayed = false;                  // audio thread: the host has said it plays at least once
+    std::atomic<bool> m_hostPlayedSeen { false };  // ... the same, for other threads
+    std::atomic<std::uint32_t> m_offlineEdges { 0 };   // setNonRealtime() calls
+    int m_audioSuiteForTesting = -1;
     bool m_haveHostTime = false;                   // audio thread: the last block read had a position ...
     std::int64_t m_nextHostTime = 0;               // ... and this is where the next one continues it
-    subbertone::learn::Learner m_learner { m_learnStore, m_learnAudio };
+    subbertone::learn::SoundListener m_soundListener;   // learning by sound (before the learner, which points to it)
+    subbertone::learn::Learner m_learner { m_learnStore, m_learnAudio, &m_soundListener };
 };

@@ -437,6 +437,20 @@ namespace subbertone::learn
 
     void LearnAudio::prepare(double sampleRate)
     {
+        // The worker may be ending a stalled capture right now (completeStalledCapture(), under the block gate): wait for
+        // it, then hold the gate while the capture is touched here. The audio thread is stopped while the host prepares.
+        // (Bounded, in case a block left the gate taken: the old behaviour then.)
+        bool gateHeld = false;
+
+        for (int attempt = 0; attempt < 20000 && ! gateHeld; ++attempt)
+        {
+            int free = 0;
+            gateHeld = m_blockGate.compare_exchange_strong(free, 2, std::memory_order_acq_rel);
+
+            if (! gateHeld)
+                std::this_thread::yield();
+        }
+
         const bool usable = sampleRate >= c_minSampleRate && sampleRate <= c_maxSampleRate;
         const double rate = usable ? sampleRate : 0.0;
         const bool changed = ! same(rate, m_rate);
@@ -486,6 +500,9 @@ namespace subbertone::learn
 
         resetTimeline();
         publishCaptureStatus();
+
+        if (gateHeld)
+            m_blockGate.store(0, std::memory_order_release);
     }
 
     bool LearnAudio::ensureListening()
@@ -607,14 +624,18 @@ namespace subbertone::learn
         m_blockValid = false;
         m_numRuns = 0;
         m_followedThisBlock = false;
-        m_snapshot = nullptr;
         m_res = m_resources.load(std::memory_order_acquire);
 
         // Learn has never been used: nothing to do, nothing to cost.
         if (m_res == nullptr || m_rate <= 0.0 || numSamples <= 0)
             return;
 
-        m_snapshot = m_store.beginAudioRead();
+        // The worker may be ending a capture the host stopped feeding (completeStalledCapture()): then this one block
+        // is heard as if Learn were idle, and nothing of the capture is touched. The worker never waits for it.
+        if (! takeGate())
+            return;
+
+        pin();
 
         if (m_snapshot->revision != m_snapshotRevision)
         {
@@ -1352,6 +1373,49 @@ namespace subbertone::learn
         m_completedGeneration = m_generation;
     }
 
+    void LearnAudio::discardCapture() noexcept
+    {
+        if (! takeGate() || m_capture == nullptr)
+            return;
+
+        restartCapture();
+
+        // What the dropped capture's blocks said of the timeline is forgotten with it: the listener may start the
+        // next capture in this very block, at the same slot (the sound played again right after a gap), and that is
+        // a new pass, not a jump back within the old one (which, heard twice, would count as a loop).
+        m_haveLast = false;
+        m_lastValid = false;
+        m_lastPlaying = false;
+        m_lastJumped = false;
+        m_lastHasPpq = false;
+        m_splitPending = false;
+        publishCaptureStatus();
+    }
+
+    bool LearnAudio::completeStalledCapture() noexcept
+    {
+        int free = 0;
+
+        if (! m_blockGate.compare_exchange_strong(free, 2, std::memory_order_acq_rel))
+            return false;   // a block is under way after all: the capture goes on
+
+        if (m_capture != nullptr)
+        {
+            // The last block the host delivered is still waiting for the block after it (the one-block commit lag):
+            // no block follows, so it is kept here, on the same terms as a block that does not continue it. Without
+            // it a selection the host stops at the end of would be learned a block short.
+            if (m_pendingAny && m_lastCommitSafe)
+                commitPending();
+
+            closeSegment();
+            checkCaptureComplete(true);
+            publishCaptureStatus();
+        }
+
+        m_blockGate.store(0, std::memory_order_release);
+        return true;
+    }
+
     void LearnAudio::publishCaptureStatus() noexcept
     {
         float coverage = -1.0f;
@@ -1494,6 +1558,15 @@ namespace subbertone::learn
 
     void LearnAudio::endBlock(bool engineGuided) noexcept
     {
+        // Only a gate this block took is given back: never the worker's.
+        if (m_gateTaken)
+        {
+            m_gateTaken = false;
+            m_blockGate.store(0, std::memory_order_release);
+        }
+
+        m_gateTried = false;
+
         if (m_snapshot == nullptr)
             return;
 

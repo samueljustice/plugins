@@ -6,7 +6,7 @@
 /**
  * Shared look for Subbertone: one palette and one font family (Azeret Mono,
  * embedded). Colours are tied to meaning: teal = input/detection,
- * rose = harmonics/drive, violet = filter, mint = overtones, amber = sub/output, silver = master. Knobs, traces
+ * rose = harmonics/drive, violet = filter, mint = overtones, amber = sub/output, coral = WELD, silver = master. Knobs, traces
  * and labels share these so the UI reads at a glance.
  */
 namespace Theme
@@ -29,6 +29,7 @@ namespace Theme
         inline const juce::Colour overtones   { 0xff6fd6b4 }; // mint
         inline const juce::Colour master      { 0xffc9cdd8 }; // silver
         inline const juce::Colour output      { 0xffffb54d }; // amber
+        inline const juce::Colour weld        { 0xffff7f50 }; // coral: WELD, between OUTPUT and MASTER
 
         inline const juce::Colour good        { 0xff7fd49b };
         inline const juce::Colour bad         { 0xffe5686b };

@@ -1,9 +1,15 @@
 #include "LearnWorker.h"
 
+#include "DiagnosticLog.h"
+#include "SoundMatcher.h"
+#include "SoundRegistry.h"
+
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <limits>
 #include <new>
+#include <random>
 
 namespace subbertone::learn
 {
@@ -32,6 +38,59 @@ namespace subbertone::learn
         bool same(double a, double b) noexcept
         {
             return ! (a < b) && ! (b < a);
+        }
+
+        constexpr double c_stallMs = 500.0;            // a capture by sound whose blocks stopped this long ends
+        constexpr double c_learnedShownMs = 4000.0;    // LEARNED n S shows this long
+
+        std::uint64_t newSoundId()
+        {
+            static std::mutex lock;
+            static std::mt19937_64 random { std::random_device {}() ^ static_cast<std::uint64_t>(std::time(nullptr)) };
+            const std::lock_guard<std::mutex> guard(lock);
+            std::uint64_t id = 0;
+
+            while (id == 0)
+                id = random();
+
+            return id;
+        }
+
+        // The slots of captures by sound still in flight (captured, being analysed): a new capture must not share one.
+        std::uint64_t slotOf(const CaptureBuffer& buffer) noexcept
+        {
+            for (int i = 0; i < buffer.numSegments; ++i)
+            {
+                const auto hop = floorDiv(buffer.segments[static_cast<std::size_t>(i)].start, buffer.hopSamples);
+
+                if (hop >= c_soundFirstHop - c_soundSlotHops)
+                {
+                    const auto k = std::max<std::int64_t>(0, floorDiv(hop - c_soundFirstHop + c_soundSlotHops / 2, c_soundSlotHops));
+
+                    if (k < c_maxRegions)
+                        return std::uint64_t { 1 } << k;
+                }
+            }
+
+            return 0;
+        }
+
+        bool isSoundCapture(const CaptureBuffer& buffer) noexcept
+        {
+            return slotOf(buffer) != 0;
+        }
+
+        // The sound ids of these regions (all regions with a sound if `ids` is empty).
+        std::vector<std::uint64_t> soundsOf(const Snapshot& snapshot, const std::vector<std::uint32_t>& ids)
+        {
+            std::vector<std::uint64_t> sounds;
+
+            for (const auto& region : snapshot.regions)
+                if (region->anchor != nullptr
+                    && (ids.empty() || std::find(ids.begin(), ids.end(), region->id) != ids.end()))
+                    sounds.push_back(region->anchor->soundId);
+
+            return sounds;
         }
 
         offline::Method toOffline(Method method) noexcept
@@ -375,9 +434,10 @@ namespace subbertone::learn
     }
 
     //==============================================================================
-    Learner::Learner(LearnStore& store, LearnAudio& audio)
+    Learner::Learner(LearnStore& store, LearnAudio& audio, SoundListener* sound)
         : m_store(store),
-          m_audio(audio)
+          m_audio(audio),
+          m_sound(sound)
     {
         m_worker->addClient(*this);
     }
@@ -386,6 +446,14 @@ namespace subbertone::learn
     {
         // Nothing of this instance's may run once its buffers and store are gone.
         m_worker->removeClient(*this);
+
+        // Its sounds stay findable a while (a transfer instance made right after this one went).
+        for (const auto& region : m_store.getSnapshot()->regions)
+            if (region->anchor != nullptr)
+                SoundRegistry::instance().letGo(region->anchor);
+
+        if (m_logRetained)
+            DiagnosticLog::instance().release();
     }
 
     void Learner::prepare()
@@ -397,6 +465,27 @@ namespace subbertone::learn
 
         if (! m_store.getSnapshot()->empty())
             m_audio.ensureListening();
+
+        if (m_sound != nullptr)
+        {
+            // AudioSuite: a new instance with nothing learned by sound takes over the sounds learned in this
+            // Pro Tools session's earlier AudioSuite instances.
+            if (m_audioSuite.load() && ! m_adopted && ! m_store.getSnapshot()->hasSounds())
+            {
+                m_adopted = true;
+
+                if (m_store.addSounds(SoundRegistry::instance().audioSuiteSounds()) > 0)
+                    m_audio.ensureListening();
+            }
+
+            if (! m_store.getSnapshot()->empty())
+            {
+                m_sound->ensurePort();
+                retainLogLocked();
+            }
+
+            refreshSoundLocked();
+        }
 
         if (m_armWhenPrepared)
         {
@@ -434,7 +523,18 @@ namespace subbertone::learn
         m_retainedBuffer = nullptr;
 
         if (! m_store.getSnapshot()->empty())
+        {
             m_audio.ensureListening();
+
+            if (m_sound != nullptr)
+            {
+                m_sound->ensurePort();
+                retainLogLocked();
+            }
+        }
+
+        if (m_sound != nullptr)
+            refreshSoundLocked();
     }
 
     //==============================================================================
@@ -461,6 +561,25 @@ namespace subbertone::learn
         }
 
         m_armWhenPrepared = false;
+
+        // Learning by sound: a virtual slot for the capture (where the listener has no timeline to give it one).
+        if (m_sound != nullptr)
+        {
+            std::uint64_t inFlight = 0;
+
+            for (const auto& buffer : m_buffers)
+            {
+                const int state = buffer != nullptr ? buffer->state.load(std::memory_order_acquire) : CaptureBuffer::free;
+
+                if (state == CaptureBuffer::captured || state == CaptureBuffer::analysing)
+                    inFlight |= slotOf(*buffer);
+            }
+
+            m_sound->ensurePort();
+            retainLogLocked();
+            m_sound->clearTooShort();
+            m_sound->setCaptureSlot(m_store.allocateSoundSlot(inFlight));
+        }
 
         // A capture already under way only changes its method.
         const auto generation = m_audio.getRequestGeneration();
@@ -614,6 +733,9 @@ namespace subbertone::learn
 
     void Learner::stopLocked(bool keepForResume)
     {
+        if (m_sound != nullptr)
+            m_sound->clearTooShort();   // a sound too short is news only while LEARN waits for it again
+
         m_armWhenPrepared = false;
         m_resumeWhenReleased = false;
         Interrupted interrupted = Interrupted::nothing;
@@ -711,15 +833,25 @@ namespace subbertone::learn
         stopLocked(false);
         m_outcome = Status::Outcome::none;
         m_failure = Status::Failure::none;
+
+        // AudioSuite: what is forgotten here is not taken over by the next AudioSuite instance either (UNDO holds it
+        // again).
+        if (m_audioSuite.load())
+            SoundRegistry::instance().releaseAudioSuite(soundsOf(*m_store.getSnapshot(), {}));
+
         return m_store.clear();   // the epoch moves on: whatever was still being learned is refused
     }
 
     bool Learner::forgetRegion(std::uint32_t id)
     {
         const std::lock_guard<std::mutex> lock(m_lock);   // as forgetAll(): the Learner's lock, then the store's
+        const auto sounds = soundsOf(*m_store.getSnapshot(), { id });
 
         if (! m_store.forget(id))
             return false;
+
+        if (m_audioSuite.load())
+            SoundRegistry::instance().releaseAudioSuite(sounds);
 
         // What an earlier try to learn found is no news after a forget: the prompt offers its UNDO instead.
         m_outcome = Status::Outcome::none;
@@ -734,7 +866,16 @@ namespace subbertone::learn
 
     bool Learner::undoForget()
     {
-        return m_store.undo();
+        if (! m_store.undo())
+            return false;
+
+        // AudioSuite: what came back is held for later instances again.
+        if (m_audioSuite.load())
+            for (const auto& region : m_store.getSnapshot()->regions)
+                if (region->anchor != nullptr)
+                    SoundRegistry::instance().holdAudioSuite(region);
+
+        return true;
     }
 
     void Learner::setFollow(bool follow)
@@ -848,6 +989,10 @@ namespace subbertone::learn
 
                 if (const auto* record = findRecordLocked(buffer->generation))
                 {
+                    // A render waits for the analysis of a sound (it should follow what was just heard).
+                    if (m_sound != nullptr && isSoundCapture(*buffer))
+                        m_sound->setAnalysisPending(true);
+
                     try
                     {
                         postAnalysisLocked(*buffer, *record, static_cast<float>(c_defaultGapFillSeconds));
@@ -912,6 +1057,8 @@ namespace subbertone::learn
             }
         }
 
+        pollSoundLocked();
+
         // Memory of replaced snapshots and of what UNDO no longer offers, also while no editor is open.
         const double now = juce::Time::getMillisecondCounterHiRes();
 
@@ -927,16 +1074,24 @@ namespace subbertone::learn
         auto outcome = Status::Outcome::failed;
         auto failure = Status::Failure::none;
         std::uint32_t id = 0;
+        bool bySound = false;
+        float learnedSeconds = 0.0f;
+        std::uint64_t soundId = 0;
 
         try
         {
             AssembledCapture assembled;
+            SoundListener::CaptureInfo info;
 
             if (job.cancel.load())
             {
                 failure = Status::Failure::cancelled;   // stopped while it waited its turn: only the hand-back below
             }
             else if (! assembleCapture(buffer, assembled))
+            {
+                failure = Status::Failure::nothingPitched;
+            }
+            else if ((bySound = assembled.firstHop >= c_soundFirstHop - c_soundSlotHops) && ! prepareSoundRegion(buffer, assembled, info))
             {
                 failure = Status::Failure::nothingPitched;
             }
@@ -969,7 +1124,37 @@ namespace subbertone::learn
                     else
                     {
                         const bool uncertain = region.uncertain;
-                        const auto result = m_store.add(std::move(region), record.epoch);
+                        std::vector<std::uint32_t> replaceIds;
+
+                        std::vector<std::uint64_t> replacedSounds;
+
+                        if (bySound)
+                        {
+                            finishSoundRegion(region, assembled, buffer, info, replaceIds);
+                            learnedSeconds = static_cast<float>(region.durationSeconds());
+                            soundId = region.anchor->soundId;
+                            if (! replaceIds.empty())
+                                replacedSounds = soundsOf(*m_store.getSnapshot(), replaceIds);
+                        }
+
+                        const auto result = m_store.add(std::move(region), record.epoch, replaceIds);
+
+                        if (bySound && result.id != 0)
+                        {
+                            SoundRegistry::instance().hint(soundId);
+
+                            if (m_audioSuite.load())
+                            {
+                                // The sound learned again replaces the old one for later AudioSuite instances too.
+                                if (! replacedSounds.empty())
+                                    SoundRegistry::instance().releaseAudioSuite(replacedSounds);
+
+                                if (const auto snapshot = m_store.getSnapshot(); const Region* added = snapshot->findId(result.id))
+                                    for (const auto& r : snapshot->regions)
+                                        if (r.get() == added)
+                                            SoundRegistry::instance().holdAudioSuite(r);
+                            }
+                        }
 
                         if (result.id == 0)
                         {
@@ -1018,6 +1203,25 @@ namespace subbertone::learn
         {
             m_retainedBuffer = &buffer;
             m_retainedRegion = id;
+        }
+
+        if (bySound && m_sound != nullptr)
+        {
+            // What it expects now (the sound just learned), then the render waiting for this may go on.
+            refreshSoundLocked();
+
+            if (id != 0)
+            {
+                m_learnedShownSeconds = learnedSeconds;
+                m_learnedShownUntilMs = juce::Time::getMillisecondCounterHiRes() + c_learnedShownMs;
+
+                if (DiagnosticLog::instance().isActive())
+                    DiagnosticLog::instance().post(0, ThreadKind::Other, "analysed sound %08llx: %.2f s learned, region %u",
+                                                   static_cast<unsigned long long>(soundId >> 32), static_cast<double>(learnedSeconds),
+                                                   static_cast<unsigned>(id));
+            }
+
+            m_sound->setAnalysisPending(false);
         }
 
         if (m_analysisJob.get() == &job)
@@ -1183,7 +1387,289 @@ namespace subbertone::learn
             status.partlyInvalid = status.regionFallbackSeconds >= 0.2;
         }
 
+        if (m_sound != nullptr)
+        {
+            const auto sound = m_sound->getStatus();
+            status.bySound = sound.soundWay;
+            status.audioSuite = m_audioSuite.load();
+            status.soundMatched = sound.guidedSound != 0;
+            status.soundPlaying = sound.guidedSound;
+            status.soundSearching = sound.searching;
+            status.selectionSeconds = sound.capturing ? sound.selectionSeconds : 0.0f;
+            status.waitingForStart = status.activity == Status::Activity::armed && sound.waitingForStart;
+            status.audioSounding = status.waitingForStart && sound.audioSounding;
+            status.renderedBeforeLearn = sound.renderedBeforeLearn;
+
+            if (status.bySound && status.activity == Status::Activity::capturing)
+            {
+                status.heardSeconds = sound.captureSeconds;
+                status.progress = sound.selectionSeconds > 0.0f ? std::clamp(sound.captureSeconds / sound.selectionSeconds, 0.0f, 1.0f) : -1.0f;
+            }
+
+            if (status.bySound && status.activity == Status::Activity::armed && (sound.tooShort || sound.interrupted)
+                && status.outcome == Status::Outcome::none)
+            {
+                status.outcome = Status::Outcome::failed;
+                status.failure = sound.interrupted ? Status::Failure::soundInterrupted : Status::Failure::soundTooShort;
+            }
+
+            const std::lock_guard<std::mutex> lock(m_lock);
+
+            if (juce::Time::getMillisecondCounterHiRes() < m_learnedShownUntilMs)
+                status.learnedSecondsShown = m_learnedShownSeconds;
+        }
+
         return status;
+    }
+
+    //==============================================================================
+    void Learner::refreshSoundLocked()
+    {
+        if (m_sound == nullptr)
+            return;
+
+        const auto snapshot = m_store.getSnapshot();
+        m_soundRevision = snapshot->revision;
+        m_sound->setSnapshot(snapshot);
+
+        // What to expect at a sound's start: of the sounds held here, the one heard from its start most recently in
+        // this process (or learned most recently). A sound only a state names is found by search instead.
+        std::vector<std::uint64_t> ids;
+
+        for (const auto& region : snapshot->regions)
+            if (region->anchor != nullptr)
+                ids.push_back(region->anchor->soundId);
+
+        Expectation expectation;
+
+        if (const Region* region = snapshot->findSound(SoundRegistry::instance().newestHinted(ids)))
+        {
+            const auto& anchor = *region->anchor;
+            expectation.valid = true;
+            expectation.rule = anchor.startRule;
+            expectation.startV = region->startSeconds() + (anchor.startRule == 0 ? static_cast<double>(anchor.soundStartSeconds) : 0.0);
+            expectation.soundId = anchor.soundId;
+        }
+
+        m_sound->setExpectation(expectation);
+    }
+
+    void Learner::retainLogLocked()
+    {
+        if (! m_logRetained)
+        {
+            m_logRetained = true;
+            DiagnosticLog::instance().retain();
+        }
+    }
+
+    void Learner::pollSoundLocked()
+    {
+        if (m_sound == nullptr)
+            return;
+
+        if (m_store.getRevision() != m_soundRevision)
+            refreshSoundLocked();
+
+        // Hints from the runs that ended: a sound heard from its start is expected again; one predicted and never
+        // heard in that run is not.
+        std::uint32_t serial = 0;
+        std::uint64_t top = 0;
+        std::uint64_t unmatched = 0;
+        m_sound->getRunOutcome(serial, top, unmatched);
+
+        if (serial != m_outcomeSerial)
+        {
+            m_outcomeSerial = serial;
+
+            if (top != 0)
+                SoundRegistry::instance().hint(top);
+
+            if (unmatched != 0 && unmatched != top)
+                SoundRegistry::instance().clearHint(unmatched);
+
+            if (top != 0 || unmatched != 0)
+                refreshSoundLocked();
+        }
+
+        // A capture whose blocks stopped coming (the host stopped calling at the end of an audition): end it here, as
+        // a stop would. The audio thread is not running then; the block gate makes sure.
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        const auto count = m_sound->getBlockCount();
+
+        if (count != m_blockCount)
+        {
+            m_blockCount = count;
+            m_blockCountSinceMs = now;
+        }
+        else if (m_sound->isCapturing() && now - m_blockCountSinceMs >= c_stallMs)
+        {
+            if (m_audio.completeStalledCapture())
+            {
+                // Under a second heard: LearnAudio kept nothing and waits for playback again (the sound was too short).
+                const auto capture = m_audio.getCaptureStatus();
+                m_sound->captureStalled(m_audio.isCaptureRequested() && capture.completedGeneration != m_audio.getRequestGeneration());
+                m_blockCountSinceMs = now + 1.0e9;   // once
+            }
+        }
+
+        // An analysis flagged for a render to wait on, that will not come (the capture was too short after all): let
+        // go once nothing has been captured or analysed for a while (the flag is raised a moment before the capture
+        // is handed over).
+        const bool inFlight = m_analysisJob != nullptr || std::any_of(m_buffers.begin(), m_buffers.end(), [](const auto& buffer)
+            {
+                return buffer != nullptr && buffer->state.load(std::memory_order_acquire) == CaptureBuffer::captured;
+            });
+
+        if (inFlight || ! m_sound->isAnalysisPending())
+            m_pendingIdleSinceMs = -1.0;
+        else if (m_pendingIdleSinceMs < 0.0)
+            m_pendingIdleSinceMs = now;
+        else if (now - m_pendingIdleSinceMs >= 250.0)
+        {
+            m_sound->setAnalysisPending(false);
+        }
+
+        // The diagnostic log: only instances that learn by sound write to it (it is retained once LEARN is used, so the
+        // first moments of a transfer are logged too; a timeline instance posts nothing).
+        if (! m_logAnnounced && m_sound->isSoundWay())
+        {
+            m_logAnnounced = true;
+            DiagnosticLog::instance().post(0, ThreadKind::Other, "instance: Subbertone %s, %s, %d regions learned (%d by sound)",
+                     JucePlugin_VersionString, m_audioSuite.load() ? "AudioSuite" : "no host timeline",
+                     static_cast<int>(m_store.getSnapshot()->regions.size()),
+                     static_cast<int>(std::count_if(m_store.getSnapshot()->regions.begin(), m_store.getSnapshot()->regions.end(),
+                                                    [](const auto& r) { return r->anchor != nullptr; })));
+        }
+    }
+
+    bool Learner::prepareSoundRegion(const CaptureBuffer& buffer, AssembledCapture& assembled, SoundListener::CaptureInfo& info)
+    {
+        info = m_sound != nullptr ? m_sound->getLastCapture() : SoundListener::CaptureInfo {};
+        const int hop = buffer.hopSamples;
+        const int decimation = buffer.decimation;
+        const double rate = buffer.sampleRate;
+        const std::int64_t firstHop = assembled.firstHop;
+        std::int64_t startHop = firstHop;
+        std::int64_t endHop = firstHop + static_cast<std::int64_t>(assembled.prints.size());
+
+        if (info.rule == 1)
+        {
+            // An AudioSuite selection: the selection is the sound, silence included. From the slot's start, its length.
+            startHop = std::max(firstHop, floorDiv(static_cast<std::int64_t>(std::llround(info.startV * rate)), hop));
+
+            if (info.selectionSeconds > 0.0)
+                endHop = std::min(endHop, startHop + static_cast<std::int64_t>(std::ceil(info.selectionSeconds * rate / hop - 1.0e-9)));
+        }
+        else
+        {
+            // From 50 ms before the first audible sample to 50 ms after the last: audible 12 dB above the stream's floor
+            // before the sound (at least -70 dBFS), as the listener measured it when the capture began.
+            const auto& audio = assembled.audio;
+            const auto amp = static_cast<float>(std::pow(10.0, std::max(-70.0, static_cast<double>(info.floorDb) + 12.0) / 20.0));
+            std::int64_t first = -1;
+            std::int64_t last = -1;
+
+            for (std::size_t i = 0; i < audio.size(); ++i)
+            {
+                if (std::abs(audio[i]) > amp)
+                {
+                    if (first < 0)
+                        first = static_cast<std::int64_t>(i);
+
+                    last = static_cast<std::int64_t>(i);
+                }
+            }
+
+            if (first < 0)
+                return false;
+
+            // The end only where it went quiet: a sound the host stopped feeding is kept to where it stopped (its own
+            // quietest stretch may be its tail).
+            const auto margin = static_cast<std::int64_t>(std::llround(0.05 * rate));
+            const std::int64_t firstPos = assembled.firstPosition + first * decimation;
+            const std::int64_t lastPos = assembled.firstPosition + last * decimation;
+            startHop = std::max(startHop, floorDiv(firstPos - margin, hop));
+
+            if (info.endedBySilence)
+                endHop = std::min(endHop, ceilDiv(lastPos + margin, hop));
+        }
+
+        // A sound that came round again is learned up to where it did.
+        if (info.endV > 0.0)
+            endHop = std::min(endHop, ceilDiv(static_cast<std::int64_t>(std::llround(info.endV * rate)), hop));
+
+        if (endHop - startHop < static_cast<std::int64_t>(std::ceil(c_minCaptureSeconds * rate / hop)) - 1)
+            return false;
+
+        if (startHop == firstHop && endHop == firstHop + static_cast<std::int64_t>(assembled.prints.size()))
+            return true;
+
+        // Cut to whole hops [startHop, endHop).
+        const std::int64_t newFirst = ceilDiv(startHop * hop, decimation) * decimation;
+        const std::int64_t from = (newFirst - assembled.firstPosition) / decimation;
+        const std::int64_t count = (endHop * hop - 1 - newFirst) / decimation + 1;
+
+        if (from < 0 || count <= 0 || from + count > static_cast<std::int64_t>(assembled.audio.size()))
+            return true;   // nothing sensible to cut: keep it whole
+
+        assembled.audio = std::vector<float>(assembled.audio.begin() + from, assembled.audio.begin() + from + count);
+        assembled.prints = std::vector<Fingerprint>(assembled.prints.begin() + (startHop - firstHop),
+                                                    assembled.prints.begin() + (endHop - firstHop));
+        assembled.firstPosition = newFirst;
+        assembled.firstHop = startHop;
+        return true;
+    }
+
+    void Learner::finishSoundRegion(Region& region, const AssembledCapture& assembled, const CaptureBuffer& buffer,
+                                    const SoundListener::CaptureInfo& info, std::vector<std::uint32_t>& replaceIds)
+    {
+        auto anchor = makeAnchor(assembled.audio, assembled.firstPosition, buffer.decimation, buffer.sampleRate, region.start(),
+                                 trackLengthFor(region.durationSeconds()));
+        anchor->soundId = newSoundId();
+        anchor->startRule = info.rule;
+        anchor->learnedAt = static_cast<std::uint32_t>(std::time(nullptr));
+        const double start = info.soundStartV - region.startSeconds();
+        anchor->soundStartSeconds = static_cast<float>(std::clamp(start, 0.0, std::max(0.0, region.durationSeconds() - 0.01)));
+        region.alignmentSeconds = 0.0;
+
+        // A sound learned again (the same audio, played once more with LEARN armed) replaces itself: five probes
+        // spread over it, located in each sound held, four of them at one consistent offset.
+        const auto snapshot = m_store.getSnapshot();
+        TrackSearch search;
+        const int length = anchor->numSamples();
+
+        if (length >= 2 * c_searchProbe)
+        {
+            for (const auto& old : snapshot->regions)
+            {
+                if (old->anchor == nullptr)
+                    continue;
+
+                std::vector<double> offsets;
+
+                for (int k = 0; k < 5; ++k)
+                {
+                    const int at = static_cast<int>((k + 0.5) / 5.0 * (length - c_searchProbe));
+                    const auto result = SoundMatcher::searchRegion(search, anchor->track.data() + at, c_searchProbe, *old);
+
+                    if (result.verdict == TrackSearch::Result::Verdict::matched)
+                        offsets.push_back(result.position - at);
+                }
+
+                if (offsets.size() < 4)
+                    continue;
+
+                std::sort(offsets.begin(), offsets.end());
+                const double median = offsets[offsets.size() / 2];
+                const auto close = std::count_if(offsets.begin(), offsets.end(), [median](double o) { return std::abs(o - median) <= 30.0; });
+
+                if (close >= 4)
+                    replaceIds.push_back(old->id);
+            }
+        }
+
+        region.anchor = SoundRegistry::instance().intern(std::move(anchor));
     }
 
     //==============================================================================

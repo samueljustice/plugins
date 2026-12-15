@@ -68,6 +68,18 @@ namespace
                 { "phaseAlign", 0.0f },
                 { "subOctave2", 0.0f },
                 { "subOctave3", 0.0f },
+                { "weldOn", 0.0f },
+                { "weldAmount", 35.0f },
+                { "weldSplit", 400.0f },
+                { "weldCharacter", 0.0f },
+                { "weldPushLow", 48.0f },
+                { "weldPushHigh", 48.0f },
+                { "weldLevelLow", 0.0f },
+                { "weldLevelHigh", 0.0f },
+                { "weldSlope", 1.0f },
+                { "weldSqueeze", 100.0f },
+                { "weldHeat", 100.0f },
+                { "weldSubGlue", 100.0f },
             };
 
             // The harmonic bars H1..H16.
@@ -215,6 +227,25 @@ namespace
             { "Mains Hum 50-60", "Utility",
               withHarmonics({ { "mix", 45.0f }, { "distortion", 10.0f }, { "distortionType", 4.0f }, { "overtoneAmount", 60.0f }, { "fundamentalLimit", 130.0f }, { "pitchGlide", 400.0f }, { "pitchThreshold", -60.0f }, { "postDriveLowpass", 1500.0f } },
                             { { 1, 90.0f }, { 2, 30.0f }, { 4, 18.0f }, { 6, 10.0f }, { 8, 6.0f }, { 10, 3.0f }, { 12, 2.0f } }) },
+
+            // WELD on (added after every earlier preset, so their program numbers stay as they were). Three for engines
+            // and one for voices: the sub and the source thickened together, evenly at every playing level.
+            { "Rumble Weld", "Engines",
+              { { "mix", 40.0f }, { "distortion", 35.0f }, { "distortionType", 0.0f }, { "distortionTone", 700.0f },
+                { "pitchThreshold", -50.0f }, { "fundamentalLimit", 400.0f }, { "pitchGlide", 120.0f },
+                { "weldOn", 1.0f }, { "weldAmount", 36.0f }, { "weldSplit", 400.0f } } },
+            { "Run-Up Weld", "Engines",
+              withHarmonics({ { "mix", 40.0f }, { "distortion", 8.0f }, { "distortionType", 4.0f }, { "overtoneAmount", 65.0f }, { "fundamentalLimit", 420.0f }, { "pitchGlide", 30.0f }, { "pitchThreshold", -50.0f }, { "postDriveLowpass", 3500.0f },
+                              { "weldOn", 1.0f }, { "weldAmount", 50.0f }, { "weldSplit", 600.0f } },
+                            { { 1, 90.0f }, { 2, 28.0f }, { 3, 10.0f }, { 4, 42.0f }, { 5, 4.0f }, { 6, 28.0f }, { 8, 18.0f }, { 10, 10.0f }, { 12, 5.0f } }) },
+            { "Warm Idle Weld", "Engines",
+              withHarmonics({ { "mix", 45.0f }, { "distortion", 6.0f }, { "distortionType", 0.0f }, { "overtoneAmount", 60.0f }, { "fundamentalLimit", 300.0f }, { "pitchGlide", 40.0f }, { "pitchThreshold", -50.0f }, { "postDriveLowpass", 2000.0f },
+                              { "weldOn", 1.0f }, { "weldAmount", 40.0f }, { "weldSplit", 300.0f }, { "weldCharacter", 1.0f } },
+                            { { 1, 100.0f }, { 2, 28.0f }, { 3, 6.0f }, { 4, 22.0f }, { 6, 14.0f }, { 8, 8.0f } }) },
+            { "Voice Weld", "Music",
+              withHarmonics({ { "mix", 35.0f }, { "distortion", 10.0f }, { "distortionType", 0.0f }, { "overtoneAmount", 60.0f }, { "fundamentalLimit", 420.0f }, { "pitchGlide", 10.0f }, { "pitchThreshold", -45.0f }, { "postDriveLowpass", 3000.0f },
+                              { "weldOn", 1.0f }, { "weldAmount", 30.0f }, { "weldSplit", 900.0f }, { "weldCharacter", 1.0f } },
+                            { { 1, 100.0f }, { 3, 30.0f }, { 5, 24.0f }, { 7, 14.0f }, { 9, 7.0f } }) },
         };
 
         return presets;

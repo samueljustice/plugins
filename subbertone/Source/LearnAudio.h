@@ -364,6 +364,46 @@ namespace subbertone::learn
 
         void beginBlock(const Transport& transport, int numSamples, bool nonRealtime, float glideMs, float thresholdDb) noexcept;
 
+        /** Pins what is learned for this block (beginBlock() does it too) and returns it; endBlock() lets go. Learn by
+            sound reads the learned tracks through it before beginBlock(). Only once Learn is in use. */
+        const Snapshot* pin() noexcept
+        {
+            if (m_snapshot == nullptr)
+                m_snapshot = m_store.beginAudioRead();
+
+            return m_snapshot;
+        }
+
+        /** Audio thread, before beginBlock() when something must read the capture first: takes this block's gate
+            (see completeStalledCapture()). False if the worker holds it: the block is then heard as if Learn were
+            idle. beginBlock() takes it itself otherwise; endBlock() gives it back. */
+        bool takeGate() noexcept
+        {
+            if (! m_gateTried)
+            {
+                int free = 0;
+                m_gateTaken = m_blockGate.compare_exchange_strong(free, 1, std::memory_order_acq_rel);
+                m_gateTried = true;
+            }
+
+            return m_gateTaken;
+        }
+
+        /** Audio thread, before beginBlock(): learning by sound, the capture under way was too short to learn. What it
+            holds is dropped and it waits for playback again, as after a stop too soon. */
+        void discardCapture() noexcept;
+
+        /** Audio thread, with the gate taken: LEARN is armed or capturing: LearnAudio holds a capture buffer, or takes
+            one at this block's beginBlock() (a request it has not acted on yet). */
+        bool isCaptureArmed() const noexcept
+        {
+            if (! m_gateTaken)
+                return false;
+
+            const auto request = m_request.load(std::memory_order_acquire);
+            return m_capture != nullptr || ((request & 1u) != 0 && static_cast<std::uint32_t>(request >> 1) != m_generation);
+        }
+
         /** Listens to `mono` (samples [offset, offset + numSamples) of the block, numSamples <= c_maxChunkSamples)
             and returns the engine's guide for them, or null where every sample is tracked live. The guide's arrays
             stay valid until the next call. */
@@ -415,6 +455,11 @@ namespace subbertone::learn
         };
 
         CaptureStatus getCaptureStatus() const noexcept;
+
+        /** The worker, when the host has stopped calling in the middle of a capture by sound: completes it as a stop
+            would (or waits for the sound again if it was too short). Takes the block gate, so it never runs while a
+            block does; false (and nothing done) if a block holds it. */
+        bool completeStalledCapture() noexcept;
         TimelineState getTimelineState() const noexcept { return static_cast<TimelineState>(m_statusTimeline.load(std::memory_order_relaxed)); }
         std::optional<double> getPlayheadSeconds() const noexcept;   // the latest block's position (it may lie before
                                                                        // 0), none when the host gave none
@@ -679,6 +724,11 @@ namespace subbertone::learn
         std::array<float, c_maxChunkSamples> m_guideTarget {};
         SubharmonicEngine::PitchGuide m_guide;
         bool m_followedThisBlock = false;
+
+        // The block gate: 0 free, 1 the audio thread is in a block, 2 the worker ends a stalled capture
+        std::atomic<int> m_blockGate { 0 };
+        bool m_gateTaken = false;
+        bool m_gateTried = false;   // this block has tried to take it
 
         // Status
         static constexpr std::int64_t c_noPosition = std::numeric_limits<std::int64_t>::min();   // no host reports it

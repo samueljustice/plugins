@@ -17,8 +17,6 @@ namespace
     constexpr double c_pulseHz = 1.0;               // armed: the outline breathes once a second
     constexpr double c_busyHz = 1.5;                // capturing, analysing: the fill pulses, smoothly (no flashing)
     constexpr double c_sweepSeconds = 1.4;          // the dot's trip there and back while the loop's length is unknown
-    constexpr double c_noTimelineHoldMs = 300.0;    // the host must give no timeline this long before the button says so
-                                                    // (just after the editor opens, no block may have said yet)
     constexpr double c_partlyInvalidSeconds = 0.2;  // of a pass tracked live before the red dot shows
     constexpr float c_labelHeight = 14.0f;          // design px, in the heading face: the editor's largest label after
                                                     // the title
@@ -102,14 +100,27 @@ namespace
         return static_cast<double>(hops) * static_cast<double>(region->hopSamples) / region->learnedRate;
     }
 
-    // Why the button is dimmed.
-    juce::String noTimelineText(bool standalone)
+    // Learning sounds: the prompt while LEARN waits, by where it is.
+    juce::String interruptedTip(const learn::Status& status)
     {
-        if (standalone)
-            return "The standalone app has no timeline, so Learn can't line up what it hears. Learn works in a host: "
-                   "loop the part there, press LEARN and play it once.";
+        return juce::String("The audio stopped for a moment while Subbertone was listening, so nothing was learned. ")
+             + (status.audioSuite ? "Press Preview again and let the selection play through once."
+                                  : "Play the sound again from its start and let it play through.");
+    }
 
-        return "This host isn't reporting a timeline here, so Learn can't line up what it hears.";
+    juce::String waitingTip(const learn::Status& status)
+    {
+        if (status.outcome == learn::Status::Outcome::failed && status.failure == learn::Status::Failure::soundInterrupted)
+            return interruptedTip(status);
+
+        if (status.audioSounding)
+            return "Subbertone learns a sound from its start. Stop playback, then play the sound again.";
+
+        if (status.audioSuite)
+            return "Press Preview and let the selection play through once. Click LEARN to cancel.";
+
+        return "Play the sound from its start and let it play through. Subbertone listens from the first sound it hears "
+               "until it goes quiet or stops. Click LEARN to cancel.";
     }
 }
 
@@ -130,29 +141,32 @@ LearnButton::~LearnButton()
 
 void LearnButton::refresh()
 {
-    update(m_learner.getStatus(), *m_learner.getSnapshot(), m_hostTimeline);
+    update(m_learner.getStatus(), *m_learner.getSnapshot(), m_bySound, m_eitherWay);
     repaint();
 }
 
-bool LearnButton::update(const learn::Status& status, const learn::Snapshot& snapshot, bool hostTimeline)
+bool LearnButton::update(const learn::Status& status, const learn::Snapshot& snapshot, bool bySound, bool eitherWay)
 {
-    const double now = nowMs();
-    m_hostTimeline = hostTimeline;
+    m_bySound = bySound || m_standalone;
+    m_eitherWay = eitherWay && ! m_bySound;
+    m_soundsOnly = snapshot.hasSounds()
+                && std::none_of(snapshot.regions.begin(), snapshot.regions.end(), [](const auto& region) { return region->anchor == nullptr; });
 
-    if (! hostTimeline)
+    // Learning sounds, a learned sound plays only while the position runs on: it stops where the last block put it when
+    // the host stops calling after an audition, and is gone once the sound is let go. Once it has not moved for as long
+    // as the scope's lines hold (0.4 s), nothing plays here any more.
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+
+    if (status.playheadKnown && ! juce::exactlyEqual(status.playheadSeconds, m_playheadSeen))
     {
-        if (m_noTimelineSinceMs < 0.0)
-            m_noTimelineSinceMs = now;
-    }
-    else
-    {
-        m_noTimelineSinceMs = -1.0;
+        m_playheadSeen = status.playheadSeconds;
+        m_playheadMovedMs = nowMs;
     }
 
-    const bool noTimeline = m_standalone || (m_noTimelineSinceMs >= 0.0 && now - m_noTimelineSinceMs >= c_noTimelineHoldMs);
+    const bool stalled = m_bySound && nowMs - m_playheadMovedMs > 400.0;
 
     // The region the button speaks of: the one at the playhead, else the newest.
-    const auto* here = regionAtPlayhead(status, snapshot);
+    const auto* here = stalled ? nullptr : regionAtPlayhead(status, snapshot);
     const auto* shown = here != nullptr ? here : snapshot.findId(status.region);
     const double fallback = fallbackSeconds(shown);
 
@@ -174,15 +188,11 @@ bool LearnButton::update(const learn::Status& status, const learn::Snapshot& sna
             break;
 
         case Activity::armed:
-            look = noTimeline ? Look::noTimeline : Look::armed;
+            look = Look::armed;
             break;
 
         case Activity::idle:
-            if (noTimeline)
-            {
-                look = Look::noTimeline;
-            }
-            else if (status.numRegions > 0)
+            if (status.numRegions > 0)
             {
                 // With USE LEARNED off nothing learned is followed: what may be wrong with it does not matter then.
                 look = here != nullptr && status.follow ? Look::learnedHere : Look::learnedElsewhere;
@@ -221,6 +231,66 @@ juce::String LearnButton::tooltipFor(const learn::Status& status, const learn::R
     const auto method = status.method == learn::Method::Auto ? juce::String()
                                                              : " (" + LearnView::describeMethod(status.method) + ")";
 
+    if (m_bySound)
+    {
+        switch (m_look)
+        {
+            case Look::armed:
+                return waitingTip(status);
+
+            case Look::capturing:
+                return "Listening (" + seconds(status.heardSeconds) + " so far). Keep it playing to its end. Listening stops "
+                       "by itself at 60 seconds. Click to cancel.";
+
+            case Look::learnedElsewhere:
+                if (status.follow && ! m_partlyInvalid && ! m_uncertain && m_soundsOnly)
+                    return "Subbertone follows a learned sound whenever it hears it again. Click to learn another sound, "
+                           "Alt-click to forget everything learned, double-click to see what was learned.";
+                break;
+
+            case Look::off:
+                if (status.outcome == learn::Status::Outcome::none && ! status.canUndo)
+                {
+                    if (status.audioSuite)
+                        return "Learn: press LEARN, then press Preview and let the selection play through once. Subbertone "
+                               "works out the pitch with hindsight and follows it when you render.";
+
+                    return juce::String("Learn: press LEARN, then play the sound once from its start. Subbertone works out "
+                                        "the pitch with hindsight and follows it whenever it hears the sound again")
+                           + (m_standalone ? "." : ", in auditions and transfers.");
+                }
+                break;
+
+            case Look::analysing:
+            case Look::learnedHere:
+                break;
+        }
+    }
+    else if (m_eitherWay)
+    {
+        // The host has not played yet: it learns the passage on its timeline as soon as it plays, or a sound it hears
+        // first.
+        switch (m_look)
+        {
+            case Look::armed:
+                return "Waiting for playback: play the loop in your host" + method + ", or play the sound from its start. "
+                       "Click to cancel.";
+
+            case Look::off:
+                if (status.outcome == learn::Status::Outcome::none && ! status.canUndo)
+                    return "Learn: press LEARN, then play the loop in your host once, or play the sound once from its "
+                           "start. Subbertone works out the pitch with hindsight and follows what it learned from then on. "
+                           "Double-click (or Shift-Return) to choose the line it follows.";
+                break;
+
+            case Look::capturing:
+            case Look::analysing:
+            case Look::learnedHere:
+            case Look::learnedElsewhere:
+                break;
+        }
+    }
+
     switch (m_look)
     {
         case Look::armed:
@@ -239,9 +309,6 @@ juce::String LearnButton::tooltipFor(const learn::Status& status, const learn::R
 
         case Look::analysing:
             return "Working out the pitch" + method + " (" + percent(status.progress) + "). Click to cancel.";
-
-        case Look::noTimeline:
-            return noTimelineText(m_standalone);
 
         case Look::learnedHere:
         case Look::learnedElsewhere:
@@ -567,11 +634,6 @@ void LearnButton::paintButton(juce::Graphics& g, bool isMouseOverButton, bool is
             label = hot ? Theme::Colours::text : textDim;
             break;
 
-        case Look::noTimeline:
-            dimmed = true;
-            label = textFaint;
-            edge = outline.withMultipliedAlpha(0.6f);
-            break;
     }
 
     if (m_uncertain)
@@ -670,8 +732,10 @@ bool LearnPrompt::update(const LearnButton& button, const learn::Status& status)
                 && status.failure == learn::Status::Failure::nothingPitched)
             {
                 text = "NO PITCH HEARD: TRY AGAIN";
-                tip = "Nothing in what was heard had a pitch to learn. Check the Threshold, then press LEARN and play the "
-                      "loop once.";
+                tip = button.learnsBySound() ? "Nothing in what was heard had a pitch to learn. Check the Threshold, then "
+                                               "press LEARN and play the sound once from its start."
+                                             : "Nothing in what was heard had a pitch to learn. Check the Threshold, then "
+                                               "press LEARN and play the loop once.";
             }
             else if (status.outcome == learn::Status::Outcome::failed
                      && status.failure == learn::Status::Failure::outOfMemory)
@@ -694,6 +758,12 @@ bool LearnPrompt::update(const LearnButton& button, const learn::Status& status)
                 breathes = false;
                 undo = true;
             }
+            else if (button.learnsBySound())
+            {
+                text = "PLEASE PRESS LEARN";
+                tip = status.audioSuite ? "Press LEARN, then press Preview and let the selection play through once."
+                                        : "Press LEARN, then play the sound once from its start.";
+            }
             else
             {
                 text = "PLEASE PRESS LEARN";
@@ -704,11 +774,57 @@ bool LearnPrompt::update(const LearnButton& button, const learn::Status& status)
             break;
 
         case LearnButton::Look::armed:
+            if (button.learnsBySound())
+            {
+                if (status.outcome == learn::Status::Outcome::failed && status.failure == learn::Status::Failure::soundTooShort)
+                {
+                    text = kind = "SOUND TOO SHORT (1 S MIN)";
+                    tip = "LEARN needs a sound of at least one second. Play a longer one.";
+                    colour = Theme::Colours::bad;
+                }
+                else if (status.outcome == learn::Status::Outcome::failed
+                         && status.failure == learn::Status::Failure::soundInterrupted)
+                {
+                    text = kind = status.audioSuite ? "INTERRUPTED: PREVIEW IT AGAIN" : "INTERRUPTED: PLAY IT AGAIN";
+                    tip = interruptedTip(status);
+                    colour = Theme::Colours::bad;
+                }
+                else if (status.audioSounding)
+                {
+                    text = kind = "STOP, THEN PLAY IT FROM THE START";
+                    tip = waitingTip(status);
+                }
+                else
+                {
+                    text = kind = status.audioSuite ? "PREVIEW THE SELECTION ONCE" : "PLAY THE SOUND ONCE";
+                    tip = waitingTip(status);
+                }
+
+                break;
+            }
+
+            if (button.mayLearnEitherWay())
+            {
+                text = kind = "PLAY IT ONCE";
+                tip = "Play the loop in your host, or play the sound from its start, and let it play through once. Click "
+                      "LEARN to cancel.";
+                break;
+            }
+
             text = kind = "PLAY THE LOOP ONCE";
             tip = "Start the loop in your host and let it play through once. Click LEARN to cancel.";
             break;
 
         case LearnButton::Look::capturing:
+            if (button.learnsBySound())
+            {
+                kind = "LISTENING";
+                text = kind + "  " + (status.selectionSeconds > 0.0f && status.progress >= 0.0f ? percent(status.progress)
+                                                                                                 : seconds(status.heardSeconds).toUpperCase());
+                tip = "Keep it playing to its end. Listening stops by itself at 60 seconds.";
+                break;
+            }
+
             kind = "LISTENING";
             text = kind + "  " + (status.progress >= 0.0f ? percent(status.progress) : seconds(status.heardSeconds).toUpperCase());
             tip = "Keep the loop playing until it has played through once (without a loop, stop after a second or more). "
@@ -721,15 +837,38 @@ bool LearnPrompt::update(const LearnButton& button, const learn::Status& status)
             tip = "Working out the pitch of what was heard, with hindsight. Click LEARN to cancel.";
             break;
 
-        case LearnButton::Look::noTimeline:
-            text = kind = "NEEDS A HOST TIMELINE";
-            tip = noTimelineText(button.isStandaloneApp());
-            colour = Theme::Colours::textFaint;
-            break;
-
         case LearnButton::Look::learnedHere:
         case LearnButton::Look::learnedElsewhere:
-            break;   // learned: nothing to ask for
+            // Learning sounds: what was just learned, for a few seconds, and a render that came too soon.
+            if (button.learnsBySound() && status.renderedBeforeLearn)
+            {
+                text = kind = "RENDERED BEFORE LEARN FINISHED";
+                tip = "That render did not follow the sound being learned. Render again.";
+                colour = Theme::Colours::bad;
+            }
+            else if (button.learnsBySound() && status.learnedSecondsShown > 0.0f)
+            {
+                kind = "LEARNED";
+                text = kind + "  " + seconds(status.learnedSecondsShown).toUpperCase();
+                tip = "What was heard is learned. Playing the whole sound with LEARN armed learns all of it.";
+            }
+            else if (button.learnsBySound() && status.outcome == learn::Status::Outcome::failed
+                     && status.failure == learn::Status::Failure::nothingPitched)
+            {
+                // A try that failed while something is learned already: said here too, not only with nothing learned.
+                text = kind = "NO PITCH HEARD: TRY AGAIN";
+                tip = "Nothing in what was heard had a pitch to learn. Check the Threshold, then press LEARN and play the "
+                      "sound once from its start.";
+                colour = Theme::Colours::bad;
+            }
+            else if (button.learnsBySound() && status.outcome == learn::Status::Outcome::failed
+                     && status.failure == learn::Status::Failure::outOfMemory)
+            {
+                text = kind = "OUT OF MEMORY: TRY AGAIN";
+                tip = "There wasn't enough memory to listen to the sound. Press LEARN to try again.";
+                colour = Theme::Colours::bad;
+            }
+            break;
     }
 
     if (tip != getTooltip())
@@ -936,7 +1075,6 @@ LearnGlow::Mode LearnGlow::modeFor(LearnButton::Look look) noexcept
 
         case LearnButton::Look::learnedHere:
         case LearnButton::Look::learnedElsewhere:
-        case LearnButton::Look::noTimeline:
             break;
     }
 

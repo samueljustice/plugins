@@ -10,6 +10,7 @@
 #include "KnobTaper.h"
 #include "LearnButton.h"
 #include "LearnView.h"
+#include "WeldStrip.h"
 
 #include <memory>
 #include <vector>
@@ -50,7 +51,9 @@ public:
     void visibilityChanged() override;
 
     static constexpr int c_baseWidth = 1600;
-    static constexpr int c_baseHeight = 780;
+    static constexpr int c_baseHeight = 850;
+    /** The height everything above the WELD strip is laid out in: the editor before WELD was added. */
+    static constexpr int c_mainHeight = 780;
 
 private:
     enum class Format { Percent, Hertz, Decibels, Octaves, Milliseconds, Signed };
@@ -100,6 +103,9 @@ private:
 
     // MASTER header: repaints the gain-reduction readout when it appears, goes or moves.
     void updateLimiterReadout();
+
+    // WELD's strip along the bottom: its width follows TUNE.
+    void layoutWeldStrip();
 
     // LEARN: the button, its prompt and the editor's glow follow LEARN's status; its view takes the scope's place
     // while open.
@@ -210,4 +216,6 @@ private:
     std::vector<subbertone::learn::TrailPoint> m_learnTrail; // the live trail, read for the view (kept to reuse its memory)
 
     std::array<Section, 6> m_sections;
+
+    std::unique_ptr<WeldStrip> m_weldStrip;
 };

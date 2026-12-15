@@ -1,6 +1,6 @@
 # SammyJs Subbertone
 
-A VST3/AU subharmonic generator by **Samuel Justice**, made mostly for cars and other engines. Subbertone tracks the pitch of an engine or exhaust, synthesises a clean sub one octave below it, and lets you build its harmonics bar by bar, so a thin recording gets weight that follows the revs. Engines are hard to track as they play, so LEARN works the pitch out from one pass of a loop, with hindsight, and the sub then follows that. It also works on voices, creature sounds, drones and bass, from a pure sub reinforcement, to the small-speaker "hear the bass on a phone" trick, to a growling, talking octave-down bass. A mastering stage (Inflate and a brickwall limiter) finishes the output. See [Known limitations](#known-limitations) for what it does not do well yet.
+A VST3/AU subharmonic generator by **Samuel Justice**, made mostly for cars and other engines. Subbertone tracks the pitch of an engine or exhaust, synthesises a clean sub one octave below it, and lets you build its harmonics bar by bar, so a thin recording gets weight that follows the revs. Engines are hard to track as they play, so LEARN works the pitch out from one pass of a loop, with hindsight, and the sub then follows that. It also works on voices, creature sounds, drones and bass, from a pure sub reinforcement, to the small-speaker "hear the bass on a phone" trick, to a growling, talking octave-down bass. WELD, a two-band saturator, can thicken the source and the sub together, and a mastering stage (Inflate and a brickwall limiter) finishes the output. See [Known limitations](#known-limitations) for what it does not do well yet.
 
 It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/releases/latest), one installer for all of these plug-ins.
 
@@ -10,7 +10,7 @@ It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/release
 
 The sub is a phase-continuous sine one octave below the input. It follows your playing, glides between notes and fades with the input. All processing is per sample, so it is click-free at any buffer size. Tracking is made steady for difficult material: octave jumps must be confirmed before the sub follows them, short dropouts are held, and a Glide control smooths noisy or wandering sources such as engines.
 
-Learn is for what live tracking struggles with: loop a passage in your host, press LEARN and play it once. Subbertone works out the pitch of the whole pass with hindsight, and from then on, in that passage, the sub follows what it learned: no lag, short gaps bridged and every note starting on its own pitch. You can pick which line it follows, and what it learned is saved with the session. See [Learn](#learn).
+Learn is for what live tracking struggles with: loop a passage in your host, press LEARN and play it once. Subbertone works out the pitch of the whole pass with hindsight, and from then on, in that passage, the sub follows what it learned: no lag, short gaps bridged and every note starting on its own pitch. You can pick which line it follows, and what it learned is saved with the session. In tools without a timeline, such as a sound library's plug-in rack or Pro Tools' AudioSuite, LEARN learns a sound instead and follows it whenever it hears that sound again. See [Learn](#learn).
 
 The harmonic editor has 18 bars. H1 is the sub itself and H2–H16 are its harmonics; S3 and S2, left of H1, are deeper subs. Each bar has a live activity meter. Click to toggle, drag to set, drag across to draw, double-click to reset. The PATTERN menu has ready-made sets (even only, odd only, full series, small speaker, upper partials, sparkle), and "Sub off" leaves only the harmonics: the MaxxBass/RBass trick that makes a sub audible on speakers that cannot play it.
 
@@ -31,9 +31,11 @@ There are six saturation types, each with its own harmonic recipe:
 
 A Driver-style resonant filter follows on the saturated harmonics: lowpass, bandpass or notch, with resonance driven into saturation and an envelope follower that sweeps the cutoff on every note. A steep low cut, 48 dB/oct on the generated sub, S2 and S3 included (10–80 Hz, 30 Hz by default), is for systems that can't play the lowest subs; the harmonic bars still carry the pitch of a sub it removes, and switching it on or off glides smoothly instead of clicking or dipping. The MASTER section has Inflate (Oxford Inflator-style density, with a Curve control) and a look-ahead brickwall limiter with a ceiling, a release and a gain-reduction meter.
 
-There are 32 factory presets in five groups (Music, Character, Translation, Engines, Utility), including engine starting points from inline-4 to V12, V-twin and 2-stroke. SAVE stores your own as plain files that are easy to back up and share, and Subbertone always asks before replacing one. Every parameter, what LEARN learned, the preset name and the window size are saved with your session, and the factory presets are exposed to the host as programs, so VST racks and tools such as Soundminer recall Subbertone exactly.
+WELD, in the strip along the bottom of the window, sits between OUTPUT and MASTER. It is a saturator for engines and voices: it thickens the harmonics of the source and the generated sub together, in two bands, and about as evenly when the source plays quietly as when it plays loud. It is off by default. See [WELD](#weld).
 
-The window scales from 55% to 140% by dragging its corner, and each instance remembers its size. A 3D OpenGL visualiser shows the input, harmonics and sub output; when there's no signal it draws the Sweet Justice logo. Latency is about 2 ms (the limiter look-ahead and the Inflate oversampling), constant and reported to the host so it is compensated. Host bypass stays in time and switches without clicks, with full DAW automation.
+There are 36 factory presets in five groups (Music, Character, Translation, Engines, Utility), including engine starting points from inline-4 to V12, V-twin and 2-stroke, and four with WELD on. SAVE stores your own as plain files that are easy to back up and share, and Subbertone always asks before replacing one. Every parameter, what LEARN learned, the preset name and the window size are saved with your session, and the factory presets are exposed to the host as programs, so VST racks and tools such as Soundminer recall Subbertone exactly.
+
+The window scales from 55% to 140% by dragging its corner, and each instance remembers its size. A 3D OpenGL visualiser shows the input, harmonics and sub output; when there's no signal it draws the Sweet Justice logo. Latency is about 2.5 ms at 48 kHz and 3.4 ms at 44.1 kHz (the limiter look-ahead, the Inflate oversampling and WELD's fixed delay), constant and reported to the host so it is compensated. Host bypass stays in time and switches without clicks, with full DAW automation.
 
 ## How it works
 
@@ -44,11 +46,12 @@ The window scales from 55% to 140% by dragging its corner, and each instance rem
 5. In parallel, the harmonic bars add exact harmonics of the sub (H2–H16), phase-locked to it. If the bars add up to more than 1.5 times the sub's level, they are all scaled down together, so even 16 bars at 100% can't blow up the level. Harmonics that would land near or above the Nyquist frequency are left out, so nothing aliases.
 6. With PHASE ALIGN on, the phase of the bass's own harmonics is measured continuously over the last cycle of the sub, and each generated harmonic that lands on one of them is turned onto the same phase, so the two reinforce instead of cancelling. The Drive harmonics are lined up too. (The sub itself, H1, sits an octave below the bass, so it normally has nothing to line up with, and neither do S2 and S3; at each new note they start in step with the sub, so they too sound the same on every repeat of a hit.) Each harmonic keeps the level you set; only its phase turns, and the audio is not delayed. At a new note, a tail that is still sounding is faded out over 8 ms first, and the sub starts at the phase that lines up best, so repeats of the same hit sound the same. Switched on during playback, it listens for 0.1–0.3 s, then turns the harmonics into line over 50 ms. From 2% Reso up, the Drive harmonics keep their own phase and only the bars are lined up, so Phase Align does little on sounds whose harmonics come from resonant Drive.
 7. The clean sub (scaled by H1), S2, S3 and the filtered harmonics are blended by Drive, the overtones are added, and the result goes through the Lo Cut and Hi Cut. It is then mixed with the dry signal.
-8. The MASTER stage inflates and limits the final output.
+8. WELD, when it is on, saturates the mix: the dry signal and the sub, each split at SPLIT into a low and a high band (see [WELD](#weld)). When it is off, the mix only passes through a delay of the same length.
+9. The MASTER stage inflates and limits the final output.
 
 A note on harmonics: odd harmonics of the sub land a fifth and a third above the input note, while even harmonics land exactly on the input's own harmonic series (these are the ones Phase Align lines up). Use even harmonics, Rectifier or Valve when you want the sub to stay consonant with the bass; use odd harmonics, Tape, Console or Wavefolder for more edge. For engines, odd harmonics give the uneven "burble" of a cross-plane V8 or a boxer.
 
-The interface is laid out in processing order: DETECT → DRIVE → FILTER → OVERTONES → OUTPUT → MASTER.
+The interface is laid out in processing order: DETECT → DRIVE → FILTER → OVERTONES → OUTPUT → MASTER, with WELD in the strip along the bottom, between OUTPUT and MASTER.
 
 ## Learn
 
@@ -65,6 +68,18 @@ Live tracking has to settle each note's pitch as it plays, without hearing what 
 
 You can also learn without a loop: click LEARN, play the passage and stop the transport. The longest stretch that played without a jump is learned, if it lasted a second or more (listening stops by itself at 60 seconds). A jump to another place, such as a click on the ruler, doesn't end listening. Learning a passage again replaces only the part it overlaps. One instance holds up to 10 minutes of learned passages; past that, the oldest are forgotten first.
 
+**Without a timeline: learn a sound.** A sound library's plug-in rack, Pro Tools' AudioSuite and the standalone app give Subbertone no timeline to remember a passage by, so there LEARN learns a sound instead (a DAW that has not played yet learns the passage as soon as it plays):
+
+1. Click **LEARN**. The prompt reads PLAY THE SOUND ONCE (in AudioSuite, PREVIEW THE SELECTION ONCE).
+2. Play the sound once from its start and let it play through. In AudioSuite, press Preview and let the selection play once. LEARN listens from the first sound it hears (LISTENING, with the seconds heard, or in AudioSuite how much of the selection) and then works the pitch out.
+3. LEARN lights up when the sound plays again, and the sub follows what it learned. In AudioSuite, press Render.
+
+Listening ends when the sound goes quiet for 2 seconds, when playback stops, when the sound comes round again (a looping Preview or audition), at the end of an AudioSuite selection, or at 60 seconds. If audio is already sounding when you click LEARN, the prompt reads STOP, THEN PLAY IT FROM THE START: Subbertone learns a sound from its start. A sound shorter than a second isn't learned. If the audio stops for a moment while LEARN is listening (a dropout), nothing is learned and the prompt reads INTERRUPTED: PLAY IT AGAIN: play the sound again from its start. If you stop the sound and play it again from its start straight away, LEARN listens to that play instead.
+
+Subbertone then recognises the sound wherever it hears it, from any point in it and at any level. When the sound starts where it was learned, the sub follows from about 20 ms in; started in its middle, from about a tenth of a second in. Until then, and outside learned sounds, the pitch is tracked live. Transfers from a sound library and AudioSuite renders of the sound just played follow it from its first moments, and give the same result every time.
+
+Where a learned sound is kept: in a sound library's rack it is saved with the rack's session and with the host's presets, and transfers made from the rack take it with them. In AudioSuite it stays available while Pro Tools is open, also when the window is closed and opened again; a plug-in preset saved from the AudioSuite window keeps it. Learning the same sound again replaces it. One instance holds up to 64 sounds and 10 minutes in all; past that, the oldest are forgotten first.
+
 **What LEARN shows:**
 
 | LEARN | Prompt beside it | Meaning |
@@ -77,7 +92,14 @@ You can also learn without a loop: click LEARN, play the passage and stop the tr
 | Half lit | | Something is learned, but not where the playhead is (or USE LEARNED is off). |
 | Amber edge | | The pitch was ambiguous: double-click to check which line the sub follows. |
 | Red dot | | Part of what was learned no longer matches the audio, so that part is tracked live. |
-| Dimmed | NEEDS A HOST TIMELINE | The host isn't reporting a timeline here, and LEARN needs one. |
+| Teal outline, breathing | PLAY THE SOUND ONCE, or PREVIEW THE SELECTION ONCE | Without a timeline: waiting for a sound to start. |
+| Teal outline, breathing | STOP, THEN PLAY IT FROM THE START | Audio was sounding when LEARN was clicked. Stop, then play the sound from its start. |
+| Pulsing, with a bar | LISTENING 3.2 S, or LISTENING 40 % | Listening to the sound, or to the AudioSuite selection. |
+| Half lit | LEARNED 3.1 S | Just learned that much of the sound (shown for a few seconds). |
+| Teal outline, breathing | SOUND TOO SHORT (1 S MIN), in red | The sound heard was shorter than a second. LEARN waits for a longer one. |
+| Teal outline, breathing | INTERRUPTED: PLAY IT AGAIN, or INTERRUPTED: PREVIEW IT AGAIN, in red | The audio stopped for a moment while LEARN was listening, so nothing was learned. Play the sound again from its start. |
+| Lit or half lit | RENDERED BEFORE LEARN FINISHED, in red | A render started before the sound being learned was worked out, so it did not follow it. Render again. |
+| Half lit | NO PITCH HEARD: TRY AGAIN, in red | Nothing in the sound just heard had a pitch to learn; what was learned before is kept. |
 
 Hover over LEARN or its prompt for the details, such as how much of a passage no longer matches.
 
@@ -99,19 +121,42 @@ Hover over LEARN or its prompt for the details, such as how much of a passage no
 - **CLEAR** forgets everything learned (with UNDO for 10 seconds). The menu at the left lists every learned passage and can forget the one on show.
 - The status line under the lane names the method and the line, and how cleanly the passage was learned. STEPS counts where the line moves by more than a semitone at once, such as a bass line's note changes; an engine's line glides, and steps only where the engine does: at a gear change, a lift-off or an edit.
 
-With the view closed, the scope's readout says whether the sub follows a learned pitch (LEARNED) or the live tracker (LIVE), with five segments for how sure that pitch is.
+With the view closed, the scope's readout says whether the sub follows a learned pitch (LEARNED) or the live tracker (LIVE), with five segments for how sure that pitch is. The scope's LINES switch shows the same lines as the view while the passage plays (see [Visualiser](#visualiser)).
 
 **Good to know:**
 
 - LEARN follows a sound whose pitch is in the recording throughout: an engine or exhaust recorded close, a voice, a creature, a bass. A recording that is mostly noise with the tone passing through it, such as a pass-by from the roadside or the inside of a moving car, usually gives a broken line or none; live tracking is no better there.
-- LEARN needs a host timeline: it remembers each passage by its place in the timeline. The standalone app, Pro Tools' AudioSuite and hosts that run plug-ins without a transport have none, so LEARN is dimmed there.
-- For the same reason, loop the passage on the timeline. A clip launcher, such as Live's Session View, Bitwig's Clip Launcher or Logic's Live Loops, repeats a clip while the timeline runs on, so LEARN never hears the loop come round: it listens for up to 60 seconds and learns that stretch of the timeline, which the playhead has left by then. In Live, loop the passage in the Arrangement View.
+- In a DAW, LEARN remembers each passage by its place in the timeline. Where there is no timeline (the standalone app, Pro Tools' AudioSuite, a sound library's rack) it learns sounds instead: see "Without a timeline" above. Until a DAW plays for the first time, LEARN's prompt speaks of both: it learns the loop once the DAW plays. A sound learned that way is followed only where there is no timeline, and a passage learned on a timeline only on that timeline; both are kept and saved.
+- Loop the passage on the timeline. A clip launcher, such as Live's Session View, Bitwig's Clip Launcher or Logic's Live Loops, repeats a clip while the timeline runs on, so LEARN never hears the loop come round: it listens for up to 60 seconds and learns that stretch of the timeline, which the playhead has left by then. In Live, loop the passage in the Arrangement View.
 - At another playback speed (half speed, varispeed, a play rate other than 1), the pitch is tracked live: what was learned at normal speed doesn't line up with the audio then.
 - What is learned is saved with the session, so playback after reopening, and offline bounces, follow it too. Subbertone's own presets neither carry nor change it.
 - Your host's own presets (such as .aupreset and .vstpreset files) and its default settings for new instances hold Subbertone's whole state, so they carry what LEARN learned, and loading one replaces what is learned. When the one you load holds nothing learned, the prompt offers FORGOTTEN: CLICK TO UNDO for 10 seconds. To try settings without touching what is learned, use Subbertone's own presets; to keep learned passages out of a host default, save the default from an instance that has learned nothing.
 - If the audio changes after learning (an edit, another take, a note moved to another pitch, a different plug-in before Subbertone), the parts that no longer match are tracked live, and LEARN shows a red dot; learn the passage again to update it. A small shift in time, such as latency added before Subbertone, is found and allowed for.
 - Where a learned passage was quiet enough to count as silence, the sub stops. Lower the Threshold well below where the passage was learned (more than about 7 dB) and those quiet parts are tracked live instead, so they get a sub too; learn the passage again to have them follow learned pitch.
 - On a stereo track, insert Subbertone in stereo, so it tracks both sides together. A dual-mono insert, such as Logic's Dual Mono, is two separate Subbertones, one for each side, and each side learns only when LEARN is pressed on that side.
+
+## WELD
+
+WELD is a saturator made for engines and voices. It sits after OUTPUT (after Mix, Lo Cut and Hi Cut) and before MASTER, so it hears the source and the generated sub together and thickens the harmonics of both, so the sub sits inside the sound rather than under it.
+
+It splits the sound into a low and a high band at SPLIT and saturates each on its own, so the rumble below the split does not roughen the harmonics above it. The saturation follows the sound's own level over about 15 ms, so a quiet passage and a loud one come out with about the same density of harmonics: an engine at idle and the same engine near the redline are thickened evenly. The saturated sound is then brought back to the level of what went in, so on most material AMOUNT changes how dense the sound is and the loudness stays about the same (within about 1 dB). Loud material comes out quieter as it is held in: on a signal peaking near -2 dBFS, AMOUNT 100 is about 6 dB quieter than AMOUNT 0, about half of that from HEAT and some from SQUEEZE.
+
+The strip along the bottom of the window holds:
+
+<img src="docs/weld.png" alt="The WELD strip with TUNE open: ON, AMOUNT, SPLIT, FLARE and WARM, the SHAPING meters for the low and high band, TUNE, and the push, level, Squeeze, Heat, Sub Glue and Slope controls" width="1568">
+
+- **ON** switches WELD on and off. Switching crossfades over 20 ms, so it doesn't click.
+- **AMOUNT** blends the saturated sound in. On most material the loudness stays about the same; loud material comes out a little quieter as it is held in.
+- **SPLIT** sets where the low band ends and the high band starts.
+- **FLARE / WARM** chooses the character. FLARE lets the loud peaks through and throws the hottest ones in the high band further out, with a slightly brighter top: the heavier of the two. WARM rounds the peaks off, with a slightly darker top: the smoother one. Both sit at about the same loudness, so the switch changes the character, not the level, and it crossfades without a click.
+- **SHAPING** shows, for each band, how much WELD is adding against the band's own level (LO below SPLIT, HI above it).
+- **TUNE** opens the finer controls to the right of the strip and closes them again. They keep their settings while they are hidden, and whether TUNE is open is saved with the session.
+
+With TUNE open, PUSH LO and PUSH HI set how hard each band is driven into the saturation, LEVEL LO and LEVEL HI set each band's level as it leaves WELD, and SLOPE sets how steeply the two bands part at SPLIT. SQUEEZE holds back how much the saturated sound grows as the input gets louder, so a run-up builds a little less; HEAT flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in; SUB GLUE sets how much of the generated sub goes through the saturation with the source.
+
+WELD runs its saturation at four times the sample rate at 44.1 and 48 kHz (twice at 88.2 and 96 kHz), so it sounds the same at every rate. That costs a small fixed delay: 43 samples at 44.1 kHz, 27 at 48 kHz, 7 at 96 kHz, and none at 176.4 kHz and above. The delay is there whether WELD is on or off and is reported to the host with the rest of the latency, so switching WELD never moves the timing. While WELD is off, the sound passes through unchanged apart from that delay, and WELD uses no CPU. While it is on, Subbertone uses about four times the CPU it uses with WELD off (in a test at 48 kHz, about 6% of one core instead of 1.6%).
+
+Sessions and presets saved before WELD existed load with it off.
 
 ## Known limitations
 
@@ -130,10 +175,20 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 - **Live tracking on engines is unsteady.** Without LEARN, the tracker often sits on a lower line than the firing rate and hops between lines as the revs move. Glide and Max Pitch help; LEARN is the fix.
 
 **Limits by design**
-- LEARN needs a host timeline and a passage of 1 to 60 seconds, up to 10 minutes in all for each instance. It isn't available in the standalone app, in Pro Tools' AudioSuite or in clip launchers. In hosts that don't report their loop points it finishes on the second pass of the loop.
+- LEARN learns a passage of 1 to 60 seconds, up to 10 minutes in all for each instance. It doesn't work in clip launchers. In hosts that don't report their loop points it finishes on the second pass of the loop.
+- Without a timeline, a sound learned there is followed only in hosts without one, and a passage learned on a timeline only on that timeline.
+- Without a timeline, the first moments of a sound are tracked live: about 20 ms when it starts where it was learned (a little longer if its head is faded in), about a tenth of a second when it starts in its middle or was not the sound played last.
+- Other recordings of the same engine can be followed for a moment where they match the learned one closely; Subbertone lets go once they differ.
+- A steady tone or hum is the same everywhere: it is followed, but from wherever it fits first.
+- In AudioSuite, process stereo clips in stereo (multichannel) mode; a single channel of a wide stereo clip is not recognised. LEARN listens to Preview, never to Render.
+- Listening ends after 2 seconds of silence, so a file with a longer pause in it is learned up to the pause. A sound library that moves to the next file with no gap or stop is heard as one sound; LEARNED shows how much was learned.
+- Sounds shorter than a second are not learned.
+- Older versions of Subbertone don't show sounds learned without a timeline. Saving a session there keeps them, but learning or forgetting anything there replaces them.
+- In AudioSuite, a sound stays available to new AudioSuite windows until Pro Tools quits, in any session opened meanwhile. Forget it (Alt-click LEARN) to stop new windows from taking it over.
 - The deeper subs make nothing below 20 Hz. With the sub and both deeper subs at 100%, peaks can be about 9 dB higher than the sub alone, so watch the limiter.
 - In Pro Tools, Subbertone is offered in mono and stereo, not multi-mono or surround.
 - LEARN and the new editor were tested mostly with automated host tests and offline renders. If something behaves oddly in your host, please [open an issue](https://github.com/samueljustice/plugins/issues).
+- Where LEARN learns sounds, Subbertone writes a short diagnostic log of what the host did (numbers only, no audio or file names) to ~/Library/Logs/SammyJ/Subbertone.log on macOS or %APPDATA%\SammyJ\Logs\Subbertone.log on Windows. Attach it to an issue if learning a sound doesn't behave as described.
 
 ## Controls
 
@@ -187,6 +242,21 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 | **Mix** | 0 to 100% | 50% | Crossfade between the input and the generated sound: at 50% both play 6 dB down, so the result is quieter than the input; 100% is the generated sound alone. |
 | **Output** | -24 to +24 dB | 0 dB | Output level before the master stage, so it also drives the limiter. With LIMIT on, a few dB of gain reduction stays clean on bass; beyond about 6 dB it adds distortion more than loudness. |
 
+### WELD
+| Control | Range | Default | Description |
+|---|---|---|---|
+| **ON** | on / off | off | Switches WELD on or off, with a 20 ms crossfade. Off, the sound passes through unchanged, delayed by the same small amount as when it is on. |
+| **AMOUNT** | 0 to 100% | 35% | How much of the saturated sound is blended in. On most material the loudness stays about the same; loud material comes out a little quieter as it is held in. |
+| **SPLIT** | 40 Hz to 8 kHz | 400 Hz | Where the low band ends and the high band starts. Each band is saturated on its own; lower it to saturate more of the body together with the top. |
+| **FLARE / WARM** | two-way | FLARE | FLARE: loud peaks pass, the hottest high-band peaks are thrown further out, a slightly brighter top. WARM: peaks rounded off, a slightly darker top. About the same loudness. |
+| **TUNE** | open / closed | closed | Shows or hides the controls below. |
+| **PUSH LO / PUSH HI** | 0 to 48 dB | 48 dB | How hard the low or high band is driven into the saturation. Less push gives fewer, softer harmonics; the level stays matched. |
+| **LEVEL LO / LEVEL HI** | -12 to +12 dB | 0 dB | Each band's level as it leaves WELD, its clean and saturated sound together. |
+| **SLOPE** | 6 / 12 / 24 dB/oct | 12 dB/oct | How steeply the bands part at SPLIT. 6 overlaps them the most; 24 keeps each band to itself. A change crossfades over about 30 ms. |
+| **SQUEEZE** | 0 to 100% | 100% | At 100% the saturated sound rises 0.8 dB for each dB the input rises, so a run-up builds a little less; at 0% it follows the input's level exactly. |
+| **HEAT** | 0 to 100% | 100% | Flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in (it comes out a little quieter). Quieter material doesn't reach it. 0% is off. |
+| **SUB GLUE** | 0 to 100% | 100% | How much of the generated sub goes through the saturation with the source. At 0% the sub passes WELD clean. |
+
 ### Master
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -203,13 +273,17 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 - **Drag** a knob up or down, or use the mouse wheel. Hold **Shift** while dragging for fine steps (Cmd or Ctrl work too).
 - **Double-click** or **Alt-click** a knob to reset it to its default.
 - **Click the value** under a knob to type one in. Units are understood: 2.5k is 2500 Hz, 1.2 s is 1200 ms.
-- The frequency and time knobs (Cutoff, Hi Cut, Lo Cut, Glide and both Releases) turn on a musical scale: equal turns make equal steps in pitch or time, and most of the turn covers the settings you will use. Cutoff spends nine tenths of its turn on 20 Hz to 5 kHz, where the Drive harmonics are, and Limiter Release its first tenth on 1 to 10 ms. Every value of each range is still on its knob. Host automation lanes keep each control's own scale, so on these knobs a lane's height doesn't always match the knob's angle, but the values always match.
+- The frequency and time knobs (Cutoff, Hi Cut, Lo Cut, WELD's SPLIT, Glide and both Releases) turn on a musical scale: equal turns make equal steps in pitch or time, and most of the turn covers the settings you will use. Cutoff spends nine tenths of its turn on 20 Hz to 5 kHz, where the Drive harmonics are, and Limiter Release its first tenth on 1 to 10 ms. Every value of each range is still on its knob. Host automation lanes keep each control's own scale, so on these knobs a lane's height doesn't always match the knob's angle, but the values always match.
 
 ## Visualiser
 
 The visualiser draws the input, the harmonics and the sub output in 3D. The top right shows the input's pitch and the sub's (NO PITCH while nothing is tracked), with LEARNED or LIVE before them: whether the pitch comes from what LEARN learned or from the live tracker, and five segments for how sure it is. The bottom right shows the input level. Click a row in the visualiser to show or hide that trace. When there's no signal, it draws the Sweet Justice logo:
 
 <img src="docs/idle-logo.jpg" alt="The visualiser with no signal, drawing the Sweet Justice logo in lines over the 3D grid" width="771">
+
+**LINES.** Once something is learned, a LINES switch appears at the top left of the visualiser. Switch it on, and while the playhead is in a learned passage, or a learned sound plays, the visualiser shows what LEARN learned there instead of the traces, as the Learn view draws it: the line the sub follows (teal) and the sub an octave below it (amber), the other lines the analysis found, fainter, each tagged with its ratio at the right edge, the live tracker's dots, the playhead, and in red any stretch where the audio no longer matches what was learned. Pitch runs up the side on a log scale, with a line at each C; time runs along the bottom, and the passage's times, or the sound's number, length and when it was learned, sit beside the switch. A passage up to 15 seconds long is shown whole; a longer one is shown 10 seconds at a time, moving on as the playhead nears the right edge. Outside learned passages, when playback stops, and with the switch off, the traces show as usual. LINES only changes what the visualiser shows, never the sound, and it is saved with the session.
+
+<img src="docs/lines.png" alt="The visualiser with LINES on, over an engine run-up: the teal line the sub follows and the amber sub rise across the passage, the fainter lines at x2 and x1/2 are tagged at the right, the live tracker's dots fall away from the line after the first few seconds, and the playhead stands at 0:08.7" width="1568">
 
 ## Presets
 
@@ -236,7 +310,8 @@ Click **?** at the top right to open the About window, with the credits, the ver
 - **Bass that survives laptops and phones:** "Small Speaker" or "Laptop Lift". For the extreme version, PATTERN → "Sub off" leaves only the harmonics.
 - **Warm octave-down bass:** Valve or Rectifier, Drive 40–60%, Cutoff around 800 Hz.
 - **Talking growl:** Tape or Console, Drive 70%+, Filter Bandpass, Reso 50–70%, Env +2 to +3 oct, Release 100–200 ms.
-- **Engines:** start from the Engines preset closest to the vehicle (cylinder count and layout), then raise Glide if the sub wobbles. If it still loses the line, loop the passage and LEARN it (see [Learn](#learn)). For more weight underneath, raise S2, and S3 for engines that run above about 190 Hz.
+- **Engines:** start from the Engines preset closest to the vehicle (cylinder count and layout), then raise Glide if the sub wobbles. If it still loses the line, loop the passage and LEARN it (see [Learn](#learn)). For more weight underneath, raise S2, and S3 for engines that run above about 190 Hz. To thicken the engine and its sub together, switch WELD on, or start from "Rumble Weld" or "Run-Up Weld".
+- **Voices:** "Vocal Giant", or "Voice Weld" for the same idea with WELD (WARM) thickening the voice and its sub together.
 
 ## System requirements
 

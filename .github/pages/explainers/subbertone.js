@@ -1,9 +1,9 @@
-// Subbertone: an engine you rev, the sub an octave below it, harmonics you draw, Phase Align, and Learn.
+// Subbertone: an engine you rev, the sub an octave below it, harmonics you draw, Phase Align, Learn, and Weld.
 XP.scene('subbertone', function (x) {
   'use strict';
   x.useCanvas();
   var HIST = 160;
-  var st = { throttle: 0.3, rpm: 0.3, sub: 1, bars: [], oct2: false, oct3: false, align: 0, aligned: false, learned: 0, grabbed: false };
+  var st = { throttle: 0.3, rpm: 0.3, sub: 1, bars: [], oct2: false, oct3: false, align: 0, aligned: false, learned: 0, grabbed: false, amount: 0.35, shown: 0.35, split: 400 };
   var hist = [];
   for (var i = 0; i < 16; i++) st.bars.push(i === 0 ? 1 : i < 4 ? 0.5 / i : 0);
   for (i = 0; i < HIST; i++) hist.push(0.3);
@@ -176,6 +176,38 @@ XP.scene('subbertone', function (x) {
     if (st.learned >= 1) label('LEARNED', xx(0.72), yy(tru(0.72)) - 14, x.col('a4'), 'right');
   }
 
+  // Weld: the same engine at idle (quiet) and at redline (loud). The saturated part of each bar is the same share
+  // of the bar in both, because the clip point follows the level of what goes in.
+  function weld() {
+    var g = x.g, m = x.w < 520 ? 12 : 22, gap = 18, t = 34, b = x.h - 30, wide = x.w >= 520;
+    var panels = [['IDLE, QUIET', 62, 0.5], ['REDLINE, LOUD', 250, 1]];
+    st.shown += (st.amount - st.shown) * (x.reduced ? 1 : 0.18);
+    panels.forEach(function (pn, k) {
+      var l = wide ? m + k * ((x.w - m * 2 + gap) / 2) : m, r = wide ? l + (x.w - m * 2 - gap) / 2 : x.w - m;
+      var top = wide ? t : t + k * ((b - t + gap) / 2), bot = wide ? b : top + (b - t - gap) / 2;
+      function px(f) { return l + (r - l) * Math.log(f / 30) / Math.log(9000 / 30); }
+      g.strokeStyle = x.col('line'); g.lineWidth = 1; g.beginPath(); g.moveTo(l, bot + 0.5); g.lineTo(r, bot + 0.5); g.stroke();
+      label(pn[0], l, top - 10, x.col('dim'));
+      var sx = px(st.split);
+      g.setLineDash([3, 4]); g.strokeStyle = x.col('dim'); g.beginPath(); g.moveTo(sx + 0.5, top); g.lineTo(sx + 0.5, bot); g.stroke(); g.setLineDash([]);
+      if (k === 0 || !wide) label('SPLIT', sx + 5, top + 10, x.col('dim'));
+      for (var n = 1; n <= 40; n++) {
+        var f = pn[1] * n; if (f > 8600) break;
+        var own = pn[2] * Math.pow(n, -1.25);                                    // the recording's own harmonic
+        var breathe = x.reduced ? 1 : 1 + 0.05 * Math.sin(x.t * 5 + n * 1.7 + k);
+        var add = pn[2] * st.shown * 0.62 * Math.pow(n, -0.45) * (1 - Math.exp(-n / 2.5)) * breathe;   // what Weld adds
+        var h = (bot - top - 14), xx = px(f), w = Math.max(2, Math.min(7, (r - l) / 70));
+        var hOwn = h * Math.min(1, own), hAdd = h * Math.min(1 - Math.min(1, own), add);
+        g.fillStyle = x.col('a1'); g.fillRect(xx - w / 2, bot - hOwn, w, hOwn);
+        g.fillStyle = f < st.split ? x.col('a3') : x.col('a2'); g.fillRect(xx - w / 2, bot - hOwn - hAdd, w, hAdd);
+      }
+    });
+    label('THE RECORDING', m, b + 18, x.col('a1'));
+    label('ADDED BELOW THE SPLIT', m + 118, b + 18, x.col('a3'));
+    if (wide) label('ADDED ABOVE IT', m + 290, b + 18, x.col('a2'));
+    label('SAME LOUDNESS AT ANY AMOUNT', x.w - m, t - 10, x.col('ink'), 'right');
+  }
+
   return {
     enter: function (step) {
       if (step <= 1) {
@@ -189,9 +221,13 @@ XP.scene('subbertone', function (x) {
       } else if (step === 3) {
         st.align = st.aligned ? 1 : 0;
         x.toggle('Phase Align', st.aligned, function (on) { st.aligned = on; x.tween(st, 'align', on ? 1 : 0, 700); });
-      } else {
+      } else if (step === 4) {
         st.learned = 0;
         x.button('Learn', function () { st.learned = 0.001; x.tween(st, 'learned', 1, 1600); }, 'go');
+      } else {
+        x.slider('Amount', 0, 1, st.amount, 0.01, function (v) { st.amount = v; }, function (v) { return Math.round(v * 100) + '%'; });
+        x.slider('Split', 0, 1, Math.log(st.split / 80) / Math.log(3000 / 80), 0.01, function (v) { st.split = 80 * Math.pow(3000 / 80, v); },
+          function (v) { var f = 80 * Math.pow(3000 / 80, v); return f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(1) + ' kHz'; });
       }
     },
     down: function (p) { if (x.step === 2) { st.grabbed = true; drawBar(p); } },
@@ -204,7 +240,7 @@ XP.scene('subbertone', function (x) {
         st.rpm = x.reduced ? st.throttle : st.rpm + (want - st.rpm) * Math.min(1, (dt || 0.016) * 3.5);
         if (x.reduced) { for (var n = 0; n < HIST; n++) hist[n] = st.throttle; } else { hist.push(st.rpm); hist.shift(); }
         engine(dt);
-      } else if (x.step === 2) harmonics(); else if (x.step === 3) phase(); else learn();
+      } else if (x.step === 2) harmonics(); else if (x.step === 3) phase(); else if (x.step === 4) learn(); else weld();
     }
   };
 });

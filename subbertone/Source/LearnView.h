@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "LearnLines.h"
 #include "LearnWorker.h"
 #include "Theme.h"
 
@@ -25,7 +26,8 @@
  * lines the analysis found, faint and only where they are present, each with a tag at the right edge (click a line or
  * its tag to follow it); the stretches that no longer matched what was learned, in the pass under way and, ahead of
  * the playhead, in the pass before (red); what the live tracker hears during playback (dots) and the playhead. The
- * wheel zooms the frequency axis; double-click fits it again. The status line names the analysis, then any warning
+ * wheel zooms the frequency axis; double-click fits it again. (The lane and its live marks are drawn by LearnPlot and
+ * LearnLiveLayer, which the scope's LINES uses too.) The status line names the analysis, then any warning
  * (part no longer matches, the pitch was ambiguous), then its figures: cut to fit its row, it loses figures first.
  *
  * Message thread only. The editor calls update() 20 times a second while the view shows. It repaints only what changed:
@@ -75,6 +77,10 @@ public:
     /** A timeline position: "0:07.8", "12:03.5", "1:02:03.5", "-0:04.0" (before 0). */
     static juce::String formatTime(double seconds);
 
+    /** A region's span for its button and menu: its timeline times, or for a sound learned without a timeline
+        "SOUND n · length · LEARNED hh:mm". */
+    static juce::String describeSpan(const subbertone::learn::Region& region, const subbertone::learn::Snapshot& snapshot);
+
     //==============================================================================
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -82,7 +88,6 @@ public:
 
 private:
     class PitchLane;
-    class LiveLayer;
     class MenuButton;
     class CloseButton;
 
@@ -105,7 +110,6 @@ private:
     void setGapFillFromSlider(bool dragEnded);
     std::vector<Run> statusRuns() const;
     void paintStatusLine(juce::Graphics& g, juce::Rectangle<float> area) const;
-    float paintLegend(juce::Graphics& g, juce::Rectangle<float> area) const;
 
     subbertone::learn::Learner& m_learner;
     const Theme::Fonts& m_fonts;
@@ -134,5 +138,5 @@ private:
     juce::TextButton m_followButton, m_clearButton, m_undoButton;
     std::unique_ptr<CloseButton> m_closeButton;
     std::unique_ptr<PitchLane> m_lane;
-    std::unique_ptr<LiveLayer> m_live;
+    std::unique_ptr<LearnLiveLayer> m_live;
 };
