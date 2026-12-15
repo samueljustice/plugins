@@ -787,9 +787,19 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
         block.offlineEdges = m_offlineEdges.load(std::memory_order_acquire);
         learnTransport = &m_soundListener.beginBlock(block);
 
-        // A sound too short to learn: LearnAudio drops what it captured and waits for the sound again.
+        // A sound too short to learn, or a capture the audio dropped out of: LearnAudio drops what it captured and
+        // waits for the sound again.
         if (m_soundListener.takeDiscardCapture())
             m_learnAudio.discardCapture();
+    }
+    else
+    {
+        // Learn unused: the listener only notes that a block came and whether audio sounds in it (a clock read and a
+        // look at the input, which it never changes), so that LEARN, when it is first pressed, knows whether it joins
+        // a sound already playing. Nothing the engine does depends on it.
+        m_soundListener.noteIdleBlock(buffer.getArrayOfReadPointers(), numChannels, numSamples,
+                                      m_resetRequests.load(std::memory_order_acquire),
+                                      m_offlineEdges.load(std::memory_order_acquire));
     }
 
     // Where the listener gives a position of its own, its transport says when it plays: in a render, LearnAudio must

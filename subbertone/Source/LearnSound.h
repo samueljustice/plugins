@@ -341,6 +341,15 @@ namespace subbertone::learn
         /** guided: the engine followed a learned line at the block's end. */
         void endBlock(bool guided) noexcept;
 
+        /** While Learn is unused (the processor calls this instead of beginBlock() and endBlock()), and in the moment
+            between Learn's first use and the port's arrival: notes only that a block arrived, when, how long the run
+            of blocks has been going and whether audio sounds in it. It reads the input and writes nothing but a few
+            numbers of its own: no port, no track, no log, nothing the engine sees. When LEARN is then armed, the
+            listener knows that its first block joins a run already going, where that run started and whether a sound
+            is in the middle of playing (see joinRun()), instead of taking that block for the start of everything. */
+        void noteIdleBlock(const float* const* channels, int numChannels, int numSamples, std::uint32_t resets,
+                           std::uint32_t offlineEdges) noexcept;
+
         /** The way latched for the current run: true = learn by sound. Any thread. */
         bool isSoundWay() const noexcept { return m_soundWay.load(std::memory_order_relaxed); }
 
@@ -421,6 +430,8 @@ namespace subbertone::learn
         enum class Clock { idle, predicted, guided };
 
         void startRun(const Block& block, double now, bool firstPlay, bool afterGap) noexcept;
+        void joinRun(const Block& block) noexcept;
+        bool beginArmedCapture(const Block& block, bool atRunStartOnly) noexcept;
         void endRun(const char* why) noexcept;
         void restartPoint(double now) noexcept;
         void listen(const Block& block) noexcept;
@@ -431,7 +442,7 @@ namespace subbertone::learn
         void letGo(int why) noexcept;
         void becomeGuided(double n, double v, std::uint64_t sound, float residual, int probeLength) noexcept;
         float levelAgainstLearned(std::int64_t start, int length, double v) const noexcept;
-        void predict(std::int64_t onsetStream, double startV, std::uint8_t rule, std::uint64_t soundId) noexcept;
+        void predict(std::int64_t onsetStream, double startV, std::uint8_t rule, std::uint64_t soundId, bool beside = false) noexcept;
         bool tryConfirm() noexcept;
         void keepCheck() noexcept;
         void beginCapture(std::int64_t streamStart, std::int64_t onsetStream, std::uint8_t rule, double selection) noexcept;
@@ -490,6 +501,20 @@ namespace subbertone::learn
         bool m_haveSeen = false;
         int m_runBlocks = 0;
         int m_runResets = 0;
+        // What noteIdleBlock() knows of the run of blocks going on while the listener itself is not running.
+        struct IdleRun
+        {
+            bool inRun = false;
+            double wall = 0.0;                // the clock at its first block
+            std::int64_t samples = 0;         // so far
+            int blocks = 0;
+            std::int64_t firstAudible = -1;   // samples into it, -1 none yet
+            std::int64_t quiet = 0;           // samples in a row below the audible level
+            bool onsetArmed = true;           // as m_onsetArmed
+            bool sounding = false;            // as m_sounding
+        };
+
+        IdleRun m_idle;
         bool m_judged = false;
         bool m_fast = false;
         bool m_offline = false;
@@ -552,6 +577,19 @@ namespace subbertone::learn
         bool m_tooShort = false;
         bool m_interrupted = false;           // the last capture ended at a gap in the audio (a dropout): not learned
         bool m_discardCapture = false;        // see takeDiscardCapture()
+        // A capture cut by a gap of under half a second, and audio again in the first block after it: the same sound
+        // played again from its start, or the rest of it (or something else). The capture's own start tells them
+        // apart: 120 ms of its track from 10 ms in is kept, and the capture begun at that run start stands only once
+        // its 20 to 120 ms fit there (see afterListening()).
+        static constexpr int c_startProbeFrom = 30;      // track samples after the capture's first (or its onset)
+        static constexpr int c_startProbeLength = 360;
+        std::array<float, c_startProbeLength> m_startProbe {};   // of the capture under way
+        std::array<float, c_startProbeLength> m_priorProbe {};   // of the capture the gap cut
+        bool m_startProbeHeld = false;
+        bool m_priorProbeHeld = false;
+        bool m_retryAtRunStart = false;       // this block's run start cut a capture (startRun())
+        bool m_provisional = false;           // the capture under way began at such a run start and is not yet proven
+        bool m_awaitingPass = false;          // armed in a looping Preview: the capture starts with its next pass
         Expectation m_local;                  // what the latest capture expects, until the worker says more
         std::uint32_t m_workerExpectSeq = 0;
         Expectation m_worker;
@@ -571,6 +609,7 @@ namespace subbertone::learn
         std::uint8_t m_predictRule = 0;
         std::uint64_t m_predictSound = 0;
         int m_attempt = 0;
+        bool m_predictBeside = false;         // the prediction is tried while another position is still followed
         // searches
         std::int64_t m_lastProbeEnd = 0;
         std::uint32_t m_posted = 0;

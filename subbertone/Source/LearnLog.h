@@ -27,10 +27,12 @@ namespace subbertone::learn::log
         captureStarted,   // i: run, rule, stream sample, slot; d: selection s, floor dB, bpm
         captureEnded,     // i: run, why, stream sample; d: seconds heard
         offlineEdge,      // i: run, edges
-        expectation       // i: run, valid, rule, sound; d: start (virtual seconds)
+        expectation,      // i: run, valid, rule, sound; d: start (virtual seconds)
+        joined,           // i: run, blocks before, stream sample, sounding; d: seconds the run had been going
+        captureProved         // i: run, accepted, stream sample; d: residual dB (a capture begun right after a gap)
     };
 
-    enum LetGo : int { keepMiss = 0, regionEnd = 1, newRun = 2, armed = 3, loopBoundary = 4, wentQuiet = 5 };
+    enum LetGo : int { keepMiss = 0, regionEnd = 1, newRun = 2, armed = 3, loopBoundary = 4, wentQuiet = 5, selectionStart = 6 };
     enum CaptureEnd : int { selection = 0, silence = 1, cameRound = 2, stall = 3, restart = 4, newRunEnd = 5,
                             maximum = 6, offline = 7, dropout = 8 };
 

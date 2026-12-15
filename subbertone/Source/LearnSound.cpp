@@ -29,6 +29,8 @@ namespace subbertone::learn
                                                         // there as it is being played (at the level it matched at) ...
         constexpr float c_learnedLoudRatio = 0.01f;     // ... where the learned sound is within 20 dB of its loudest
         constexpr double c_analysisWaitSeconds = 10.0;
+        constexpr float c_plainAudibleAmp = 3.1622777e-4f;   // -70 dBFS: audible before a run's floor is known
+        constexpr float c_steadyFloorDb = -40.0f;       // armed and waiting: a floor this loud is a sound going on
         constexpr double c_keepEarlyTrack = 750;        // keep checks: every 0.25 s for the first 2 s, then every 0.5 s
         constexpr double c_keepLateTrack = 1500;
         constexpr std::int64_t c_earlyTrack = 6000;     // 2 s of track
@@ -640,6 +642,9 @@ namespace subbertone::learn
         m_quietSamples = 0;
         m_onsetArmed = true;
         m_local = {};
+        m_idle = {};
+        m_startProbeHeld = m_priorProbeHeld = false;
+        m_retryAtRunStart = m_provisional = m_awaitingPass = m_predictBeside = false;
         m_prepared = usable;
     }
 
@@ -662,6 +667,7 @@ namespace subbertone::learn
 
         m_inRun = false;
         m_newRunPending = true;
+        m_idle = {};
         std::shared_ptr<MatchPort> port;
 
         {
@@ -811,7 +817,14 @@ namespace subbertone::learn
         m_blockSamples = m_prepared && m_p != nullptr && n > 0 ? n : 0;
 
         if (! m_prepared || m_p == nullptr || n <= 0 || block.host == nullptr)
+        {
+            // Learn is in use but its port has not arrived yet (LEARN is being armed right now): the run goes on being
+            // noted, as while Learn was unused.
+            if (m_p == nullptr)
+                noteIdleBlock(block.channels, block.numChannels, n, block.resets, block.offlineEdges);
+
             return block.host != nullptr ? *block.host : m_out;
+        }
 
         const double now = m_clock();
         m_blockCount.fetch_add(1, std::memory_order_release);
@@ -831,7 +844,9 @@ namespace subbertone::learn
         bool firstPlay = false;
         const bool sameRunSoFar = ! newRun;
 
-        if (m_haveSeen && block.offlineEdges != m_seenEdges)
+        const bool edgesChanged = m_haveSeen && block.offlineEdges != m_seenEdges;
+
+        if (edgesChanged)
         {
             newRun = true;
             post(log::offlineEdge, block.offlineEdges);
@@ -854,10 +869,23 @@ namespace subbertone::learn
         m_seenResets = block.resets;
         m_haveSeen = true;
 
+        // The listener's first block (LEARN just armed on an instance that had not used it, or sounds just given to
+        // one) while blocks were already arriving without a gap: it joins that run rather than starting one.
+        const bool joins = newRun && m_idle.inRun && ! gap && ! edgesChanged && ! firstPlay;
+
         if (newRun)
+        {
             startRun(block, now, firstPlay, afterGap && ! firstPlay);
+
+            if (joins)
+                joinRun(block);
+        }
         else if (resetsCame)
+        {
             restartPoint(now);
+        }
+
+        m_idle.inRun = false;
 
         if (! m_way)
             return *block.host;
@@ -918,6 +946,7 @@ namespace subbertone::learn
             // The worker ended the capture while the host had stopped calling: LearnAudio has it already.
             m_capturing = false;
             m_endCapture = false;
+            m_provisional = false;
             m_tooShort = m_stalledTooShort.load(std::memory_order_relaxed);
             m_statusLearned.store(static_cast<float>(static_cast<double>(m_stream - m_captureStream) / m_rate), std::memory_order_relaxed);
             post(log::captureEnded, log::stall, m_stream, 0, static_cast<double>(m_stream - m_captureStream) / m_rate);
@@ -978,6 +1007,9 @@ namespace subbertone::learn
         if (m_capturing && m_hostOffline && ! m_endCapture)
             endCapture(log::offline);
 
+        m_awaitingPass = false;
+        bool retry = false;
+
         if (m_capturing)
         {
             const std::int64_t position = m_captureSlotSample + (m_stream - m_captureStream);
@@ -1000,6 +1032,7 @@ namespace subbertone::learn
                 // stays armed and says so.
                 m_capturing = false;
                 m_endCapture = false;
+                m_provisional = false;
                 m_interrupted = m_endWhy == log::dropout;
                 m_tooShort = ! m_interrupted && static_cast<double>(sound) < c_minCaptureSeconds * m_rate;
                 m_discardCapture = m_tooShort || m_interrupted;
@@ -1018,6 +1051,15 @@ namespace subbertone::learn
                     if (m_captureRule == 1 && m_captureSelection > 0.0)
                         m_nextLoopStart = m_captureStream + static_cast<std::int64_t>(std::llround(m_captureSelection));
                 }
+                else if (m_interrupted && m_retryAtRunStart && m_startProbeHeld)
+                {
+                    // The gap that cut it is this block's run start. If audio starts again right here it may be the
+                    // same sound played again from its start (stop and play, with under half a second between):
+                    // a capture begins at once, to be proven against the start of the one just dropped.
+                    m_priorProbe = m_startProbe;
+                    m_priorProbeHeld = true;
+                    retry = true;
+                }
             }
             else
             {
@@ -1026,39 +1068,10 @@ namespace subbertone::learn
         }
         else if (armed && ! m_hostOffline)
         {
-            const Transport& host = *block.host;
-            const bool selection = block.audioSuite && host.hasLoopPoints && host.hasBpm && host.bpm > 0.0
-                                && std::isfinite(host.bpm) && host.loopEndPpq > host.loopStartPpq;
-            const double selectionSamples = selection ? (host.loopEndPpq - host.loopStartPpq) * 60.0 / host.bpm * m_rate : 0.0;
-
             if (m_state != Clock::idle)
                 letGo(log::armed);
 
-            if (selection && m_runBlocks == 1)
-            {
-                beginCapture(m_stream, m_runFirstAudible >= 0 ? m_runFirstAudible : m_stream, 1, selectionSamples);
-            }
-            else if (selection && selectionSamples >= c_minCaptureSeconds * m_rate)
-            {
-                // A looping Preview already running: from the next pass (it keeps counting, never jumps back).
-                const double into = static_cast<double>(m_stream - m_runStart);
-                const double k = std::ceil(into / selectionSamples - 1.0e-9);
-                const auto boundary = m_runStart + static_cast<std::int64_t>(std::llround(k * selectionSamples));
-
-                if (boundary >= m_stream && boundary < m_stream + n)
-                    beginCapture(boundary, boundary, 1, selectionSamples);
-            }
-            else if (m_onsetThisBlock >= 0)
-            {
-                beginCapture(m_stream, m_onsetThisBlock, 0, 0.0);
-            }
-
-            if (m_capturing)
-            {
-                m_out.hasTime = true;
-                m_out.isPlaying = true;
-                m_out.timeInSamples = m_captureSlotSample + (m_stream - m_captureStream);
-            }
+            m_awaitingPass = beginArmedCapture(block, false);
         }
         else if (m_state == Clock::guided && ! armed)
         {
@@ -1067,8 +1080,23 @@ namespace subbertone::learn
             m_out.timeInSamples = static_cast<std::int64_t>(std::llround(m_V * m_rate + (static_cast<double>(m_stream) - m_N)));
         }
 
+        if (retry && armed && ! m_hostOffline)
+        {
+            // LearnAudio drops what it held of the capture the gap cut (takeDiscardCapture()) and, given this block
+            // as playing at the slot's start, begins again in it.
+            beginArmedCapture(block, true);
+            m_provisional = m_capturing;
+        }
+
+        m_retryAtRunStart = false;
+
+        // Waiting, and audio is sounding: by the samples since the last quarter second of quiet, or, where the floor
+        // has risen to a steady sound's own level (nothing then stands 12 dB over it), by that floor. Not while a
+        // looping Preview's next pass is awaited: that needs no stop.
+        const bool sounding = (m_sounding && ! m_onsetArmed) || (m_windowCount >= 4 && m_floorDb > c_steadyFloorDb);
+
         m_statusWaiting.store(armed && ! m_capturing, std::memory_order_relaxed);
-        m_statusSounding.store(armed && ! m_capturing && m_sounding && ! m_onsetArmed, std::memory_order_relaxed);
+        m_statusSounding.store(armed && ! m_capturing && ! m_awaitingPass && sounding, std::memory_order_relaxed);
 
         listen(block);
         afterListening(block);
@@ -1164,10 +1192,16 @@ namespace subbertone::learn
         m_floorDb = -90.0f;
         m_audibleAmp = 3.1622777e-4f;
 
+        m_predictBeside = false;
+        m_retryAtRunStart = false;
+
         if (m_capturing)
         {
             if (m_way)
+            {
                 endCapture(afterGap ? log::dropout : log::newRunEnd);
+                m_retryAtRunStart = afterGap;
+            }
             else
                 m_capturing = m_endCapture = false;   // a DAW's first play: the capture starts with playback as today
         }
@@ -1185,6 +1219,158 @@ namespace subbertone::learn
                                 | (host.hasTime ? 16 : 0) | (host.isPlaying ? 32 : 0) | (host.hasBpm ? 64 : 0)
                                 | (host.hasPpq ? 128 : 0) | (host.hasLoopPoints ? 256 : 0),
              host.timeInSamples, m_stream, host.bpm, host.loopStartPpq, host.loopEndPpq);
+    }
+
+    void SoundListener::joinRun(const Block& block) noexcept
+    {
+        // startRun() has just set this block up as a run's first. It is not: blocks were arriving before the listener
+        // was (noteIdleBlock()). The run started when they did, so a looping Preview's passes are counted from its
+        // real start, a render's handle from its real first sample, and the pace over all of it; and a sound in the
+        // middle of playing is not taken for one that starts here: LEARN waits for it to stop, as on an instance that
+        // was listening all along. Only what the listener did not hear is missing: the ring starts here (the fence
+        // startRun() set), and the levels are measured from here.
+        m_runStart = m_stream - m_idle.samples;
+        m_runWall = m_idle.wall;
+        m_runBlocks = m_idle.blocks;
+        m_runFirstAudible = m_idle.firstAudible >= 0 ? m_runStart + m_idle.firstAudible : -1;
+        m_onsetArmed = m_idle.onsetArmed;
+        m_quietSamples = m_idle.quiet;
+        m_sounding = m_idle.sounding;
+
+        if (block.audioSuite && block.nonRealtime)
+            m_cadenceFrom = m_runNoMatchSince + std::max<std::int64_t>(0, static_cast<std::int64_t>(2.0 * c_trackRate)
+                                                                              - trackFromStream(static_cast<double>(m_idle.samples)));
+
+        post(log::joined, m_idle.blocks, m_stream, m_idle.sounding && ! m_idle.onsetArmed ? 1 : 0,
+             static_cast<double>(m_idle.samples) / m_rate);
+    }
+
+    void SoundListener::noteIdleBlock(const float* const* channels, int numChannels, int numSamples, std::uint32_t resets,
+                                      std::uint32_t offlineEdges) noexcept
+    {
+        if (! m_prepared || numSamples <= 0)
+            return;
+
+        const double now = m_clock();
+        const bool edgesChanged = m_haveSeen && offlineEdges != m_seenEdges;
+        const bool resetsCame = m_haveSeen && resets != m_seenResets;
+        m_seenEdges = offlineEdges;
+        m_seenResets = resets;
+        m_haveSeen = true;
+
+        if (m_inRun)
+            m_newRunPending = true;   // the listener's own run is not being fed: its next block starts another
+
+        // A run, as beginBlock() counts them: a fresh one after prepare, a change of the offline flag or a gap.
+        if (! m_idle.inRun || edgesChanged || m_lastWall < 0.0 || now - m_lastWall >= c_newRunGapSeconds)
+        {
+            m_idle = {};
+            m_idle.inRun = true;
+            m_idle.wall = now;
+        }
+        else if (resetsCame && now - m_idle.wall >= c_earlyResetSeconds)
+        {
+            m_idle.onsetArmed = true;   // a restart point (restartPoint())
+        }
+
+        // Whether audio sounds, as beginBlock() tells it sample by sample, from the block's first audible sample (only
+        // looked for while none is expected to have come) and its last. In silence that is one pass over the block;
+        // while a sound plays, a look at its last sample or two.
+        const float limit = c_plainAudibleAmp * static_cast<float>(std::max(1, numChannels));
+        const auto audible = [channels, numChannels, limit](int i) noexcept
+        {
+            float sum = 0.0f;
+
+            for (int ch = 0; ch < numChannels; ++ch)
+                sum += channels[ch][i];
+
+            return std::abs(sum) > limit;
+        };
+
+        int first = -1;
+        int last = -1;
+
+        if (channels != nullptr && numChannels > 0)
+        {
+            if (m_idle.onsetArmed)
+            {
+                for (int i = 0; i < numSamples && first < 0; ++i)
+                    if (audible(i))
+                        first = i;
+            }
+
+            if (! m_idle.onsetArmed || first >= 0)
+            {
+                for (int i = numSamples - 1; i >= std::max(first, 0) && last < 0; --i)
+                    if (audible(i))
+                        last = i;
+            }
+        }
+
+        if (last >= 0)
+        {
+            if (m_idle.firstAudible < 0)
+                m_idle.firstAudible = m_idle.samples + std::max(first, 0);
+
+            m_idle.onsetArmed = false;
+            m_idle.sounding = true;
+            m_idle.quiet = numSamples - 1 - last;
+        }
+        else
+        {
+            m_idle.quiet += numSamples;
+        }
+
+        if (m_idle.quiet >= static_cast<std::int64_t>(c_onsetQuietSeconds * m_rate))
+        {
+            m_idle.onsetArmed = true;
+            m_idle.sounding = false;
+        }
+
+        m_idle.samples += numSamples;
+        m_idle.blocks = std::min(m_idle.blocks + 1, 1 << 30);
+        m_lastWall = now;
+    }
+
+    bool SoundListener::beginArmedCapture(const Block& block, bool atRunStartOnly) noexcept
+    {
+        // LEARN is armed and nothing is being captured: does the stretch to learn start in this block? True while a
+        // looping Preview's next pass is awaited.
+        const Transport& host = *block.host;
+        const int n = block.numSamples;
+        const bool selection = block.audioSuite && host.hasLoopPoints && host.hasBpm && host.bpm > 0.0
+                            && std::isfinite(host.bpm) && host.loopEndPpq > host.loopStartPpq;
+        const double selectionSamples = selection ? (host.loopEndPpq - host.loopStartPpq) * 60.0 / host.bpm * m_rate : 0.0;
+        bool awaiting = false;
+
+        if (selection && m_runBlocks == 1)
+        {
+            beginCapture(m_stream, m_runFirstAudible >= 0 ? m_runFirstAudible : m_stream, 1, selectionSamples);
+        }
+        else if (selection && selectionSamples >= c_minCaptureSeconds * m_rate)
+        {
+            // A looping Preview already running: from the next pass (it keeps counting, never jumps back).
+            const double into = static_cast<double>(m_stream - m_runStart);
+            const double k = std::ceil(into / selectionSamples - 1.0e-9);
+            const auto boundary = m_runStart + static_cast<std::int64_t>(std::llround(k * selectionSamples));
+            awaiting = true;
+
+            if (! atRunStartOnly && boundary >= m_stream && boundary < m_stream + n)
+                beginCapture(boundary, boundary, 1, selectionSamples);
+        }
+        else if (m_onsetThisBlock >= 0)
+        {
+            beginCapture(m_stream, m_onsetThisBlock, 0, 0.0);
+        }
+
+        if (m_capturing)
+        {
+            m_out.hasTime = true;
+            m_out.isPlaying = true;
+            m_out.timeInSamples = m_captureSlotSample + (m_stream - m_captureStream);
+        }
+
+        return awaiting && ! m_capturing;
     }
 
     void SoundListener::endRun(const char* why) noexcept
@@ -1274,6 +1460,9 @@ namespace subbertone::learn
         m_roundWatch = false;
         m_tooShort = false;
         m_interrupted = false;
+        m_startProbeHeld = false;
+        m_provisional = false;
+        m_predictBeside = false;
         m_p->roundProbe.store(-1, std::memory_order_relaxed);
         m_p->roundFound.store(-1, std::memory_order_relaxed);
 
@@ -1440,6 +1629,42 @@ namespace subbertone::learn
         const bool armed = block.captureArmed && m_captureSlot.load(std::memory_order_acquire) >= 0;
         const int n = block.numSamples;
 
+        // The capture's own start, kept in case a gap cuts it; and a capture begun in the block after such a gap,
+        // proven or dropped: its 20 to 120 ms must fit the start of the one the gap cut, within +-3 ms, as a search's
+        // probe must fit. If it does, this is that sound again from its start and the capture stands. If not it is
+        // the rest of the sound, or something else: dropped as the first was, and LEARN says it was interrupted.
+        if (m_capturing && ! m_endCapture)
+        {
+            const std::int64_t origin = trackFromStream(static_cast<double>(m_captureRule == 0 ? m_captureOnset : m_captureStream))
+                                      + c_startProbeFrom;
+
+            if (m_provisional && written >= origin + c_startProbeFrom + c_searchProbe)
+            {
+                std::array<float, c_searchProbe> probe {};
+
+                for (int t = 0; t < c_searchProbe; ++t)
+                    probe[static_cast<std::size_t>(t)] = port.trackAt(origin + c_startProbeFrom + t);
+
+                const Fit fit = m_priorProbeHeld ? fit3(probe.data(), c_searchProbe, m_priorProbe.data(), c_startProbeLength,
+                                                        c_startProbeFrom, c_fitLags)
+                                                 : Fit {};
+                const bool proven = fit.accepted(c_acceptResidual);
+                m_provisional = false;
+                post(log::captureProved, proven ? 1 : 0, m_stream, 0, toDb(fit.residual));
+
+                if (! proven)
+                    endCapture(log::dropout);
+            }
+
+            if (! m_startProbeHeld && written >= origin + c_startProbeLength)
+            {
+                for (int t = 0; t < c_startProbeLength; ++t)
+                    m_startProbe[static_cast<std::size_t>(t)] = port.trackAt(origin + t);
+
+                m_startProbeHeld = true;
+            }
+        }
+
         // The capture: the sound came round again (a looping Preview or audition without usable loop points).
         if (m_capturing && ! m_endCapture)
         {
@@ -1500,7 +1725,26 @@ namespace subbertone::learn
                         predict(at, expected.startV, 1, expected.soundId);
                 }
             }
+            else if (m_state == Clock::guided && expected.rule == 1 && m_offline && m_audioSuite && ! m_predictBeside)
+            {
+                // An AudioSuite Render that reaches its selection while a position found inside the handle is still
+                // followed (the handle's audio lay in another learned sound, or was taken for one): the selection's
+                // start is predicted all the same, beside what is followed, unless that already is the selection's
+                // start. Confirmed, it takes over (tryConfirm()); refused, what is followed stays.
+                const std::int64_t at = m_runStart + static_cast<std::int64_t>(std::llround(2.0 * m_rate));
+
+                if (at >= m_stream && at < m_stream + n)
+                {
+                    const double vAt = m_V + (static_cast<double>(at) - m_N) / m_rate;
+
+                    if (std::abs(vAt - expected.startV) > static_cast<double>(c_fitLags) / c_trackRate)
+                        predict(at, expected.startV, 1, expected.soundId, true);
+                }
+            }
         }
+
+        if (armed || m_capturing)
+            m_predictBeside = false;
 
         // A looping Preview of a selection learned in an earlier run.
         if (m_audioSuite && ! m_offline && block.host->hasLoopPoints && block.host->hasBpm && block.host->bpm > 0.0
@@ -1517,7 +1761,7 @@ namespace subbertone::learn
             }
         }
 
-        if (m_state == Clock::predicted)
+        if (m_state == Clock::predicted || m_predictBeside)
             tryConfirm();
 
         // Guided, and the audio has stopped where the learned sound goes on (an audition stopped part way, then silence
@@ -1691,8 +1935,12 @@ namespace subbertone::learn
         if (sound == m_runPredictedSound && sound != 0)
             m_runMatchedPredicted = true;
 
-        // Recognised from its top: within 0.15 s of the run's first sound and of the sound's own start.
-        if (const Region* region = regionAt(v); region != nullptr && region->anchor != nullptr && m_runFirstAudible >= 0)
+        // Recognised from its top: within 0.15 s of the run's first sound and of the sound's own start. Not inside an
+        // AudioSuite Render's 2 s handle: what starts there is not the selection being rendered, and expecting it next
+        // would refuse the selection's own start in the next Render of the same clip.
+        const bool inHandle = m_audioSuite && m_hostOffline && n < static_cast<double>(m_runStart) + (2.0 - 0.15) * m_rate;
+
+        if (const Region* region = regionAt(v); ! inHandle && region != nullptr && region->anchor != nullptr && m_runFirstAudible >= 0)
         {
             const double intoSound = v - region->startSeconds() - region->anchor->soundStartSeconds;
             const double intoRun = (n - static_cast<double>(m_runFirstAudible)) / m_rate;
@@ -1720,9 +1968,13 @@ namespace subbertone::learn
         }
     }
 
-    void SoundListener::predict(std::int64_t onsetStream, double startV, std::uint8_t rule, std::uint64_t soundId) noexcept
+    void SoundListener::predict(std::int64_t onsetStream, double startV, std::uint8_t rule, std::uint64_t soundId, bool beside) noexcept
     {
-        m_state = Clock::predicted;
+        // beside: what is followed now stays followed until this prediction is confirmed.
+        if (! beside)
+            m_state = Clock::predicted;
+
+        m_predictBeside = beside;
         m_onsetTrack = trackFromStream(static_cast<double>(onsetStream));
         m_onsetV = startV;
         m_onsetStreamExact = static_cast<double>(onsetStream);
@@ -1742,7 +1994,18 @@ namespace subbertone::learn
         MatchPort& port = *m_p;
         const std::int64_t written = port.written.load(std::memory_order_relaxed);
 
-        while (m_state == Clock::predicted && m_attempt < static_cast<int>(c_confirmOffsets.size()))
+        const auto refuse = [this](int detail) noexcept
+        {
+            if (m_predictBeside)
+                m_predictBeside = false;   // what was followed (if it still is) stays
+            else
+                m_state = Clock::idle;
+
+            m_runPredictVerdict = 2;
+            post(log::refused, m_stream, detail, 0, 0.0);
+        };
+
+        while ((m_state == Clock::predicted || m_predictBeside) && m_attempt < static_cast<int>(c_confirmOffsets.size()))
         {
             const std::int64_t start = m_onsetTrack + c_confirmOffsets[static_cast<std::size_t>(m_attempt)];
 
@@ -1760,9 +2023,7 @@ namespace subbertone::learn
                 if (m_predictSound == 0 && written - m_onsetTrack < c_maxConfirmDelay)
                     return false;
 
-                m_state = Clock::idle;
-                m_runPredictVerdict = 2;
-                post(log::refused, m_stream, -1, 0, 0.0);
+                refuse(-1);
                 return false;
             }
 
@@ -1779,6 +2040,14 @@ namespace subbertone::learn
             if (fit.accepted(c_acceptResidual))
             {
                 const double vProbe = region->startSeconds() + fit.position() / c_trackRate;
+
+                if (m_predictBeside && m_state == Clock::guided)
+                {
+                    post(log::letGo, m_stream, log::selectionStart, static_cast<std::int64_t>(m_guidedSound));
+                    ++m_runLetGos;
+                }
+
+                m_predictBeside = false;
                 becomeGuided(probeStream, vProbe, anchor.soundId, fit.residual, c_confirmProbe);
                 m_runPredictVerdict = 1;
                 post(log::confirmed, static_cast<std::int64_t>(std::llround(probeStream)), m_attempt,
@@ -1791,12 +2060,8 @@ namespace subbertone::learn
             ++m_attempt;   // from the first failure the search runs too (afterListening())
         }
 
-        if (m_state == Clock::predicted)
-        {
-            m_state = Clock::idle;
-            m_runPredictVerdict = 2;
-            post(log::refused, m_stream, 0, 0, 0.0);
-        }
+        if (m_state == Clock::predicted || m_predictBeside)
+            refuse(0);
 
         return false;
     }
@@ -2045,8 +2310,9 @@ namespace subbertone::learn
                 case letGo:
                 {
                     static constexpr const char* whys[] { "keep check missed", "past the sound's end", "new run", "LEARN armed",
-                                                          "loop boundary", "the audio went quiet" };
-                    const auto w = static_cast<std::size_t>(std::clamp<std::int64_t>(e.i[2], 0, 5));
+                                                          "loop boundary", "the audio went quiet",
+                                                          "the selection's start was confirmed" };
+                    const auto w = static_cast<std::size_t>(std::clamp<std::int64_t>(e.i[2], 0, 6));
                     std::snprintf(out, size, "run %lld let go of sound %08llx at stream %.3f s: %s (residual %.1f dB, held %.2f s)",
                                   run, static_cast<unsigned long long>(e.i[3]) >> 32, secs(e.i[1]), whys[w], e.d[0], e.d[1]);
                     return;
@@ -2078,6 +2344,18 @@ namespace subbertone::learn
                     std::snprintf(out, size, "run %lld expects %s sound %08llx (rule %s) at %.3f s of the virtual timeline", run,
                                   e.i[1] != 0 ? "the" : "no", static_cast<unsigned long long>(e.i[3]) >> 32,
                                   e.i[2] == 0 ? "onset" : "run start", e.d[0]);
+                    return;
+
+                case joined:
+                    std::snprintf(out, size, "run %lld joined at stream %.3f s: blocks had been arriving for %.3f s (%lld of them) "
+                                  "before the listener ran; %s", run, secs(e.i[2]), e.d[0], static_cast<long long>(e.i[1]),
+                                  e.i[3] != 0 ? "a sound is playing (not heard from its start)" : "no sound is playing");
+                    return;
+
+                case captureProved:
+                    std::snprintf(out, size, "run %lld capture begun right after a gap, at stream %.3f s: %s (residual %.1f dB "
+                                  "against the start of the capture the gap cut)", run, secs(e.i[2]),
+                                  e.i[1] != 0 ? "the same sound from its start, kept" : "not that sound's start, dropped", e.d[0]);
                     return;
 
                 case offlineEdge:

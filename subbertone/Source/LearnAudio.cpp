@@ -1379,6 +1379,16 @@ namespace subbertone::learn
             return;
 
         restartCapture();
+
+        // What the dropped capture's blocks said of the timeline is forgotten with it: the listener may start the
+        // next capture in this very block, at the same slot (the sound played again right after a gap), and that is
+        // a new pass, not a jump back within the old one (which, heard twice, would count as a loop).
+        m_haveLast = false;
+        m_lastValid = false;
+        m_lastPlaying = false;
+        m_lastJumped = false;
+        m_lastHasPpq = false;
+        m_splitPending = false;
         publishCaptureStatus();
     }
 
