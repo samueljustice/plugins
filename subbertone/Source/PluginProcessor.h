@@ -117,6 +117,19 @@ public:
     bool hasHostTimeline() const;
     bool isStandaloneApp() const { return wrapperType == wrapperType_Standalone; }
 
+    /** Whether LEARN learns sounds here (no usable host timeline: AudioSuite, the standalone app, a sound library's
+        rack, or a host that has not played yet) rather than passages of the timeline. Any thread. */
+    bool learnsBySound() const;
+    /** Not yet known: a host that looks like a stopped DAW and has not played (LEARN speaks of both ways). */
+    bool mayLearnEitherWay() const;
+
+    /** The host's offline flag: counted, so learning by sound sees each render start and end as a run of its own. */
+    void setNonRealtime(bool isNonRealtime) noexcept override;
+
+    /** Tests: behave as in Pro Tools' AudioSuite (set before prepareToPlay), and the listener (its clock). */
+    void setAudioSuiteForTesting(bool audioSuite) { m_audioSuiteForTesting = audioSuite ? 1 : 0; }
+    subbertone::learn::SoundListener& getSoundListenerForTesting() { return m_soundListener; }
+
     /** While an editor shows, the play head is read on every block for hasHostTimeline(), even before Learn is used
         (reading it changes nothing in the sound). */
     void watchHostTimeline(bool watch) { m_timelineWatched.store(watch, std::memory_order_relaxed); }
@@ -253,7 +266,11 @@ private:
                                                    // timeline, 1 a timeline (see isUsableTimeline())
     std::atomic<bool> m_inAudioSuite { false };    // Pro Tools' AudioSuite: no timeline to learn on
     bool m_hostHasPlayed = false;                  // audio thread: the host has said it plays at least once
+    std::atomic<bool> m_hostPlayedSeen { false };  // ... the same, for other threads
+    std::atomic<std::uint32_t> m_offlineEdges { 0 };   // setNonRealtime() calls
+    int m_audioSuiteForTesting = -1;
     bool m_haveHostTime = false;                   // audio thread: the last block read had a position ...
     std::int64_t m_nextHostTime = 0;               // ... and this is where the next one continues it
-    subbertone::learn::Learner m_learner { m_learnStore, m_learnAudio };
+    subbertone::learn::SoundListener m_soundListener;   // learning by sound (before the learner, which points to it)
+    subbertone::learn::Learner m_learner { m_learnStore, m_learnAudio, &m_soundListener };
 };

@@ -74,6 +74,13 @@ namespace subbertone::learn
     inline constexpr float c_maxLineHz = 20000.0f;
     inline constexpr float c_maxCandidateHz = 100000.0f;
 
+    // Learning a sound where the host has no timeline (see LearnSound.h). Such a sound is learned as a region on a
+    // virtual timeline far beyond any timecode a session uses: slot k starts at hop c_soundFirstHop + k *
+    // c_soundSlotHops (about 11.6 days in, 64 s apart), so a real timeline never reaches one and two never meet.
+    inline constexpr std::int64_t c_soundFirstHop = 100'000'000;
+    inline constexpr std::int64_t c_soundSlotHops = 6400;
+    inline constexpr double c_trackRate = 3000.0;      // the anchor track's rate (Hz), whatever the host rate
+
     /** The fingerprint hop at a sample rate, in samples. */
     inline int hopSamplesFor(double sampleRate) noexcept
     {
@@ -179,6 +186,29 @@ namespace subbertone::learn
         std::atomic<int> lastNumStretches { 0 };
     };
 
+    /** What a sound learned without a timeline keeps so it can be found again in the audio: a low-rate copy of its
+        waveform (the anchor track: the mono sum anti-aliased, low-passed at 600 Hz, high-passed at 25 Hz, at
+        c_trackRate, 8-bit mu-law), from the region's start. Immutable once published, and shared between instances
+        through the SoundRegistry. Nothing is ever played from it. */
+    struct SoundAnchor
+    {
+        std::uint64_t soundId = 0;         // random, never 0
+        std::uint8_t startRule = 0;        // 0: the sound starts at an onset; 1: at a run start (an AudioSuite selection)
+        std::uint32_t learnedAt = 0;       // Unix seconds, for the Learn view's label
+        float soundStartSeconds = 0.0f;    // its first audible sample, from the region's start
+        float scale = 1.0f;                // the track's peak: sample = mulawDecode(code) * scale
+        std::vector<std::uint8_t> codes;   // the track at c_trackRate, from the region's start
+
+        // Not saved. Filled before the anchor is published (a state load, the analysis), never later, so the audio
+        // thread can read it through a pinned snapshot.
+        std::vector<float> track;          // decoded, followed by c_anchorPadding zeros
+        float loudestProbeEnergy = 0.0f;   // the largest sum of squares of any 100 ms of the track
+
+        static constexpr int c_anchorPadding = 1200;   // the longest probe the matcher uses (400 ms)
+
+        int numSamples() const noexcept { return static_cast<int>(codes.size()); }
+    };
+
     /** One learned stretch of the timeline. Immutable once published. */
     struct Region
     {
@@ -219,6 +249,11 @@ namespace subbertone::learn
         Quality quality;
         std::shared_ptr<RegionLive> live;  // never null in a published region (the pointee is written by the audio
                                            // thread, the region itself never changes)
+
+        // A sound learned without a timeline (on a virtual slot): how to find it again. Null for a timeline region.
+        std::shared_ptr<const SoundAnchor> anchor;
+
+        bool isBySound() const noexcept { return anchor != nullptr; }
 
         /** Learned before `other`: earlier in learnOrder, or (of the parts of one region) with the lower id. */
         bool learnedBefore(const Region& other) const noexcept
@@ -279,6 +314,26 @@ namespace subbertone::learn
                     return region.get();
 
             return nullptr;
+        }
+
+        /** The region learned as this sound (soundId != 0), if any. */
+        const Region* findSound(std::uint64_t soundId) const noexcept
+        {
+            if (soundId != 0)
+                for (const auto& region : regions)
+                    if (region->anchor != nullptr && region->anchor->soundId == soundId)
+                        return region.get();
+
+            return nullptr;
+        }
+
+        bool hasSounds() const noexcept
+        {
+            for (const auto& region : regions)
+                if (region->anchor != nullptr)
+                    return true;
+
+            return false;
         }
 
         double learnedSeconds() const noexcept

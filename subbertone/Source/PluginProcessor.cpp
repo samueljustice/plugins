@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 
+#include "DiagnosticLog.h"
 #include "PluginEditor.h"
 
 namespace
@@ -116,6 +117,12 @@ SubbertoneAudioProcessor::SubbertoneAudioProcessor()
     // What is learned is saved with the session, so a change to it (on whatever thread made it: the worker
     // publishes new regions) should make the host see the session as changed.
     m_learnStore.setChangeCallback([this] { m_hostDisplay.post(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true)); });
+
+    // Learning by sound. The log is made here, never first on the audio thread (it is written only once an instance
+    // learns by sound).
+    static std::atomic<std::uint32_t> instances { 0 };
+    subbertone::DiagnosticLog::instance();
+    m_soundListener.setInstanceId(++instances);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SubbertoneAudioProcessor::createParameterLayout()
@@ -499,13 +506,17 @@ bool SubbertoneAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts
 
 void SubbertoneAudioProcessor::releaseResources()
 {
+    m_soundListener.release();
+}
 
+void SubbertoneAudioProcessor::setNonRealtime(bool isNonRealtime) noexcept
+{
+    AudioProcessor::setNonRealtime(isNonRealtime);
+    m_offlineEdges.fetch_add(1, std::memory_order_release);
 }
 
 void SubbertoneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
-    juce::ignoreUnused(samplesPerBlock);
-
     m_monoBuffer.assign(c_chunkSize, 0.0f);
     m_wetBuffer.assign(c_chunkSize, 0.0f);
     m_residualBuffer.assign(c_chunkSize, 0.0f);
@@ -542,8 +553,11 @@ void SubbertoneAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBl
 
     // LEARN: the listener's filters and grids for this rate (its buffers only once Learn is used); a capture that
     // was under way at another rate is asked for again. AudioSuite has no timeline to learn on.
-    m_inAudioSuite.store(juce::PluginHostType::isInAAXAudioSuite(*this), std::memory_order_relaxed);
+    const bool audioSuite = m_audioSuiteForTesting >= 0 ? m_audioSuiteForTesting != 0 : juce::PluginHostType::isInAAXAudioSuite(*this);
+    m_inAudioSuite.store(audioSuite, std::memory_order_relaxed);
     m_learnAudio.prepare(sampleRate);
+    m_soundListener.prepare(sampleRate, samplesPerBlock);
+    m_learner.setAudioSuite(audioSuite);
     m_learner.prepare();
     m_liveConfidence = 0.0f;
     m_pitchLearned.store(false, std::memory_order_relaxed);
@@ -743,14 +757,47 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
     // while an editor shows (to tell whether the host has a timeline at all), and no guide is ever given, so the
     // engine runs exactly as it always did.
     subbertone::learn::Transport transport;
+    const subbertone::learn::Transport* learnTransport = &transport;
+    const bool learnInUse = m_learnAudio.isInUse();
 
-    if (m_learnAudio.isInUse() || m_timelineWatched.load(std::memory_order_relaxed))
+    if (learnInUse || m_timelineWatched.load(std::memory_order_relaxed))
     {
         readTransport(transport);
         m_hostTimeline.store(isUsableTimeline(transport, numSamples) ? 1 : 0, std::memory_order_relaxed);
+        m_hostPlayedSeen.store(m_hostHasPlayed, std::memory_order_relaxed);
     }
 
-    m_learnAudio.beginBlock(transport, numSamples, isNonRealtime(), m_pitchGlideParam->load(), m_pitchThresholdParam->load());
+    // Without a usable timeline (AudioSuite, the standalone app, a sound library's rack, a host that has not played
+    // yet) LEARN learns and recognises sounds: the listener gives LearnAudio a position of its own. Elsewhere it hands
+    // on the host's transport untouched.
+    if (learnInUse)
+    {
+        subbertone::learn::SoundListener::Block block;
+        block.host = &transport;
+        block.snapshot = m_learnAudio.pin();
+        block.hostHasPlayed = m_hostHasPlayed;
+        block.nonRealtime = isNonRealtime();
+        block.audioSuite = m_inAudioSuite.load(std::memory_order_relaxed);
+        block.standalone = isStandaloneApp();
+        block.channels = buffer.getArrayOfReadPointers();
+        block.numChannels = numChannels;
+        block.numSamples = numSamples;
+        block.captureArmed = m_learnAudio.takeGate() && m_learnAudio.isCaptureArmed();
+        block.resets = m_resetRequests.load(std::memory_order_acquire);
+        block.offlineEdges = m_offlineEdges.load(std::memory_order_acquire);
+        learnTransport = &m_soundListener.beginBlock(block);
+
+        // A sound too short to learn: LearnAudio drops what it captured and waits for the sound again.
+        if (m_soundListener.takeDiscardCapture())
+            m_learnAudio.discardCapture();
+    }
+
+    // Where the listener gives a position of its own, its transport says when it plays: in a render, LearnAudio must
+    // not take a held position for playback (it does so for hosts that leave "playing" off in offline bounces, which
+    // still applies wherever the host's own transport is handed on).
+    const bool listenerPosition = learnTransport != &transport;
+    m_learnAudio.beginBlock(*learnTransport, numSamples, ! listenerPosition && isNonRealtime(), m_pitchGlideParam->load(),
+                            m_pitchThresholdParam->load());
 
     // Output channels with a MASTER stage and a bypass path (every output channel in practice).
     const int numOutChannels = std::min({ numOutputs, numBufferChannels, static_cast<int>(m_dryDelay.size()) });
@@ -826,6 +873,9 @@ void SubbertoneAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
     const bool learned = m_subharmonicEngine.isGuided();
     m_learnAudio.endBlock(learned);
 
+    if (learnInUse)
+        m_soundListener.endBlock(learned);
+
     const double blockSeconds = static_cast<double>(numSamples) / std::max(1.0, getSampleRate());
     m_liveConfidence += static_cast<float>(1.0 - std::exp(-blockSeconds / 0.1)) * (m_subharmonicEngine.getDetector().getConfidence() - m_liveConfidence);
     m_pitchLearned.store(learned, std::memory_order_relaxed);
@@ -842,6 +892,30 @@ bool SubbertoneAudioProcessor::hasHostTimeline() const
         return false;
 
     return m_hostTimeline.load(std::memory_order_relaxed) != 0;
+}
+
+bool SubbertoneAudioProcessor::learnsBySound() const
+{
+    if (isStandaloneApp() || m_inAudioSuite.load(std::memory_order_relaxed))
+        return true;
+
+    // Once the host has played it has a timeline, and LEARN learns passages on it.
+    if (m_hostPlayedSeen.load(std::memory_order_relaxed))
+        return false;
+
+    // Until then, a host with no usable timeline (a sound library's rack: no play head, or a count that runs on
+    // without playing) learns sounds. One whose play head rests at a position like a stopped DAW's may still play.
+    return m_hostTimeline.load(std::memory_order_relaxed) == 0;
+}
+
+bool SubbertoneAudioProcessor::mayLearnEitherWay() const
+{
+    if (isStandaloneApp() || m_inAudioSuite.load(std::memory_order_relaxed) || m_hostPlayedSeen.load(std::memory_order_relaxed))
+        return false;
+
+    // A play head that rests like a stopped DAW's, never played: LEARN learns the passage as soon as the host plays, or
+    // a sound if it hears one first.
+    return m_hostTimeline.load(std::memory_order_relaxed) > 0;
 }
 
 bool SubbertoneAudioProcessor::isUsableTimeline(const subbertone::learn::Transport& transport, int numSamples)

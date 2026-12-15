@@ -806,7 +806,8 @@ void SubbertoneAudioProcessorEditor::updateLearn()
     const auto status = learner.getStatus();
     const auto snapshot = learner.getSnapshot();
 
-    const bool buttonChanged = m_learnButton.update(status, *snapshot, m_audioProcessor.hasHostTimeline());
+    const bool buttonChanged = m_learnButton.update(status, *snapshot, m_audioProcessor.learnsBySound(),
+                                                    m_audioProcessor.mayLearnEitherWay());
     const bool promptChanged = m_learnPrompt.update(m_learnButton, status);
     m_learnGlow.setMode(LearnGlow::modeFor(m_learnButton.getLook()));
 
@@ -827,6 +828,16 @@ void SubbertoneAudioProcessorEditor::updateLearn()
     {
         m_audioProcessor.getLearnTrail(m_learnTrail);
         m_learnView->update(status, snapshot, m_learnTrail);
+    }
+    else
+    {
+        // The scope's LINES: the trail only while they may show.
+        if (m_waveformVisualizer.wantsLearnTrail())
+            m_audioProcessor.getLearnTrail(m_learnTrail);
+        else
+            m_learnTrail.clear();
+
+        m_waveformVisualizer.updateLines(status, snapshot, m_learnTrail);
     }
 }
 

@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include "LearnAudio.h"
+#include "LearnSound.h"
 #include "LearnStore.h"
 #include "LearnTypes.h"
 #include "OfflinePitchTracker.h"
@@ -32,6 +33,8 @@
  */
 namespace subbertone::learn
 {
+    struct AssembledCapture;
+
     /** Progress and cancellation of one job. */
     struct JobState
     {
@@ -116,7 +119,9 @@ namespace subbertone::learn
             cancelled,
             outOfMemory,
             notKept,         // everything learned was cleared or replaced meanwhile
-            loopTooShort     // the loop is shorter than c_minCaptureSeconds, so it can never be learned
+            loopTooShort,    // the loop is shorter than c_minCaptureSeconds, so it can never be learned
+            soundTooShort,   // learning by sound: the sound heard was shorter than c_minCaptureSeconds
+            soundInterrupted // learning by sound: the audio dropped out while listening, so nothing was learned
         };
 
         Activity activity = Activity::idle;
@@ -151,13 +156,26 @@ namespace subbertone::learn
         double regionFallbackSeconds = 0.0;   // how long fell back to live tracking in its latest pass (or the pass
                                               // before, if more did there)
         bool partlyInvalid = false;           // at least 200 ms of it did
+
+        // Learning by sound (no host timeline here): see LearnSound.h
+        bool bySound = false;                 // this instance learns sounds rather than timeline passages
+        bool audioSuite = false;
+        bool soundMatched = false;            // a learned sound is recognised and followed now
+        std::uint64_t soundPlaying = 0;       // ... this one
+        bool soundSearching = false;
+        float selectionSeconds = 0.0f;        // capturing an AudioSuite selection of this length (0: not known)
+        bool waitingForStart = false;         // armed, waiting for a sound to start
+        bool audioSounding = false;           // ... while audio sounds (it must stop first)
+        float learnedSecondsShown = 0.0f;     // just learned this much (shown for a few seconds)
+        bool renderedBeforeLearn = false;     // a render started before the sound being learned was worked out
     };
 
     //==============================================================================
     class Learner final : private LearnWorker::Client
     {
     public:
-        Learner(LearnStore& store, LearnAudio& audio);
+        /** sound: the processor's listener for learning by sound (null: none). */
+        Learner(LearnStore& store, LearnAudio& audio, SoundListener* sound = nullptr);
         ~Learner() override;
 
         Learner(const Learner&) = delete;
@@ -168,6 +186,9 @@ namespace subbertone::learn
 
         /** After LearnStore::takeState() replaced what is learned: captures and jobs in flight are dropped. */
         void stateLoaded();
+
+        /** Learning by sound: whether this is AudioSuite. */
+        void setAudioSuite(bool audioSuite) noexcept { m_audioSuite.store(audioSuite); }
 
         //==============================================================================
         // Commands
@@ -233,6 +254,11 @@ namespace subbertone::learn
         void analyse(CaptureBuffer& buffer, ArmRecord record, float gapFillSeconds, JobState& job);
         void align(const std::shared_ptr<AlignmentRequest>& request, JobState& job);
         void stopLocked(bool keepForResume);
+        void refreshSoundLocked();
+        void pollSoundLocked();
+        bool prepareSoundRegion(const CaptureBuffer& buffer, AssembledCapture& assembled, SoundListener::CaptureInfo& info);
+        void finishSoundRegion(Region& region, const AssembledCapture& assembled, const CaptureBuffer& buffer,
+                               const SoundListener::CaptureInfo& info, std::vector<std::uint32_t>& replaceIds);
 
         LearnStore& m_store;
         LearnAudio& m_audio;
@@ -264,6 +290,21 @@ namespace subbertone::learn
         std::uint32_t m_retainedRegion = 0;        // ... and that region's id
 
         double m_lastGarbageMs = 0.0;
+
+        // Learning by sound
+        SoundListener* const m_sound;
+        std::atomic<bool> m_audioSuite { false };
+        std::uint64_t m_soundRevision = 0;          // the store revision last handed to the listener
+        std::uint32_t m_outcomeSerial = 0;
+        std::uint64_t m_blockCount = 0;
+        double m_blockCountSinceMs = 0.0;
+        bool m_logRetained = false;
+        bool m_logAnnounced = false;
+        double m_pendingIdleSinceMs = -1.0;
+        void retainLogLocked();
+        double m_learnedShownUntilMs = 0.0;
+        float m_learnedShownSeconds = 0.0f;
+        bool m_adopted = false;
     };
 
     //==============================================================================

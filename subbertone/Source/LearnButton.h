@@ -35,7 +35,8 @@ class LearnGlow;
  *   analysing      the fill pulses, and the bar shows how far the analysis has got
  *   learned here   solid fill: the sub follows what was learned at the playhead
  *   elsewhere      half fill: something is learned, but not where the playhead is (or USE LEARNED is off)
- *   no timeline    dimmed: the host gives no timeline (the standalone app has none), so nothing can be lined up
+ * Where the host has no usable timeline (a sound library's rack, AudioSuite, the standalone app) LEARN learns sounds
+ * instead of passages: the same looks, with prompts and tooltips that speak of sounds (learnsBySound()).
  * plus an amber edge when the analysis could not be sure of the line, and a red dot when part of what was learned no
  * longer matches the audio (neither while USE LEARNED is off: nothing learned is followed then). Each state has its
  * own tooltip.
@@ -59,16 +60,22 @@ public:
         capturing,
         analysing,
         learnedHere,
-        learnedElsewhere,
-        noTimeline
+        learnedElsewhere
     };
 
     explicit LearnButton(subbertone::learn::Learner& learner);
     ~LearnButton() override;
 
-    /** LEARN's status now (the editor's timer), and whether the host gives a timeline (see
-        SubbertoneAudioProcessor::hasHostTimeline()). True if what it shows changed (it wants a repaint). */
-    bool update(const subbertone::learn::Status& status, const subbertone::learn::Snapshot& snapshot, bool hostTimeline);
+    /** LEARN's status now (the editor's timer), and whether it learns sounds here rather than timeline passages (see
+        SubbertoneAudioProcessor::learnsBySound()), or may still do either (a host that has not played yet: see
+        SubbertoneAudioProcessor::mayLearnEitherWay()). True if what it shows changed (it wants a repaint). */
+    bool update(const subbertone::learn::Status& status, const subbertone::learn::Snapshot& snapshot, bool bySound,
+                bool eitherWay = false);
+
+    /** Whether it speaks of sounds (no usable host timeline) or of passages. */
+    bool learnsBySound() const noexcept { return m_bySound; }
+    /** ... or the host has not played yet, so it may learn either. */
+    bool mayLearnEitherWay() const noexcept { return m_eitherWay; }
 
     /** Reads the status from the learner, updates and repaints (after a command, so the button answers at once). */
     void refresh();
@@ -82,7 +89,7 @@ public:
     /** The glow whose clock its outline breathes on (without one, the outline breathes on its own). */
     void setGlow(const LearnGlow* glow) noexcept { m_glow = glow; }
 
-    /** In the standalone app the tooltip of the dimmed button says that the app has no timeline. */
+    /** The standalone app always learns sounds. */
     void setStandaloneApp(bool standalone) noexcept { m_standalone = standalone; }
     bool isStandaloneApp() const noexcept { return m_standalone; }
 
@@ -141,9 +148,12 @@ private:
     bool m_uncertain = false;
     bool m_partlyInvalid = false;
     float m_bar = c_noBar;
-    bool m_hostTimeline = true;          // as last passed to update()
+    bool m_bySound = false;              // as last passed to update()
+    bool m_eitherWay = false;            // ... (and not by sound)
+    bool m_soundsOnly = false;           // what is learned is sounds only (no timeline passage)
     bool m_standalone = false;
-    double m_noTimelineSinceMs = -1.0;   // when the host last started to give no timeline (-1: it gives one)
+    double m_playheadSeen = -1.0;        // learning sounds: the playhead last seen, and when it last moved (a host that
+    double m_playheadMovedMs = 0.0;      // stops calling leaves it where the last block put it)
 
     // A mouse click is held back for the double-click time: if it acted at once, the double-click would have to take
     // it back, and that cannot always be done (a capture would start again from nothing, the audio kept for METHOD

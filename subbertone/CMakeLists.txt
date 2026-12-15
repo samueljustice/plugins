@@ -101,7 +101,12 @@ target_sources(Subbertone
     Source/LearnStore.cpp
     Source/LearnAudio.cpp
     Source/LearnWorker.cpp
+    Source/LearnSound.cpp
+    Source/SoundMatcher.cpp
+    Source/SoundRegistry.cpp
+    Source/DiagnosticLog.cpp
     Source/LearnButton.cpp
+    Source/LearnLines.cpp
     Source/LearnView.cpp
     Source/UpdatePopup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/SammyJUpdateCheck.cpp

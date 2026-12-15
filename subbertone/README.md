@@ -10,7 +10,7 @@ It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/release
 
 The sub is a phase-continuous sine one octave below the input. It follows your playing, glides between notes and fades with the input. All processing is per sample, so it is click-free at any buffer size. Tracking is made steady for difficult material: octave jumps must be confirmed before the sub follows them, short dropouts are held, and a Glide control smooths noisy or wandering sources such as engines.
 
-Learn is for what live tracking struggles with: loop a passage in your host, press LEARN and play it once. Subbertone works out the pitch of the whole pass with hindsight, and from then on, in that passage, the sub follows what it learned: no lag, short gaps bridged and every note starting on its own pitch. You can pick which line it follows, and what it learned is saved with the session. See [Learn](#learn).
+Learn is for what live tracking struggles with: loop a passage in your host, press LEARN and play it once. Subbertone works out the pitch of the whole pass with hindsight, and from then on, in that passage, the sub follows what it learned: no lag, short gaps bridged and every note starting on its own pitch. You can pick which line it follows, and what it learned is saved with the session. In tools without a timeline, such as a sound library's plug-in rack or Pro Tools' AudioSuite, LEARN learns a sound instead and follows it whenever it hears that sound again. See [Learn](#learn).
 
 The harmonic editor has 18 bars. H1 is the sub itself and H2–H16 are its harmonics; S3 and S2, left of H1, are deeper subs. Each bar has a live activity meter. Click to toggle, drag to set, drag across to draw, double-click to reset. The PATTERN menu has ready-made sets (even only, odd only, full series, small speaker, upper partials, sparkle), and "Sub off" leaves only the harmonics: the MaxxBass/RBass trick that makes a sub audible on speakers that cannot play it.
 
@@ -65,6 +65,18 @@ Live tracking has to settle each note's pitch as it plays, without hearing what 
 
 You can also learn without a loop: click LEARN, play the passage and stop the transport. The longest stretch that played without a jump is learned, if it lasted a second or more (listening stops by itself at 60 seconds). A jump to another place, such as a click on the ruler, doesn't end listening. Learning a passage again replaces only the part it overlaps. One instance holds up to 10 minutes of learned passages; past that, the oldest are forgotten first.
 
+**Without a timeline: learn a sound.** A sound library's plug-in rack, Pro Tools' AudioSuite and the standalone app give Subbertone no timeline to remember a passage by, so there LEARN learns a sound instead (a DAW that has not played yet learns the passage as soon as it plays):
+
+1. Click **LEARN**. The prompt reads PLAY THE SOUND ONCE (in AudioSuite, PREVIEW THE SELECTION ONCE).
+2. Play the sound once from its start and let it play through. In AudioSuite, press Preview and let the selection play once. LEARN listens from the first sound it hears (LISTENING, with the seconds heard, or in AudioSuite how much of the selection) and then works the pitch out.
+3. LEARN lights up when the sound plays again, and the sub follows what it learned. In AudioSuite, press Render.
+
+Listening ends when the sound goes quiet for 2 seconds, when playback stops, when the sound comes round again (a looping Preview or audition), at the end of an AudioSuite selection, or at 60 seconds. If audio is already sounding when you click LEARN, the prompt reads STOP, THEN PLAY IT FROM THE START: Subbertone learns a sound from its start. A sound shorter than a second isn't learned. If the audio stops for a moment while LEARN is listening (a dropout, or playback stopped and started again straight away), nothing is learned and the prompt reads INTERRUPTED: PLAY IT AGAIN: play the sound again from its start.
+
+Subbertone then recognises the sound wherever it hears it, from any point in it and at any level. When the sound starts where it was learned, the sub follows from about 20 ms in; started in its middle, from about a tenth of a second in. Until then, and outside learned sounds, the pitch is tracked live. Transfers from a sound library and AudioSuite renders of the sound just played follow it from its first moments, and give the same result every time.
+
+Where a learned sound is kept: in a sound library's rack it is saved with the rack's session and with the host's presets, and transfers made from the rack take it with them. In AudioSuite it stays available while Pro Tools is open, also when the window is closed and opened again; a plug-in preset saved from the AudioSuite window keeps it. Learning the same sound again replaces it. One instance holds up to 64 sounds and 10 minutes in all; past that, the oldest are forgotten first.
+
 **What LEARN shows:**
 
 | LEARN | Prompt beside it | Meaning |
@@ -77,7 +89,14 @@ You can also learn without a loop: click LEARN, play the passage and stop the tr
 | Half lit | | Something is learned, but not where the playhead is (or USE LEARNED is off). |
 | Amber edge | | The pitch was ambiguous: double-click to check which line the sub follows. |
 | Red dot | | Part of what was learned no longer matches the audio, so that part is tracked live. |
-| Dimmed | NEEDS A HOST TIMELINE | The host isn't reporting a timeline here, and LEARN needs one. |
+| Teal outline, breathing | PLAY THE SOUND ONCE, or PREVIEW THE SELECTION ONCE | Without a timeline: waiting for a sound to start. |
+| Teal outline, breathing | STOP, THEN PLAY IT FROM THE START | Audio was sounding when LEARN was clicked. Stop, then play the sound from its start. |
+| Pulsing, with a bar | LISTENING 3.2 S, or LISTENING 40 % | Listening to the sound, or to the AudioSuite selection. |
+| Half lit | LEARNED 3.1 S | Just learned that much of the sound (shown for a few seconds). |
+| Teal outline, breathing | SOUND TOO SHORT (1 S MIN), in red | The sound heard was shorter than a second. LEARN waits for a longer one. |
+| Teal outline, breathing | INTERRUPTED: PLAY IT AGAIN, or INTERRUPTED: PREVIEW IT AGAIN, in red | The audio stopped for a moment while LEARN was listening, so nothing was learned. Play the sound again from its start. |
+| Lit or half lit | RENDERED BEFORE LEARN FINISHED, in red | A render started before the sound being learned was worked out, so it did not follow it. Render again. |
+| Half lit | NO PITCH HEARD: TRY AGAIN, in red | Nothing in the sound just heard had a pitch to learn; what was learned before is kept. |
 
 Hover over LEARN or its prompt for the details, such as how much of a passage no longer matches.
 
@@ -99,13 +118,13 @@ Hover over LEARN or its prompt for the details, such as how much of a passage no
 - **CLEAR** forgets everything learned (with UNDO for 10 seconds). The menu at the left lists every learned passage and can forget the one on show.
 - The status line under the lane names the method and the line, and how cleanly the passage was learned. STEPS counts where the line moves by more than a semitone at once, such as a bass line's note changes; an engine's line glides, and steps only where the engine does: at a gear change, a lift-off or an edit.
 
-With the view closed, the scope's readout says whether the sub follows a learned pitch (LEARNED) or the live tracker (LIVE), with five segments for how sure that pitch is.
+With the view closed, the scope's readout says whether the sub follows a learned pitch (LEARNED) or the live tracker (LIVE), with five segments for how sure that pitch is. The scope's LINES switch shows the same lines as the view while the passage plays (see [Visualiser](#visualiser)).
 
 **Good to know:**
 
 - LEARN follows a sound whose pitch is in the recording throughout: an engine or exhaust recorded close, a voice, a creature, a bass. A recording that is mostly noise with the tone passing through it, such as a pass-by from the roadside or the inside of a moving car, usually gives a broken line or none; live tracking is no better there.
-- LEARN needs a host timeline: it remembers each passage by its place in the timeline. The standalone app, Pro Tools' AudioSuite and hosts that run plug-ins without a transport have none, so LEARN is dimmed there.
-- For the same reason, loop the passage on the timeline. A clip launcher, such as Live's Session View, Bitwig's Clip Launcher or Logic's Live Loops, repeats a clip while the timeline runs on, so LEARN never hears the loop come round: it listens for up to 60 seconds and learns that stretch of the timeline, which the playhead has left by then. In Live, loop the passage in the Arrangement View.
+- In a DAW, LEARN remembers each passage by its place in the timeline. Where there is no timeline (the standalone app, Pro Tools' AudioSuite, a sound library's rack) it learns sounds instead: see "Without a timeline" above. Until a DAW plays for the first time, LEARN's prompt speaks of both: it learns the loop once the DAW plays. A sound learned that way is followed only where there is no timeline, and a passage learned on a timeline only on that timeline; both are kept and saved.
+- Loop the passage on the timeline. A clip launcher, such as Live's Session View, Bitwig's Clip Launcher or Logic's Live Loops, repeats a clip while the timeline runs on, so LEARN never hears the loop come round: it listens for up to 60 seconds and learns that stretch of the timeline, which the playhead has left by then. In Live, loop the passage in the Arrangement View.
 - At another playback speed (half speed, varispeed, a play rate other than 1), the pitch is tracked live: what was learned at normal speed doesn't line up with the audio then.
 - What is learned is saved with the session, so playback after reopening, and offline bounces, follow it too. Subbertone's own presets neither carry nor change it.
 - Your host's own presets (such as .aupreset and .vstpreset files) and its default settings for new instances hold Subbertone's whole state, so they carry what LEARN learned, and loading one replaces what is learned. When the one you load holds nothing learned, the prompt offers FORGOTTEN: CLICK TO UNDO for 10 seconds. To try settings without touching what is learned, use Subbertone's own presets; to keep learned passages out of a host default, save the default from an instance that has learned nothing.
@@ -130,10 +149,20 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 - **Live tracking on engines is unsteady.** Without LEARN, the tracker often sits on a lower line than the firing rate and hops between lines as the revs move. Glide and Max Pitch help; LEARN is the fix.
 
 **Limits by design**
-- LEARN needs a host timeline and a passage of 1 to 60 seconds, up to 10 minutes in all for each instance. It isn't available in the standalone app, in Pro Tools' AudioSuite or in clip launchers. In hosts that don't report their loop points it finishes on the second pass of the loop.
+- LEARN learns a passage of 1 to 60 seconds, up to 10 minutes in all for each instance. It doesn't work in clip launchers. In hosts that don't report their loop points it finishes on the second pass of the loop.
+- Without a timeline, a sound learned there is followed only in hosts without one, and a passage learned on a timeline only on that timeline.
+- Without a timeline, the first moments of a sound are tracked live: about 20 ms when it starts where it was learned (a little longer if its head is faded in), about a tenth of a second when it starts in its middle or was not the sound played last.
+- Other recordings of the same engine can be followed for a moment where they match the learned one closely; Subbertone lets go once they differ.
+- A steady tone or hum is the same everywhere: it is followed, but from wherever it fits first.
+- In AudioSuite, process stereo clips in stereo (multichannel) mode; a single channel of a wide stereo clip is not recognised. LEARN listens to Preview, never to Render.
+- Listening ends after 2 seconds of silence, so a file with a longer pause in it is learned up to the pause. A sound library that moves to the next file with no gap or stop is heard as one sound; LEARNED shows how much was learned.
+- Sounds shorter than a second are not learned.
+- Older versions of Subbertone don't show sounds learned without a timeline. Saving a session there keeps them, but learning or forgetting anything there replaces them.
+- In AudioSuite, a sound stays available to new AudioSuite windows until Pro Tools quits, in any session opened meanwhile. Forget it (Alt-click LEARN) to stop new windows from taking it over.
 - The deeper subs make nothing below 20 Hz. With the sub and both deeper subs at 100%, peaks can be about 9 dB higher than the sub alone, so watch the limiter.
 - In Pro Tools, Subbertone is offered in mono and stereo, not multi-mono or surround.
 - LEARN and the new editor were tested mostly with automated host tests and offline renders. If something behaves oddly in your host, please [open an issue](https://github.com/samueljustice/plugins/issues).
+- Where LEARN learns sounds, Subbertone writes a short diagnostic log of what the host did (numbers only, no audio or file names) to ~/Library/Logs/SammyJ/Subbertone.log on macOS or %APPDATA%\SammyJ\Logs\Subbertone.log on Windows. Attach it to an issue if learning a sound doesn't behave as described.
 
 ## Controls
 
@@ -210,6 +239,10 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 The visualiser draws the input, the harmonics and the sub output in 3D. The top right shows the input's pitch and the sub's (NO PITCH while nothing is tracked), with LEARNED or LIVE before them: whether the pitch comes from what LEARN learned or from the live tracker, and five segments for how sure it is. The bottom right shows the input level. Click a row in the visualiser to show or hide that trace. When there's no signal, it draws the Sweet Justice logo:
 
 <img src="docs/idle-logo.jpg" alt="The visualiser with no signal, drawing the Sweet Justice logo in lines over the 3D grid" width="771">
+
+**LINES.** Once something is learned, a LINES switch appears at the top left of the visualiser. Switch it on, and while the playhead is in a learned passage, or a learned sound plays, the visualiser shows what LEARN learned there instead of the traces, as the Learn view draws it: the line the sub follows (teal) and the sub an octave below it (amber), the other lines the analysis found, fainter, each tagged with its ratio at the right edge, the live tracker's dots, the playhead, and in red any stretch where the audio no longer matches what was learned. Pitch runs up the side on a log scale, with a line at each C; time runs along the bottom, and the passage's times, or the sound's number, length and when it was learned, sit beside the switch. A passage up to 15 seconds long is shown whole; a longer one is shown 10 seconds at a time, moving on as the playhead nears the right edge. Outside learned passages, when playback stops, and with the switch off, the traces show as usual. LINES only changes what the visualiser shows, never the sound, and it is saved with the session.
+
+<img src="docs/lines.png" alt="The visualiser with LINES on, over an engine run-up: the teal line the sub follows and the amber sub rise across the passage, the fainter lines at x2 and x1/2 are tagged at the right, the live tracker's dots fall away from the line after the first few seconds, and the playhead stands at 0:08.7" width="1568">
 
 ## Presets
 

@@ -139,7 +139,15 @@ namespace subbertone::learn
             what it takes to stay within c_maxRegions and c_maxLearnedSeconds: the first learned, what is left of one
             that was cut back counting as old as it was (Region::learnedBefore()). Refused if it fails findProblem()
             after canonicalise(), or if `epoch` is given and getEpoch() has moved on since. */
-        AddResult add(Region region, std::optional<std::uint64_t> epoch = std::nullopt);
+        AddResult add(Region region, std::optional<std::uint64_t> epoch = std::nullopt,
+                      const std::vector<std::uint32_t>& replaceIds = {});
+
+        /** Learn by sound: the first hop of a virtual slot no region (published, or kept for UNDO) uses. */
+        std::int64_t allocateSoundSlot(std::uint64_t excludeSlots = 0) const;
+
+        /** Takes over sounds learned in another instance (AudioSuite): those not held yet, within the limits, keeping
+            their slots. Returns how many. */
+        int addSounds(const std::vector<std::shared_ptr<const Region>>& sounds);
 
         /** Publishes an edited copy of a region under the same id: another line (lineRatio), new gap filling
             (frames, gapFillSeconds), an alignment. The edit runs on a copy, outside the store's lock, and may not
