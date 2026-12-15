@@ -18,7 +18,6 @@ tonalrecall|tonalrecall-v|Tonal Recall|SammyJs Tonal Recall|
 # A sixth field names the repository a plug-in is built in when it isn't this one (a private plug-in):
 # sign-aax on the PC then signs its AAX there. A bundle field can name several bundles, "A;B", and give one
 # the PACE product name it was first signed under, "A=Name" (see bundle/sign-aax-windows.ps1).
-#test dehonk|dehonk-v|De-Honk|SammyJs De-Honk|SammyJs De-Honk
 #test doomeq|doomeq-v|DOOM EQ|SammyJs DOOM EQ|SammyJs DOOM EQ
 #test body-language|body-language-v|Body Language|Body Language||samueljustice/body-language
 #test mixchecker|mixchecker-v|Mix Checker|Mix Checker Offline=Mix Checker;Mix Checker Live|Mix Checker|samueljustice/mixchecker

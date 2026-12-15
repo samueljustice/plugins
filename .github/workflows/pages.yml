@@ -1,6 +1,6 @@
 name: Pages
 
-# Publishes the root README as the project's website (samueljustice.github.io/plugins), so visitors see the
+# Publishes the root README as the project's website (sammyjplugins.com), so visitors see the
 # landing page first instead of the repository's file list. GitHub renders the README (same as on the repo
 # page) and .github/pages/build.py wraps it; .github/pages/manuals.py does the same for each plug-in's own
 # README, as its manual page (/plugins/<id>/). Runs when a README changes, and after the installer workflow

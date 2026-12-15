@@ -1,0 +1,93 @@
+/* The shop's pages (Licences, Terms, Refunds, Privacy, the shop test page) dressed like the homepage
+   (.github/pages/build.py): the same colours, typefaces, labels, buttons and footer. The homepage keeps its
+   styles in the page itself; these are the same rules, kept to what these pages use. */
+:root {
+  --ink: #0f0e0c; --paper: #ece7dc; --dim: #9a9488; --rule: #2e2b26; --red: #e0183f;
+  --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Azeret Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ink); color: var(--paper); font: 400 18px/1.6 var(--display); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+a:hover { color: var(--red); text-decoration-color: var(--red); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+.label, .draft, footer .small, .meta, label, .count { font: 400 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+
+.top { padding: 56px 0 28px; border-bottom: 1px solid var(--rule); }
+.top .label { color: var(--dim); margin: 0 0 18px; }
+.top .label a { color: var(--paper); text-decoration: none; border-bottom: 1px solid var(--red); }
+.top .label a:hover { color: var(--red); }
+h1 { font: 800 clamp(44px, 8vw, 96px)/.92 var(--display); letter-spacing: -.04em; margin: 0; }
+h1 em { font-style: normal; color: var(--red); }
+.draft { display: inline-block; color: var(--red); border: 1px solid var(--red); padding: 3px 8px 2px; margin: 22px 0 0; }
+
+main { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; padding: 48px 0 24px; }
+main > aside { color: var(--dim); font-size: 15px; line-height: 1.5; }
+main > aside p { margin: 0 0 1em; }
+.prose { max-width: 40em; min-width: 0; }
+.prose > :first-child { margin-top: 0; }
+.prose p, .prose ul, .prose ol { margin: 0 0 1em; }
+.prose ul, .prose ol { padding-left: 1.2em; }
+.prose li { margin: .3em 0; }
+.prose li::marker { color: var(--dim); }
+h2 { font: 800 clamp(26px, 3vw, 34px)/1.05 var(--display); letter-spacing: -.025em; margin: 48px 0 16px; }
+h3 { font: 600 21px/1.25 var(--display); margin: 32px 0 10px; }
+.todo { color: var(--red); }
+
+section.part { padding: 0 0 40px; border-bottom: 1px solid var(--rule); margin-bottom: 40px; }
+section.part:last-child { border-bottom: 0; }
+form { margin: 0 0 18px; }
+label { display: block; color: var(--dim); margin: 0 0 8px; }
+.field { display: flex; flex-wrap: wrap; gap: 10px; }
+input[type=text], input[type=email] { flex: 1 1 18em; min-width: 0; padding: 13px 14px; font: 500 17px/1.2 var(--mono); letter-spacing: .04em; color: var(--paper);
+  background: #191815; border: 1.5px solid var(--rule); border-radius: 2px; }
+input[type=text]:focus, input[type=email]:focus { outline: none; border-color: var(--paper); }
+input[aria-invalid=true] { border-color: var(--red); }
+.hint { color: var(--dim); font-size: 15px; margin: 8px 0 0; }
+.button { display: inline-block; padding: 13px 22px; font: 600 17px/1 var(--display); color: var(--paper); text-decoration: none; background: none;
+  border: 1.5px solid var(--paper); border-radius: 2px; cursor: pointer; }
+.button.fill { background: var(--paper); color: var(--ink); }
+.button:hover, .button:focus-visible { background: var(--red); border-color: var(--red); color: #fff; }
+.button.small { padding: 8px 14px; font-size: 15px; }
+.button[disabled] { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+[role=status]:empty, [role=alert]:empty { display: none; }
+.message { margin: 14px 0 0; padding: 12px 14px; border-left: 2px solid var(--red); font-size: 16px; }
+.message.ok { border-color: var(--paper); }
+
+.count { color: var(--paper); margin: 22px 0 10px; }
+.count span { color: var(--red); }
+.machines { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.machines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.machines .name { font-weight: 600; overflow-wrap: anywhere; }
+.machines .meta { color: var(--dim); display: block; margin-top: 2px; }
+.machines .confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 16px; }
+
+.shop-buy { padding: 20px 0; border-top: 1px solid var(--rule); }
+.shop-buy h3 { margin: 0 0 8px; }
+.shop-buy p { margin: 6px 0 0; color: var(--dim); font-size: 15px; }
+.shop-price { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.shop-price > span { font-weight: 700; font-size: 24px; color: var(--paper); }
+.shop-panel { display: block; margin: 14px 0 0; padding: 14px 16px; border: 1px solid var(--rule); max-width: 36em; }
+.shop-panel label { display: flex; gap: 10px; align-items: flex-start; color: var(--paper); font: 400 15px/1.45 var(--display); letter-spacing: 0; text-transform: none; margin: 0; }
+.shop-panel input { margin: 3px 0 0; width: 18px; height: 18px; flex: none; accent-color: var(--red); }
+.shop-panel .button { margin-top: 12px; }
+.shop-panel [role=status] { display: block; margin-top: 10px; font-size: 15px; }
+.shop-panel [role=status]:empty { display: none; }
+
+footer { padding: 48px 0 80px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; border-top: 1px solid var(--rule); }
+footer h3 { font: 800 26px/1 var(--display); letter-spacing: -.02em; margin: 0; }
+footer .small { color: var(--dim); margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+footer .small a { color: var(--paper); }
+
+@media (max-width: 860px) {
+  body { font-size: 17px; }
+  .wrap { padding: 0 20px; }
+  .top { padding-top: 36px; }
+  main, footer { grid-template-columns: 1fr; }
+  main > aside { margin-bottom: 18px; }
+  footer h3 { margin-bottom: 18px; }
+  .machines li { grid-template-columns: 1fr; }
+  input[type=text], input[type=email] { font-size: 15px; letter-spacing: .02em; }
+}

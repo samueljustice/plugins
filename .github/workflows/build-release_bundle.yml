@@ -64,7 +64,7 @@ jobs:
     outputs:
       go: ${{ steps.g.outputs.go }}
     steps:
-    # Signing a pre-release (a test build, such as De-Honk 0.0.x) changes nothing in the installer:
+    # Signing a pre-release (a test build) changes nothing in the installer:
     # bundle/resolve-releases.sh only takes full releases. So that signing run doesn't rebuild it.
     - name: Skip AAX signing of a pre-release
       id: g

@@ -60,7 +60,7 @@ A six-band parametric EQ whose curve display runs DOOM.
 
 ## Downloads
 
-Test builds are pre-releases tagged `doomeq-v*` on the [releases page](https://github.com/samueljustice/plugins/releases). Each one has a macOS and a Windows installer, plus the plug-ins as zips. Once the AAX is PACE-signed, `doomeq-test-installers.yml` rebuilds both installers with it in. DOOM EQ is in the Toys section of [the website](https://samueljustice.github.io/plugins/), with its own installers; it isn't in the combined Sammy J installer.
+Test builds are pre-releases tagged `doomeq-v*` on the [releases page](https://github.com/samueljustice/plugins/releases). Each one has a macOS and a Windows installer, plus the plug-ins as zips. Once the AAX is PACE-signed, `doomeq-test-installers.yml` rebuilds both installers with it in. DOOM EQ is in the Toys section of [the website](https://sammyjplugins.com/), with its own installers; it isn't in the combined Sammy J installer.
 
 ## Building
 

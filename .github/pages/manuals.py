@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds a manual page for each plug-in (samueljustice.github.io/plugins/<id>/) from its own README.
+"""Builds a manual page for each plug-in (sammyjplugins.com/<id>/) from its own README.
 
     manuals.py <out dir> <owner/repo>
 
@@ -33,6 +33,7 @@ import sys
 import urllib.request
 
 import releases
+import shop
 
 SINGLE = None
 if len(sys.argv) > 1 and sys.argv[1] == "--single":
@@ -40,12 +41,12 @@ if len(sys.argv) > 1 and sys.argv[1] == "--single":
     ap = argparse.ArgumentParser(prog="manuals.py --single")
     ap.add_argument("markdown"); ap.add_argument("out")
     ap.add_argument("--id", required=True); ap.add_argument("--name", required=True)
-    ap.add_argument("--home", default="https://samueljustice.github.io/plugins/")
+    ap.add_argument("--home", default="https://sammyjplugins.com/")
     ap.add_argument("--home-label", default="Sammy J's Plugins")
     ap.add_argument("--get", default=""); ap.add_argument("--get-label", default="Download")
     ap.add_argument("--note", default=""); ap.add_argument("--noindex", action="store_true")
     ap.add_argument("--maker", default="Samuel Justice")
-    ap.add_argument("--brand-home", default="https://samueljustice.github.io/plugins/")
+    ap.add_argument("--brand-home", default="https://sammyjplugins.com/")
     ap.add_argument("--brand-label", default="Sammy J's Plugins")
     ap.add_argument("--inline-pictures", action="store_true")
     SINGLE = ap.parse_args(sys.argv[2:])
@@ -693,6 +694,8 @@ def build(pid: str, name: str, folder: str) -> str:
                   + (f"<span>Version {html.escape(version)} in the installer</span>" if version else "") + "<span>The manual</span>")
         get_link = "../#get"
     dark = theme.get("dark", "")
+    # A paid plug-in listed in shop.json: its price and Buy button under the title (shop.py).
+    sale = None if SINGLE else shop.LISTED.get(pid)
     first_p = re.search(r"<p>(.*?)</p>", doc, re.S)
     described = text_of(first_p.group(1)) if first_p else f"The manual for {title}."
     described = described if len(described) <= 300 else described[:297].rsplit(" ", 1)[0] + "..."
@@ -710,7 +713,7 @@ def build(pid: str, name: str, folder: str) -> str:
   {f"@media (prefers-color-scheme: dark) {{ :root {{ {dark} }} }}" if dark else ""}
 {BASE}
 {theme["css"]}
-</style>
+</style>{shop.head('../', shop.MANUAL_CSS) if sale else ''}
 </head>
 <body>
 <div class="bar">
@@ -723,7 +726,7 @@ def build(pid: str, name: str, folder: str) -> str:
   <header class="title">
     {f'<p class="strap">{html.escape(theme["strap"])}</p>' if theme["strap"] else ""}
     <h1>{html.escape(title)}</h1>
-    <p class="version">{get_it}</p>
+    <p class="version">{get_it}</p>{chr(10) + '    ' + shop.buy(pid, sale) if sale else ''}
   </header>
   <nav class="toc" aria-label="Contents"><ol>{toc}</ol></nav>
   <main class="doc">
@@ -733,7 +736,7 @@ def build(pid: str, name: str, folder: str) -> str:
 <div class="foot">
   <span>Made by {html.escape(SINGLE.maker) if SINGLE else "Samuel Justice"}</span>
   <a href="{html.escape(SINGLE.brand_home) if SINGLE else "../"}">{html.escape(SINGLE.brand_label) if SINGLE else "Sammy J's Plugins"}</a>
-  <a href="https://www.sweetjusticesound.com" target="_blank" rel="noopener">www.sweetjusticesound.com</a>
+  <a href="https://www.sweetjusticesound.com" target="_blank" rel="noopener">www.sweetjusticesound.com</a>{'' if SINGLE else shop.footer_links('../', chr(10) + '  ')}
 </div>
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Pictures">
   <button class="close" aria-label="Close">&times;</button>
