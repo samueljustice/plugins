@@ -120,7 +120,7 @@ Both use the original's squared law, so 50% is -12 dB. The ticks mark every 25%.
 
 **?** at the top right opens the About panel: the version and build date, links to the website and email, and the licence. Close it with **×** or by clicking outside it. While it is open, Tab moves only between its own controls.
 
-**CHECK FOR UPDATES** asks GitHub for the latest Reversinator release and tells you whether you have it ("You have the latest version" or "Version x.y.z is available"), or why it could not check. The plugin contacts GitHub only when you click this button. New versions are on the [releases page](https://github.com/samueljustice/plugins/releases).
+**CHECK FOR UPDATES** asks GitHub for the latest Reversinator release and tells you whether you have it ("You have the latest version" or "Version x.y.z is available"), or why it could not check. The plug-in also checks by itself, at most once a day, and shows a small popup when a newer version is out. New versions come in the Sammy J's Plugins installer from sammyjplugins.com.
 
 ### 8. Resizing
 

@@ -51,7 +51,7 @@ Click a person's name to open their IMDb (or other profile) page; click the sour
 
 ## Using it
 
-| | |
+| Press or click | What it does |
 |---|---|
 | Die, Return or → | Another from this category |
 | ‹ (bottom left), ← or Backspace | The one before |
