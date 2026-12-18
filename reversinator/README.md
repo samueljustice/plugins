@@ -198,8 +198,8 @@ Hosts list the controls for automation as Effect Mode, Reverser, Time, Feedback 
 
 ## System requirements
 
-- macOS 11 or later: VST3 and AU
-- Windows: VST3
+- macOS 11 or later: VST3, AU and AAX (Pro Tools)
+- Windows: VST3 and AAX (Pro Tools)
 
 ## Upgrading from 1.x
 
