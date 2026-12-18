@@ -186,10 +186,10 @@ def picture(folder: str, url: str) -> str:
 INTER = "Inter:wght@400;500;600"
 THEMES = {
     "swooshbuckler": {
-        "fonts": ["Pirata+One", "IBM+Plex+Sans+Condensed:ital,wght@0,400;0,500;0,600;1,400"],
+        "fonts": ["Pirata+One", "IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400"],
         "strap": "A whoosh-making rig",
         "vars": "--bg:#0a1b24; --panel:#0f2a35; --ink:#fff1d6; --dim:#8fa9b0; --line:#1f4654; --a1:#f2b63d; --a2:#3fcab1; --a3:#e8455c; --a4:#ffb169; --link:#f2b63d;"
-                " --display:'Pirata One', 'IBM Plex Sans Condensed', serif; --body:'IBM Plex Sans Condensed', system-ui, sans-serif; --mono:ui-monospace, Menlo, Consolas, monospace; --radius:3px; --size:18px;",
+                " --display:'Pirata One', 'IBM Plex Sans', serif; --body:'IBM Plex Sans', system-ui, sans-serif; --mono:ui-monospace, Menlo, Consolas, monospace; --radius:3px; --size:18px;",
         "css": """
   body { background: radial-gradient(1200px 500px at 70% -80px, #123746 0, transparent 70%), var(--bg); }
   .bar { border-bottom: 2px dashed var(--a1); }
@@ -198,7 +198,10 @@ THEMES = {
   .title .strap { color: var(--a1); }
   .doc h2 { font: 400 clamp(34px, 4.2vw, 46px)/1 var(--display); letter-spacing: .02em; padding-top: 30px; border-top: 2px dashed var(--a1); }
   .doc h2::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .35em; border-radius: 3px; background: var(--k); }
-  .doc h3 { font: 400 28px/1.1 var(--display); letter-spacing: .02em; color: var(--a1); }
+  /* The blackletter is for the title and chapter names only: smaller headings in it are hard to read. */
+  .doc h3 { font: 600 22px/1.25 var(--body); color: var(--a1); }
+  .doc p, .doc li { line-height: 1.65; }
+  .doc td, .doc th { font-size: 16px; line-height: 1.5; }
   .doc h4 { font: 600 15px/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--a2); }
   .k1 { --k: var(--a2); } .k2 { --k: var(--a1); } .k3 { --k: var(--a3); } .k4 { --k: var(--a4); } .k5 { --k: var(--a2); } .k6 { --k: var(--a3); }
   .doc th { color: var(--a1); }
@@ -529,7 +532,7 @@ BASE = """
   .button { display: inline-block; padding: 12px 18px; border: 1px solid var(--ink); border-radius: var(--radius); background: var(--ink); color: var(--bg); text-decoration: none; font-weight: 600; letter-spacing: inherit; }
   .button:hover { filter: brightness(1.12); }
   .title .get { display: inline-flex; flex-wrap: wrap; gap: 10px; }
-  .toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; font-size: 13px; padding-bottom: 20px; }
+  .toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; font-size: 13px; padding-bottom: 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .toc a { display: block; padding: 5px 0 5px 12px; color: var(--dim); text-decoration: none; border-left: 2px solid var(--line); line-height: 1.35; }
   .toc a:hover { color: var(--ink); }
