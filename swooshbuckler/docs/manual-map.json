@@ -1,0 +1,26 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/swooshbuckler/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/screenshot.png, 3040 x 1848). Each panel's mark sits at the left edge of the panel, level with its name; the header's marks sit on the rope under their buttons, and Morph's in the sky below its button, About's on the rope just after the title.",
+  "picture": "docs/screenshot.png",
+  "spots": [
+    { "mark": "A", "label": "About and updates", "anchor": "about-and-updates", "x": 0.1591, "y": 0.0561 },
+    { "mark": "1", "label": "Header bar", "anchor": "header-bar", "x": 0.2638, "y": 0.0561 },
+    { "mark": "2", "label": "Presets and Randomise", "anchor": "presets-and-randomise", "x": 0.4464, "y": 0.0561 },
+    { "mark": "3", "label": "Recording", "anchor": "recording", "x": 0.7102, "y": 0.0561 },
+    { "mark": "4", "label": "Render Variations", "anchor": "render-variations", "x": 0.8373, "y": 0.0561 },
+    { "mark": "5", "label": "Takes", "anchor": "takes", "x": 0.8925, "y": 0.0561 },
+    { "mark": "6", "label": "Settings", "anchor": "settings", "x": 0.961, "y": 0.0561 },
+    { "mark": "7", "label": "Tracks", "anchor": "tracks", "x": 0.025, "y": 0.0848 },
+    { "mark": "8", "label": "The sea", "anchor": "the-sea", "x": 0.6331, "y": 0.1135 },
+    { "mark": "9", "label": "Morph pad", "anchor": "morph-pad", "x": 0.9456, "y": 0.1669 },
+    { "mark": "10", "label": "The room strip", "anchor": "the-room-strip", "x": 0.6981, "y": 0.3738 },
+    { "mark": "11", "label": "Ride", "anchor": "ride", "x": 0.025, "y": 0.4866 },
+    { "mark": "12", "label": "Bus A and Bus B", "anchor": "bus-a-and-bus-b", "x": 0.289, "y": 0.4866 },
+    { "mark": "13", "label": "Hits", "anchor": "hits", "x": 0.025, "y": 0.6682 },
+    { "mark": "14", "label": "Where a hit lands", "anchor": "where-a-hit-lands", "x": 0.2192, "y": 0.6909 },
+    { "mark": "15", "label": "Output", "anchor": "output", "x": 0.6075, "y": 0.6682 },
+    { "mark": "16", "label": "Output EQ", "anchor": "output-eq", "x": 0.8969, "y": 0.6682 },
+    { "mark": "17", "label": "Stowaway", "anchor": "stowaway", "x": 0.025, "y": 0.8498 },
+    { "mark": "18", "label": "Modulation", "anchor": "modulation", "x": 0.1412, "y": 0.8498 },
+    { "mark": "19", "label": "Wiring", "anchor": "wiring", "x": 0.903, "y": 0.8498 }
+  ]
+}
