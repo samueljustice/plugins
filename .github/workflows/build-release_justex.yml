@@ -30,6 +30,10 @@ on:
   pull_request:
     paths:
       - 'justex/**'
+      # The manual, the pictures and the written notes are not built: a change to those alone starts no build.
+      - '!justex/manual/**'
+      - '!justex/docs/**'
+      - '!justex/**/*.md'
       - 'common/**'
       - 'cmake/**'
       - '.github/workflows/build-release_justex.yml'
