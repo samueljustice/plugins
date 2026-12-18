@@ -4,174 +4,366 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Justex Owner's Manual</title>
+<!--
+  Justex Owner's Manual: one page, no build step, no libraries, no requests beyond img/.
+  Every fact is in the markup below, so the page reads the same with JavaScript off.
+  Facts were read from the code on the date in the footer:
+    presets   <- justex/Source/PluginProcessor.cpp: factory[], presetAbout(), orderedPresets()
+    controls  <- justex/Source/PluginEditor.cpp (tooltips, menu), PluginProcessor.cpp (ranges)
+    callouts  <- justex/Resources/Panel/manifest.json (panel units, 1040 x 640): the numbers are drawn
+                 at those panel units inside each <svg viewBox>, so a crop is just a different viewBox
+    figures   <- justex/Source/fr2/Fr2Limiter.h and Fr2Fit.inc
+    battery   <- the making-of text says "about seven minutes"; measured 17 Dec 2026
+  The script at the end only adds behaviour: the cards by the numbers, the contents that follow
+  the page, and the preset finder. Cards take their words from the page itself:
+    panel numbers   -> the matching entry (#ctl-N) in chapter 3
+    Fig. 1-2, 5-1   -> the sentences marked data-fig / data-key in the text beside them
+-->
 <style>
-:root { --spot:#e8571a; --ink:#111; --cool:#5f6b73; --tint:#e9edef; --teal:#0a7d86;
+:root { --spot:#e8571a; --ink:#111; --cool:#5f6b73; --tint:#e9edef; --teal:#0a7d86; --lit:#fbd9c8; --side:248px; --bar:0px;
   --cond:"DIN Condensed", "HelveticaNeue-CondensedBold", "Helvetica Neue Condensed", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
   --jp:"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
   --mono:"Menlo", "Andale Mono", "DejaVu Sans Mono", "Consolas", monospace; }
 * { box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; }
-body { margin:0; background:#7d848a; color:var(--ink); font:9.5pt/1.42 "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; }
-p { margin:0 0 2.2mm; }
+@media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth; } }
+body { margin:0; background:#fff; color:var(--ink); font:16px/1.55 "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; }
+p { margin:0 0 .75em; }
 a { color:inherit; }
-img, svg { display:block; max-width:100%; }
-.jp { font-family:var(--jp); font-weight:normal; letter-spacing:.2mm; text-transform:none; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline:3px solid var(--spot); outline-offset:2px; }
+img, svg { display:block; max-width:100%; height:auto; }
+.jp { font-family:var(--jp); font-weight:normal; letter-spacing:.05em; text-transform:none; }
+.skip { position:absolute; left:-9999px; top:0; z-index:50; padding:8px 14px; background:var(--spot); color:var(--ink); font-weight:bold; }
+.skip:focus { left:8px; top:8px; }
 
-.sheet { position:relative; width:210mm; height:297mm; margin:8mm auto; padding:20mm 17mm 20mm; background:#fff; overflow:hidden; box-shadow:0 1mm 4mm rgba(0,0,0,.4); }
-.run { position:absolute; left:0; right:0; top:0; height:9.5mm; padding:1mm 17mm 0; background:var(--ink); color:#fff; border-bottom:1.1mm solid var(--spot); font:bold 9pt/1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
-.run .jp { margin-left:3mm; font-size:6.5pt; color:#b9c0c5; }
-.thumb { position:absolute; right:0; top:calc(22mm + var(--i) * 25mm); width:7.5mm; height:21mm; padding-top:1mm; background:var(--spot); color:var(--ink); border-radius:2.2mm 0 0 2.2mm; font:bold 17pt/1 var(--cond); display:flex; align-items:center; justify-content:center; }
-.foot { position:absolute; left:17mm; right:17mm; bottom:8mm; padding-top:1.6mm; border-top:.3mm solid var(--ink); font:bold 8.5pt/1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
-.foot .jp { margin-left:3mm; font-size:6.5pt; color:var(--cool); }
-.foot .pn { min-width:10mm; padding:1.5mm 2.5mm .7mm; background:var(--ink); color:#fff; border-radius:1.6mm; font-size:11pt; text-align:center; letter-spacing:0; }
+/* top strip */
+.topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:9px clamp(16px, 4vw, 40px) 7px; background:#000; color:#fff; border-bottom:4px solid var(--spot);
+  font:bold 15px/1 var(--cond); letter-spacing:.12em; text-transform:uppercase; }
+.topbar a { text-decoration:none; } .topbar a:hover { color:var(--spot); }
+.topbar .mid { color:#aab1b6; } .topbar .mid .jp { margin-left:8px; font-size:11px; }
 
-h1.chap { position:relative; display:flex; align-items:flex-end; gap:5mm; margin:0 0 7.5mm; padding-bottom:1mm; border-bottom:1.2mm solid var(--ink); font:bold 27pt/1 var(--cond); text-transform:uppercase; letter-spacing:.3mm; }
-h1.chap::after { content:""; position:absolute; left:0; right:0; bottom:-3.8mm; height:2.4mm; background-image:radial-gradient(circle, var(--ink) .28mm, transparent .32mm); background-size:1.2mm 1.2mm; opacity:.55; }
-h1.chap .no { font-size:58pt; line-height:.74; color:var(--spot); }
-h1.chap .tt { padding-bottom:.2mm; }
-h1.chap .jp { margin-left:auto; padding-bottom:1.4mm; font-size:9pt; color:var(--cool); }
-h2.sec { margin:5mm 0 3mm; border-bottom:.6mm solid var(--ink); font:bold 12.5pt/1 var(--cond); letter-spacing:.35mm; text-transform:uppercase; }
-h2.sec .tab { display:inline-block; padding:1.7mm 4.5mm .7mm 3mm; background:var(--ink); color:#fff; border-radius:1.8mm 1.8mm 0 0; }
-h2.sec .tab::before { content:"\25A0"; margin-right:2mm; color:var(--spot); font-family:Helvetica, Arial, sans-serif; font-size:8pt; vertical-align:.5mm; }
-h2.sec:first-child, h1.chap + h2.sec { margin-top:0; }
-h3.sub { margin:4.5mm 0 2mm; padding-bottom:.7mm; border-bottom:.3mm solid var(--ink); font-size:10pt; line-height:1.25; font-weight:bold; }
-h3.sub::before { content:"\25B6"; margin-right:1.6mm; color:var(--spot); font-size:7pt; vertical-align:.3mm; }
-.narrow { max-width:150mm; }
-
-.note, .caution { position:relative; margin:5mm 0 3mm; padding:3.6mm 3.5mm 1.4mm; border:.4mm solid var(--ink); border-radius:2.6mm; }
-.caution { border:.7mm solid var(--spot); background-image:repeating-linear-gradient(135deg, rgba(232,87,26,.11) 0 .35mm, transparent .35mm 1.5mm); }
-.note .lab, .caution .lab { position:absolute; left:3mm; top:-2.5mm; padding:1.2mm 3mm .4mm; background:var(--ink); color:#fff; border-radius:3mm; font:bold 9pt/1 var(--cond); letter-spacing:.5mm; text-transform:uppercase; }
-.caution .lab { background:var(--spot); color:var(--ink); }
-.lab .jp { margin-left:2mm; font-size:6.5pt; }
-.note p:last-child, .caution p:last-child { margin-bottom:.6mm; }
-
-figure { margin:0 0 3mm; }
-figure img { border:.3mm solid var(--ink); border-radius:1.6mm; }
-figcaption { margin-top:1.4mm; font-size:8pt; line-height:1.4; }
-figcaption b { display:inline-block; margin-right:1.8mm; padding:.9mm 2mm .2mm; background:var(--ink); color:#fff; border-radius:1.2mm; font:bold 8pt/1 var(--cond); letter-spacing:.4mm; text-transform:uppercase; }
-.cols { display:grid; grid-template-columns:1fr 64mm; gap:7mm; align-items:start; }
-.cols.even { grid-template-columns:1fr 1fr; }
-
-table { width:100%; border-collapse:collapse; border-bottom:.6mm solid var(--ink); font-size:8.8pt; line-height:1.35; font-variant-numeric:tabular-nums; }
-th, td { padding:1.1mm 2mm; text-align:left; vertical-align:top; border-bottom:.2mm solid #9aa3a9; }
-th { padding:1.5mm 2mm .6mm; background:var(--ink); color:#fff; border:0; font:bold 9pt/1.1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; }
-tr:nth-child(odd) td { background:var(--tint); }
-td:first-child { border-right:.2mm solid #9aa3a9; }
-table.spec td:first-child, table.two td:first-child { width:34%; font-weight:bold; }
-table.pre td:nth-child(1) { width:6%; text-align:center; font:bold 10pt/1.2 var(--cond); color:var(--spot); } table.pre td:nth-child(2) { width:17%; font-weight:bold; } table.pre td:nth-child(3) { width:21%; font-family:var(--mono); font-size:6.9pt; }
-table.pre { font-size:8.2pt; }
-
-/* covers */
-.cover { padding:11mm 17mm 12mm; background:var(--ink); color:#fff; display:flex; flex-direction:column;
-  background-image:linear-gradient(#232527 .2mm, transparent .2mm), linear-gradient(90deg, #232527 .2mm, transparent .2mm); background-size:10mm 10mm; background-position:7mm 7mm; }
-.cover .reg { position:absolute; width:7mm; height:7mm; background:linear-gradient(#fff,#fff) center/100% .2mm no-repeat, linear-gradient(#fff,#fff) center/.2mm 100% no-repeat; }
-.cover .reg::after { content:""; position:absolute; inset:1.7mm; border:.2mm solid #fff; border-radius:50%; }
-.cover .reg.a { left:4mm; top:4mm; } .cover .reg.b { right:4mm; top:4mm; } .cover .reg.c { left:4mm; bottom:4mm; } .cover .reg.d { right:4mm; bottom:4mm; }
-.cover .legend { display:flex; justify-content:space-between; gap:4mm; padding:0 0 1.4mm; border-bottom:.2mm solid #fff; font:6.8pt/1.2 var(--mono); letter-spacing:.35mm; text-transform:uppercase; }
-.cover .model { margin-top:13mm; font:bold 104pt/.8 var(--cond); letter-spacing:-.3mm; text-transform:uppercase; }
+/* cover as a hero, back cover as the footer */
+.cover { position:relative; overflow:hidden; padding:34px clamp(16px, 5vw, 72px) 26px; background:var(--ink); color:#fff;
+  background-image:linear-gradient(#232527 1px, transparent 1px), linear-gradient(90deg, #232527 1px, transparent 1px); background-size:38px 38px; background-position:26px 26px; }
+.cover .in { max-width:1180px; margin:0 auto; }
+.cover .legend { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; padding:0 0 6px; border-bottom:1px solid #fff; font:11px/1.2 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.cover .model { margin:44px 0 0; font:bold clamp(76px, 13vw, 168px)/.8 var(--cond); letter-spacing:-.01em; text-transform:uppercase; }
 .cover .model span { color:var(--spot); }
-.cover .kind { margin-top:1mm; display:flex; align-items:baseline; gap:5mm; font:bold 31pt/1 var(--cond); letter-spacing:.6mm; text-transform:uppercase; color:var(--spot); }
-.cover .kind .jp { font-size:12pt; color:#fff; letter-spacing:1.2mm; }
-.cover .line { margin-top:1.5mm; font:9pt/1.2 var(--mono); letter-spacing:1.3mm; }
-.cover .hero { margin:13mm -17mm 0; padding:0 17mm 36mm; background:linear-gradient(transparent 0 26%, var(--spot) 26% 100%); position:relative; }
-.cover .hero::after { content:""; position:absolute; left:0; right:0; bottom:0; height:22mm; background-image:radial-gradient(circle, var(--ink) .42mm, transparent .46mm); background-size:1.6mm 1.6mm; -webkit-mask-image:linear-gradient(transparent, #000); mask-image:linear-gradient(transparent, #000); }
-.cover .hero::before { content:""; position:absolute; left:0; right:0; top:calc(26% - 3mm); height:3mm; background-image:repeating-linear-gradient(90deg, var(--spot) 0 .5mm, transparent .5mm 1.5mm); }
-.cover .hero img { position:relative; z-index:1; width:100%; border:0; border-radius:2mm; box-shadow:0 3mm 9mm rgba(0,0,0,.65); }
-.cover .side { position:absolute; right:5.2mm; top:24mm; writing-mode:vertical-rl; font:7pt/1 var(--jp); letter-spacing:1.4mm; color:#aab1b6; }
-.cover .foots { margin-top:auto; padding-top:2mm; border-top:.2mm solid #fff; font-size:8pt; display:flex; justify-content:space-between; gap:8mm; }
-.back .big { margin-top:20mm; font:bold 150pt/.8 var(--cond); color:transparent; -webkit-text-stroke:.5mm var(--spot); letter-spacing:1mm; }
-.back .strip { margin:14mm -17mm 0; height:26mm; background:var(--spot); background-image:radial-gradient(circle, var(--ink) .42mm, transparent .46mm); background-size:1.6mm 1.6mm; }
-.back .plate { margin-top:22mm; padding:5mm 6mm 3mm; border:.5mm solid #fff; border-radius:3.5mm; position:relative; }
-.back .plate::before, .back .plate::after { content:""; position:absolute; top:3mm; width:2.4mm; height:2.4mm; border:.3mm solid #fff; border-radius:50%; }
-.back .plate::before { left:3mm; } .back .plate::after { right:3mm; }
-.back .plate h4 { margin:0 0 3mm; text-align:center; font:bold 15pt/1 var(--cond); letter-spacing:1.6mm; text-transform:uppercase; }
-.back .plate h4 .jp { margin-left:3mm; font-size:9pt; color:var(--spot); }
-.back dl { margin:0; display:grid; grid-template-columns:38mm 1fr; font:7.6pt/1.35 var(--mono); letter-spacing:.2mm; }
-.back dt, .back dd { margin:0; padding:1.5mm 0 1.2mm; border-top:.2mm solid #6b7379; }
-.back dt { color:var(--spot); text-transform:uppercase; letter-spacing:.5mm; }
-.back .foots .jp { margin-left:3mm; }
-.back .fine { margin-top:10mm; max-width:140mm; font-size:8pt; line-height:1.45; }
+.cover .kind { margin-top:6px; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 18px; font:bold clamp(30px, 4.2vw, 50px)/1 var(--cond); letter-spacing:.06em; text-transform:uppercase; color:var(--spot); }
+.cover .kind .jp { font-size:clamp(14px, 1.6vw, 19px); color:#fff; letter-spacing:.3em; }
+.cover .line { margin-top:8px; font:14px/1.2 var(--mono); letter-spacing:.35em; }
+.cover .hero { margin:44px calc(-1 * clamp(16px, 5vw, 72px)) 0; padding:0 clamp(16px, 5vw, 72px) 120px; background:linear-gradient(transparent 0 26%, var(--spot) 26% 100%); position:relative; }
+.cover .hero::after { content:""; position:absolute; left:0; right:0; bottom:0; height:84px; background-image:radial-gradient(circle, var(--ink) 1.6px, transparent 1.8px); background-size:6px 6px; -webkit-mask-image:linear-gradient(transparent, #000); mask-image:linear-gradient(transparent, #000); }
+.cover .hero::before { content:""; position:absolute; left:0; right:0; top:calc(26% - 11px); height:11px; background-image:repeating-linear-gradient(90deg, var(--spot) 0 2px, transparent 2px 6px); }
+.cover .hero img { position:relative; z-index:1; width:100%; max-width:1180px; margin:0 auto; border:0; border-radius:8px; box-shadow:0 12px 34px rgba(0,0,0,.65); }
+.cover .side { position:absolute; right:18px; top:92px; writing-mode:vertical-rl; font:12px/1 var(--jp); letter-spacing:.4em; color:#aab1b6; }
+.cover .foots { margin-top:26px; padding-top:8px; border-top:1px solid #fff; font-size:14px; display:flex; justify-content:space-between; gap:24px; }
+.back { margin-top:72px; padding-bottom:30px; }
+.back .big { margin-top:46px; font:bold clamp(120px, 20vw, 260px)/.8 var(--cond); color:transparent; -webkit-text-stroke:2px var(--spot); letter-spacing:.02em; }
+.back .strip { margin:40px calc(-1 * clamp(16px, 5vw, 72px)) 0; height:90px; background:var(--spot); background-image:radial-gradient(circle, var(--ink) 1.6px, transparent 1.8px); background-size:6px 6px; }
+.back .cols2 { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:40px; align-items:start; margin-top:56px; }
+.back .plate { padding:20px 22px 12px; border:2px solid #fff; border-radius:13px; position:relative; }
+.back .plate::before, .back .plate::after { content:""; position:absolute; top:11px; width:9px; height:9px; border:1px solid #fff; border-radius:50%; }
+.back .plate::before { left:11px; } .back .plate::after { right:11px; }
+.back .plate h2 { margin:0 0 12px; text-align:center; font:bold 24px/1 var(--cond); letter-spacing:.3em; text-transform:uppercase; }
+.back .plate h2 .jp { margin-left:10px; font-size:14px; color:var(--spot); }
+.back dl { margin:0; display:grid; grid-template-columns:minmax(90px, 140px) 1fr; font:12.5px/1.4 var(--mono); letter-spacing:.03em; }
+.back dt, .back dd { margin:0; padding:6px 0 5px; border-top:1px solid #6b7379; }
+.back dt { padding-right:10px; color:var(--spot); text-transform:uppercase; letter-spacing:.08em; }
+.back .fine { font-size:14px; line-height:1.5; }
+.back .out { list-style:none; margin:22px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:10px; }
+.back .out a { display:inline-block; padding:8px 14px 6px; border:2px solid #fff; border-radius:8px; font:bold 16px/1 var(--cond); letter-spacing:.12em; text-transform:uppercase; text-decoration:none; }
+.back .out a:hover { background:var(--spot); border-color:var(--spot); color:var(--ink); }
+.back .foots .jp { margin-left:10px; }
 
-/* contents */
-ol.toc { list-style:none; margin:0; padding:0; columns:2; column-gap:10mm; }
-ol.toc li { break-inside:avoid; display:flex; align-items:baseline; gap:2mm; margin:0 0 1.1mm; }
-ol.toc li.c { padding-top:2.5mm; break-after:avoid; font:bold 13pt/1.1 var(--cond); letter-spacing:.3mm; text-transform:uppercase; }
-ol.toc li.c .n { color:var(--spot); margin-right:1.5mm; font-size:15pt; }
-ol.toc li.c .jp { margin-left:2mm; font-size:6.8pt; color:var(--cool); }
-ol.toc li.c > span:last-child { min-width:5mm; padding:1mm 1.2mm .2mm; background:var(--ink); color:#fff; border-radius:1mm; text-align:center; font-size:10pt; }
-ol.toc li.s { padding-left:9mm; }
-ol.toc li.s > span:last-child { font-variant-numeric:tabular-nums; }
-ol.toc li i { flex:1; border-bottom:.3mm dotted var(--ink); transform:translateY(-1mm); }
-ol.toc a { text-decoration:none; }
+/* page frame: contents on the left, the manual on the right */
+.layout { display:grid; grid-template-columns:var(--side) minmax(0, 1fr); gap:56px; max-width:1320px; margin:0 auto; padding:0 clamp(16px, 4vw, 40px); }
+main { min-width:0; padding:10px 0 0; }
+.toc { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; padding:34px 4px 30px 0; font-size:14px; }
+.tocbar { display:none; }
+.tochead { margin:0 0 12px; padding-bottom:5px; border-bottom:4px solid var(--ink); font:bold 22px/1 var(--cond); letter-spacing:.04em; text-transform:uppercase; }
+.tochead .jp { margin-left:10px; font-size:12px; color:var(--cool); }
+.toc ol { list-style:none; margin:0; padding:0; }
+.toc a { text-decoration:none; }
+.toc li.c > a { display:flex; align-items:baseline; gap:8px; padding:7px 8px 5px; border-left:4px solid transparent; font:bold 18px/1.05 var(--cond); letter-spacing:.04em; text-transform:uppercase; }
+.toc li.c > a .n { min-width:14px; color:var(--spot); font-size:21px; }
+.toc li.c > a .jp { display:block; margin-top:3px; font-size:10.5px; color:var(--cool); }
+.toc li.c > a .t { flex:1; }
+.toc li.c > a:hover { background:var(--tint); }
+.toc li.c.now > a { border-left-color:var(--spot); background:var(--ink); color:#fff; }
+.toc li.c.now > a .jp { color:#b9c0c5; }
+.toc li.c > ol { margin:2px 0 8px 34px; }
+.toc li.s a { display:block; padding:3px 6px 3px 10px; border-left:1px solid #c3c9cd; line-height:1.3; color:#333; }
+.toc li.s a:hover { color:var(--ink); background:var(--tint); }
+.toc li.s a[aria-current] { border-left:3px solid var(--spot); padding-left:8px; color:var(--ink); font-weight:bold; }
+.js .toc li.c > ol { display:none; } .js .toc li.c.now > ol { display:block; }
+.toc .out { list-style:none; margin:18px 0 0; padding:12px 0 0; border-top:1px solid var(--ink); }
+.toc .out a { display:block; padding:4px 0; font:bold 15px/1.1 var(--cond); letter-spacing:.1em; text-transform:uppercase; }
+.toc .out a::before { content:"\25B6"; margin-right:7px; color:var(--spot); font-size:9px; vertical-align:2px; }
+.toc .out a:hover { color:var(--spot); }
+
+/* headings */
+section.chapter, section.intro { padding-top:64px; scroll-margin-top:var(--bar); }
+section.intro { padding-top:46px; }
+[id] { scroll-margin-top:calc(var(--bar) + 12px); }
+h2.chap { position:relative; display:flex; align-items:flex-end; flex-wrap:wrap; gap:6px 18px; margin:0 0 34px; padding-bottom:4px; border-bottom:5px solid var(--ink); font:bold 44px/1 var(--cond); text-transform:uppercase; letter-spacing:.02em; }
+h2.chap::after { content:""; position:absolute; left:0; right:0; bottom:-15px; height:9px; background-image:radial-gradient(circle, var(--ink) 1.05px, transparent 1.25px); background-size:4.5px 4.5px; opacity:.55; }
+h2.chap .no { font-size:96px; line-height:.74; color:var(--spot); }
+h2.chap .tt { padding-bottom:1px; }
+h2.chap .jp { margin-left:auto; padding-bottom:5px; font-size:15px; color:var(--cool); }
+h3.sec { position:relative; margin:40px 0 14px; border-bottom:2px solid var(--ink); font:bold 21px/1 var(--cond); letter-spacing:.07em; text-transform:uppercase; }
+h3.sec .tab { display:inline-block; padding:7px 18px 3px 12px; background:var(--ink); color:#fff; border-radius:7px 7px 0 0; }
+h3.sec .tab::before { content:"\25A0"; margin-right:8px; color:var(--spot); font-family:Helvetica, Arial, sans-serif; font-size:13px; vertical-align:2px; }
+h2.chap + h3.sec, h2.chap + .narrow > h3.sec:first-child, .narrow > .caution:first-child + h3.sec { margin-top:0; }
+.hash { margin-left:10px; color:var(--cool); font-family:Helvetica, Arial, sans-serif; font-size:.55em; font-weight:normal; text-decoration:none; opacity:0; vertical-align:middle; }
+h2.chap .hash { align-self:center; margin-left:0; }
+h2.chap:hover .hash, h3.sec:hover .hash, .hash:focus { opacity:1; }
+h2.sub, h3.sub, h4.sub { margin:28px 0 10px; padding-bottom:3px; border-bottom:1px solid var(--ink); font-size:17px; line-height:1.25; font-weight:bold; }
+h2.sub::before, h3.sub::before, h4.sub::before { content:"\25B6"; margin-right:6px; color:var(--spot); font-size:11px; vertical-align:1px; }
+section.intro h2.sub { margin-top:0; }
+.narrow { max-width:46em; }
+
+.note, .caution { position:relative; margin:26px 0 16px; padding:16px 16px 6px; border:1.5px solid var(--ink); border-radius:10px; }
+.caution { border:2.5px solid var(--spot); background-image:repeating-linear-gradient(135deg, rgba(232,87,26,.11) 0 1.3px, transparent 1.3px 5.7px); }
+.note .lab, .caution .lab { position:absolute; left:12px; top:-11px; padding:5px 12px 2px; background:var(--ink); color:#fff; border-radius:12px; font:bold 15px/1 var(--cond); letter-spacing:.12em; text-transform:uppercase; }
+.caution .lab { background:var(--spot); color:var(--ink); }
+.lab .jp { margin-left:8px; font-size:11px; }
+.note p:last-child, .caution p:last-child { margin-bottom:.5em; }
+
+figure { margin:0 0 16px; }
+figure img { border:1px solid var(--ink); border-radius:6px; }
+figcaption { margin-top:6px; font-size:13.5px; line-height:1.45; }
+figcaption b { display:inline-block; margin-right:7px; padding:4px 8px 1px; background:var(--ink); color:#fff; border-radius:5px; font:bold 14px/1 var(--cond); letter-spacing:.08em; text-transform:uppercase; }
+.cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(240px, 330px); gap:34px; align-items:start; }
+.cols.even { grid-template-columns:1fr 1fr; }
+.cols figure + figure { margin-top:22px; }
+
+table { width:100%; border-collapse:collapse; border-bottom:2px solid var(--ink); font-size:15px; line-height:1.4; font-variant-numeric:tabular-nums; }
+th, td { padding:5px 9px; text-align:left; vertical-align:top; border-bottom:1px solid #9aa3a9; }
+th { padding:7px 9px 3px; background:var(--ink); color:#fff; border:0; font:bold 16px/1.1 var(--cond); letter-spacing:.08em; text-transform:uppercase; }
+tbody tr:nth-child(odd) td { background:var(--tint); }
+td:first-child { border-right:1px solid #9aa3a9; }
+table.spec td:first-child, table.two td:first-child { width:34%; font-weight:bold; }
+table.pre { font-size:14px; }
+table.pre td:nth-child(1) { width:5%; text-align:center; font:bold 18px/1.2 var(--cond); color:var(--spot); } table.pre td:nth-child(2) { width:16%; font-weight:bold; } table.pre td:nth-child(3) { width:20%; font-family:var(--mono); font-size:12px; }
+tr:target td, tbody tr:target:nth-child(odd) td { background:var(--lit); }
+tr:target td:first-child { box-shadow:inset 4px 0 0 var(--spot); }
+.finder { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 12px; font:bold 16px/1 var(--cond); letter-spacing:.08em; text-transform:uppercase; }
+.finder input { width:min(100%, 280px); padding:7px 10px; border:1.5px solid var(--ink); border-radius:7px; font:15px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing:0; text-transform:none; }
+.finder .none { color:var(--cool); letter-spacing:.04em; }
+a.plink { text-decoration-color:var(--spot); text-underline-offset:3px; }
 
 /* names and functions */
-.pf { width:calc(var(--w) * 0.2mm); max-width:100%; }
-.pf svg { width:100%; height:auto; border-radius:2mm; }
+.pf { position:relative; width:calc(var(--w) * 1.1px); max-width:100%; }
+.pf svg { width:100%; height:auto; border-radius:7px; }
 .pf.full { width:100%; }
-.nf { display:grid; grid-template-columns:auto 1fr; gap:6mm; align-items:start; margin-bottom:2mm; }
-ol.items { list-style:none; margin:0; padding:0; font-size:9pt; line-height:1.36; }
-ol.items li { position:relative; padding-left:8mm; margin:0 0 1.8mm; break-inside:avoid; }
-ol.items li .n { position:absolute; left:0; top:.1mm; width:5.6mm; height:5.6mm; padding-top:.5mm; background:var(--spot); border:.35mm solid var(--ink); border-radius:50%; font:bold 10pt/4.6mm var(--cond); text-align:center; }
+.nf { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:28px; align-items:start; margin-bottom:8px; }
+ol.items { list-style:none; margin:0; padding:0; font-size:15px; line-height:1.45; }
+ol.items li { position:relative; padding:6px 8px 4px 40px; margin:0 0 4px; border-radius:8px; }
+ol.items li .n { position:absolute; left:6px; top:6px; width:25px; height:25px; padding-top:2px; background:var(--spot); border:1.5px solid var(--ink); border-radius:50%; font:bold 17px/20px var(--cond); text-align:center; }
 ol.items li .nm { font-weight:bold; }
-.tag { display:inline-block; margin-left:1.5mm; padding:.75mm 1.7mm .1mm; border:.25mm solid var(--ink); border-radius:2mm; font:bold 7pt/1.1 var(--cond); letter-spacing:.4mm; text-transform:uppercase; white-space:nowrap; vertical-align:.25mm; }
+ol.items li p { margin:0 0 2px; }
+ol.items li.lit, ol.items li.on, ol.items li:target { background:var(--lit); }
+ol.items li.lit .n, ol.items li.on .n { background:var(--ink); color:#fff; }
+.tag { display:inline-block; margin-left:6px; padding:3px 7px 1px; border:1px solid var(--ink); border-radius:8px; font:bold 12px/1.1 var(--cond); letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; vertical-align:1px; }
 .tag.unit { background:var(--ink); color:#fff; } .tag.extra { color:var(--teal); border-color:var(--teal); } .tag.display { color:var(--cool); border-color:var(--cool); }
-p .tag { margin:0 .5mm; }
-ol.items li p { margin:0 0 .4mm; }
-ol.index { list-style:none; margin:2mm 0 0; padding:0; columns:3; column-gap:6mm; font-size:8.8pt; }
-ol.index li { display:flex; gap:2mm; break-inside:avoid; margin-bottom:.7mm; align-items:baseline; } ol.index li b { min-width:5mm; text-align:right; font:bold 10.5pt/1 var(--cond); color:var(--spot); }
-ol.steps { margin:0 0 2mm; padding-left:6mm; } ol.steps li { margin-bottom:1.6mm; } ol.steps li::marker { font:bold 11pt var(--cond); color:var(--spot); }
-ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { position:relative; margin-bottom:1mm; padding-left:4.5mm; } ul.plain li::before { content:"\25CF"; position:absolute; left:0; top:.25mm; color:var(--spot); font-size:6pt; }
+p .tag { margin:0 2px; }
+ol.index { list-style:none; margin:10px 0 0; padding:0; columns:3 13em; column-gap:24px; font-size:15px; }
+ol.index li { break-inside:avoid; margin-bottom:1px; }
+ol.index a { display:flex; gap:9px; align-items:baseline; padding:3px 6px 2px; border-radius:6px; text-decoration:none; }
+ol.index a:hover span { text-decoration:underline; }
+ol.index b { min-width:22px; text-align:right; font:bold 18px/1 var(--cond); color:var(--spot); }
+ol.index li.lit a, ol.index li.on a { background:var(--lit); }
+ol.index li.lit b, ol.index li.on b { color:var(--ink); }
+ol.steps { margin:0 0 10px; padding-left:24px; } ol.steps li { margin-bottom:7px; } ol.steps li::marker { font:bold 19px var(--cond); color:var(--spot); }
+ul.plain { margin:0 0 10px; padding-left:0; list-style:none; } ul.plain li { position:relative; margin-bottom:5px; padding-left:18px; } ul.plain li::before { content:"\25CF"; position:absolute; left:0; top:1px; color:var(--spot); font-size:10px; }
 .diagram svg { width:100%; height:auto; }
-.small { font-size:8pt; line-height:1.4; }
+.small { font-size:13.5px; line-height:1.45; }
+.ruled { margin-top:34px; padding-top:8px; border-top:1px solid #000; }
 
-@media screen and (max-width:820px) {
-  body { background:#fff; font-size:15px; }
-  .sheet { width:auto; height:auto; margin:0; padding:52px 14px 62px; box-shadow:none; border-bottom:6px solid #7d848a; }
-  .run { padding:2px 14px 0; height:30px; } .foot { left:14px; right:14px; bottom:14px; } .thumb, .run .jp { display:none; }
-  .cols, .cols.even, .nf { grid-template-columns:1fr; }
-  .pf { width:100%; max-width:calc(var(--w) * 1.1px); }
-  .cover { padding:26px 16px 24px; min-height:min(92vh, 780px); } .cover .model { font-size:92px; margin-top:28px; } .cover .kind { font-size:30px; flex-wrap:wrap; gap:8px; } .cover .kind .jp { font-size:13px; }
-  .cover .hero { margin:30px -16px 0; padding:0 16px 60px; } .back .strip { margin:24px -16px 0; } .cover .side { display:none; } .cover .legend { font-size:9px; flex-wrap:wrap; } .cover .foots { margin-top:26px; font-size:12px; }
-  .back .big { font-size:120px; margin-top:30px; } .back dl { grid-template-columns:110px 1fr; font-size:11px; } .back .fine { font-size:12px; }
-  h1.chap { font-size:27px; } h1.chap .no { font-size:60px; } h1.chap .jp { font-size:11px; } h2.sec { font-size:17px; } h3.sub { font-size:15px; }
-  table, table.pre { font-size:12.5px; } table.pre td:nth-child(3) { font-size:10.5px; } .tw { overflow-x:auto; } .tw table { min-width:560px; }
-  ol.toc { columns:1; } ol.toc li.c { font-size:17px; } ol.toc li.c .jp { display:none; }
-  ol.items { font-size:14px; line-height:1.4; }
-  ol.index { columns:2; font-size:13px; } figcaption, .small { font-size:12px; } .run, .foot { font-size:12px; } .tag { font-size:10px; }
-  ol.items li { padding-left:30px; } ol.items li .n { width:23px; height:23px; line-height:19px; font-size:14px; }
+/* interactive figures (the script adds .js, the cards and the tab stops) */
+.ifig { position:relative; }
+.js .hs { cursor:pointer; outline:none; }
+.co .badge { transform-box:fill-box; transform-origin:center; }
+.co.on .face, .co.lit .face { fill:var(--ink); }
+.co.on text, .co.lit text { fill:#fff; }
+.co.on .halo, .co.lit .halo { stroke:var(--spot); stroke-width:3; }
+.co:focus-visible .halo { stroke:#fff; stroke-width:5; }
+.co:focus-visible .face { stroke:var(--spot); stroke-width:3; }
+.co.on .badge, .co.lit .badge { scale:1.18; }
+.ld.on .lw, .ld.lit .lw { stroke:var(--spot); }
+.ld.on .lt, .ld.lit .lt { r:5px; }
+.st .seg { fill:none; stroke:#fff; stroke-width:7; stroke-linejoin:round; stroke-linecap:round; opacity:0; }
+.st .hitp { fill:none; stroke:transparent; stroke-width:26; pointer-events:stroke; }
+.st text { fill:#f6dcae; }
+.st.on .seg, .st.lit .seg { opacity:.9; }
+.st.on text, .st.lit text, .st:focus-visible text { fill:#fff; font-weight:bold; text-decoration:underline; }
+.st:focus-visible .seg { opacity:.5; }
+.blk.on rect, .blk.lit rect, .blk:focus-visible rect { stroke:var(--spot); stroke-width:6; }
+.blk.dark.on rect, .blk.dark.lit rect, .blk.dark:focus-visible rect { fill:#3a2216; }
+.xtwo .hitp { fill:none; stroke:transparent; stroke-width:22; pointer-events:stroke; }
+.xtwo.on .xp, .xtwo.lit .xp, .xtwo:focus-visible .xp { stroke-width:4.5; }
+.xtwo.on text, .xtwo.lit text, .xtwo:focus-visible text { font-weight:bold; text-decoration:underline; }
+[data-fig].lit, [data-fig].on { background:var(--lit); box-shadow:0 0 0 3px var(--lit); border-radius:3px; }
+span[data-fig], p[data-fig] { transition:none; }
+@media (prefers-reduced-motion:no-preference) { .co .badge { transition:scale .12s; } }
+.card { position:absolute; z-index:20; width:min(21rem, calc(100vw - 16px)); padding:11px 13px 6px; background:#fff; color:var(--ink); border:2px solid var(--ink); border-radius:9px; box-shadow:0 6px 18px rgba(0,0,0,.28), 0 0 0 4px rgba(232,87,26,.9); font-size:14.5px; line-height:1.45; text-align:left; }
+.card[hidden] { display:none; }
+.card .ct { margin:0 0 5px; font:bold 19px/1.05 var(--cond); letter-spacing:.06em; text-transform:uppercase; }
+.card .cn { display:inline-block; min-width:24px; height:24px; margin-right:8px; padding:3px 5px 0; background:var(--spot); border:1.5px solid var(--ink); border-radius:12px; text-align:center; font-size:17px; line-height:18px; }
+.card .tag { margin:0 0 6px; }
+.card p { margin:0 0 5px; }
+
+@media (max-width:1000px) {
+  :root { --side:210px; }
+  .layout { gap:34px; }
+  .cols { grid-template-columns:minmax(0, 1fr) minmax(200px, 260px); gap:24px; }
+}
+@media (max-width:860px) {
+  .layout { display:block; }
+  .toc { position:static; max-height:none; overflow:visible; padding:28px 0 8px; }
+  .js { --bar:52px; }
+  .js .toc { position:sticky; top:0; z-index:30; margin:0 calc(-1 * clamp(16px, 4vw, 40px)); padding:0; background:#fff; }
+  .js .tocbar { display:block; background:var(--ink); border-bottom:3px solid var(--spot); }
+  .js .tocbar button { display:flex; align-items:center; gap:12px; width:100%; min-height:49px; padding:6px clamp(16px, 4vw, 40px) 3px; background:none; border:0; color:#fff; font:bold 18px/1 var(--cond); letter-spacing:.08em; text-transform:uppercase; text-align:left; cursor:pointer; }
+  .js .tocbar .lbl { padding:5px 9px 2px; background:var(--spot); color:var(--ink); border-radius:6px; }
+  .js .tocbar .lbl::after { content:" \25BE"; }
+  .js .tocbar [aria-expanded="true"] .lbl::after { content:" \25B4"; }
+  .js .tocbar #toc-now { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .js .toclist { display:none; position:absolute; left:0; right:0; top:100%; max-height:calc(100vh - 60px); overflow:auto; padding:16px clamp(16px, 4vw, 40px) 18px; border-bottom:3px solid var(--ink); box-shadow:0 10px 18px rgba(0,0,0,.25); background:#fff; }
+  .js .toc.open .toclist { display:block; }
+  .cols, .cols.even, .nf, .back .cols2 { grid-template-columns:minmax(0, 1fr); }
+  .cols figure { max-width:520px; }
+  .topbar .mid { display:none; }
+  .cover .side { display:none; }
+}
+@media (max-width:600px) {
+  body { font-size:15.5px; }
+  h2.chap { font-size:32px; gap:4px 12px; } h2.chap .no { font-size:68px; } h2.chap .jp { margin-left:0; width:100%; font-size:13px; }
+  h3.sec { font-size:18px; } h3.sec .tab { padding:6px 12px 3px 9px; max-width:calc(100% - 28px); }
+  .hash { opacity:.55; } h2.chap .hash { display:none; }
+  .st .hitp { stroke-width:60; } .xtwo .hitp { stroke-width:44; }
+  section.chapter { padding-top:48px; }
+  table, table.pre { font-size:14px; }
+  table.spec td:first-child, table.two td:first-child { width:40%; }
+  /* the preset table becomes one card per preset */
+  table.pre thead { position:absolute; left:-9999px; }
+  table.pre, table.pre tbody, table.pre tr, table.pre td { display:block; width:auto !important; }
+  table.pre tr { padding:6px 0 6px; border-bottom:1px solid #9aa3a9; }
+  table.pre tbody tr:nth-child(odd) td { background:none; }
+  table.pre tbody tr:nth-child(odd) { background:var(--tint); }
+  table.pre tr:target { background:var(--lit) !important; }
+  table.pre tr:target td { background:none; box-shadow:none; }
+  table.pre td { border:0; padding:2px 10px; }
+  table.pre td:nth-child(1) { float:left; padding-right:8px; text-align:left; line-height:1.1; }
+  table.pre td:nth-child(2) { font-size:16px; }
+  table.pre td:nth-child(n+3)::before { content:attr(data-label) ": "; font:bold 14px/1 var(--cond); letter-spacing:.06em; text-transform:uppercase; color:var(--cool); }
+  ol.index { columns:2; column-gap:12px; font-size:14px; }
+  #fig31 .co .badge { scale:1.75; } #fig31 .co .hit { r:12px; }
+  #fig31 .co.on .badge, #fig31 .co.lit .badge { scale:1.95; }
+  .cover .hero { padding-bottom:70px; margin-top:32px; }
+  .cover .foots { flex-direction:column; gap:6px; font-size:13px; }
+  .back dl { font-size:11.5px; }
 }
 @media print {
-  @page { size:A4; margin:0; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  body { background:#fff; }
-  .sheet { margin:0; box-shadow:none; height:296.8mm; break-after:page; }
-  .sheet:last-of-type { break-after:auto; }
+  @page { size:A4; margin:14mm 14mm 16mm; }
+  body { font-size:10pt; }
+  html { scroll-behavior:auto; }
+  .topbar, .skip, .toc, .card, .hash, .finder { display:none !important; }
+  .layout { display:block; max-width:none; padding:0; }
+  .cover { padding:10mm 10mm 8mm; }
+  .cover .hero { padding-bottom:20mm; }
+  .cover .hero::before, .cover .hero::after { display:none; }
+  section.chapter { padding-top:0; break-before:page; }
+  section.intro { padding-top:8mm; }
+  h2.chap, h3.sec, h2.sub, h3.sub, h4.sub, figcaption { break-after:avoid; }
+  figure, tr, ol.items li, .note, .caution { break-inside:avoid; }
+  .back { margin-top:0; break-before:page; }
+  .back .out { display:none; }
+  [data-fig].lit, [data-fig].on, tr:target td, li:target { background:none !important; box-shadow:none !important; }
 }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the manual</a>
+<div class="topbar"><a href="https://sammyjplugins.com/">&#9664; All plug-ins</a><span class="mid">Justex SJ-2 Owner's Manual<span class="jp" lang="ja">取扱説明書</span></span><a href="https://github.com/samueljustice/plugins/releases/latest">Download the installer</a></div>
 
-<section class="sheet cover bare" id="cover">
-  <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
+<header class="cover" id="cover">
   <div class="side" aria-hidden="true">取扱説明書　リミッター・プラグイン</div>
-  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span class="f-formats"></span><span class="f-date"></span></div>
-  <div class="model">Justex <span>SJ-2</span></div>
+  <div class="in">
+  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span>VST3, AU and AAX</span><span>18 Dec 2026</span></div>
+  <h1 class="model">Justex <span>SJ-2</span></h1>
   <div class="kind">Owner's Manual <span class="jp" lang="ja">取扱説明書</span></div>
   <div class="line">SJ-2 FIELD MEMORY LIMITER</div>
-  <figure class="hero"><img src="img/panel.jpg" alt="The Justex panel: an amber display, a LEVEL knob, and rows of small switches and knobs on a black plate."></figure>
-  <div class="foots"><span>Limiter plug-in for <span class="f-formats"></span> hosts.<br>Justex is made by Ben Minto and Samuel Justice.</span><span style="text-align:right"><span class="f-date"></span></span></div>
-</section>
+  </div>
+  <figure class="hero"><img src="img/panel.jpg" width="2080" height="1280" alt="The Justex panel: an amber display, a LEVEL knob, and rows of small switches and knobs on a black plate."></figure>
+  <div class="in"><div class="foots"><span>Limiter plug-in for VST3, AU and AAX hosts.<br>Justex is made by Ben Minto and Samuel Justice.</span><span>18 Dec 2026</span></div></div>
+</header>
 
-<section class="sheet" data-run="Contents">
-  <h1 class="chap plain"><span class="tt">Table of contents</span><span class="jp" lang="ja">目次</span></h1>
-  <ol class="toc" id="toc"></ol>
-  <h3 class="sub" style="margin-top:9mm">What Justex is</h3>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Contents">
+  <div class="tocbar"><button type="button" id="toc-btn" aria-expanded="false" aria-controls="toc-list"><span class="lbl">Contents</span><span id="toc-now"></span></button></div>
+  <div class="toclist" id="toc-list">
+    <h2 class="tochead">Table of contents<span class="jp" lang="ja">目次</span></h2>
+    <ol>
+<li class="c" data-ch="about"><a href="#about"><span class="t">What Justex is</span></a></li>
+<li class="c" data-ch="c1"><a href="#c1"><span class="n">1</span><span class="t">Introduction</span><span class="jp" lang="ja">はじめに</span></a><ol>
+<li class="s"><a href="#accident">The accident inside the FR-2</a></li>
+<li class="s"><a href="#measured">What we measured it doing</a></li>
+<li class="s"><a href="#unit-and-ours">What is the unit and what is ours</a></li>
+</ol></li>
+<li class="c" data-ch="c2"><a href="#c2"><span class="n">2</span><span class="t">Getting started</span><span class="jp" lang="ja">ご使用の前に</span></a><ol>
+<li class="s"><a href="#before-you-start">Before you start</a></li>
+<li class="s"><a href="#first-sounds">First sounds</a></li>
+<li class="s"><a href="#two-habits">Two habits worth having</a></li>
+</ol></li>
+<li class="c" data-ch="c3"><a href="#c3"><span class="n">3</span><span class="t">Names and functions</span><span class="jp" lang="ja">各部の名称と機能</span></a><ol>
+<li class="s"><a href="#display">Display and wordmark</a></li>
+<li class="s"><a href="#level">Level and output</a></li>
+<li class="s"><a href="#limiter">Limiter</a></li>
+<li class="s"><a href="#ballistics">Ballistics</a></li>
+<li class="s"><a href="#de-crackle">De-crackle</a></li>
+<li class="s"><a href="#input">Input and trim</a></li>
+<li class="s"><a href="#high-pass">High-pass</a></li>
+<li class="s"><a href="#listen">Listen keys</a></li>
+<li class="s"><a href="#preset-keys">Preset keys</a></li>
+</ol></li>
+<li class="c" data-ch="c4"><a href="#c4"><span class="n">4</span><span class="t">Presets</span><span class="jp" lang="ja">プリセット</span></a><ol>
+<li class="s"><a href="#choosing">Choosing a preset</a></li>
+<li class="s"><a href="#preset-menu">The preset menu</a></li>
+<li class="s"><a href="#saving">Saving your own</a></li>
+<li class="s"><a href="#built-in">The built-in presets</a></li>
+</ol></li>
+<li class="c" data-ch="c5"><a href="#c5"><span class="n">5</span><span class="t">Signal flow</span><span class="jp" lang="ja">信号の流れ</span></a><ol>
+<li class="s"><a href="#block-diagram">Block diagram</a></li>
+<li class="s"><a href="#timing">Timing</a></li>
+<li class="s"><a href="#output-level">Level at the output</a></li>
+</ol></li>
+<li class="c" data-ch="c6"><a href="#c6"><span class="n">6</span><span class="t">About Justex and updates</span><span class="jp" lang="ja">バージョン情報</span></a><ol>
+<li class="s"><a href="#about-card">The About card</a></li>
+<li class="s"><a href="#update-notice">The update notice</a></li>
+<li class="s"><a href="#wordmark">The wordmark</a></li>
+</ol></li>
+<li class="c" data-ch="c7"><a href="#c7"><span class="n">7</span><span class="t">How Justex was made</span><span class="jp" lang="ja">開発ノート</span></a><ol>
+</ol></li>
+<li class="c" data-ch="c8"><a href="#c8"><span class="n">8</span><span class="t">Specifications</span><span class="jp" lang="ja">仕様</span></a><ol>
+<li class="s"><a href="#things-to-know">Things to know</a></li>
+<li class="s"><a href="#known-limits">Known limits</a></li>
+</ol></li>
+    </ol>
+    <ul class="out"><li><a href="https://sammyjplugins.com/">All plug-ins</a></li><li><a href="https://github.com/samueljustice/plugins/releases/latest">Download the installer</a></li></ul>
+  </div>
+</nav>
+
+<main id="main">
+
+<section class="intro" id="about">
+  <h2 class="sub">What Justex is</h2>
   <div class="narrow">
   <p>A plug-in that does to a loud sound what an old Fostex FR-2 field recorder does when you turn it up too far. We put a real one on the studio floor, measured it for a few days and built this from the recordings.</p>
   <p>Inside it is a slow limiter in front of a hard clip. Hit it with something loud and the front of the sound gets through and is cut flat before the limiter can close. Recordists overload the real box on purpose for that punch. This one needs no batteries.</p>
-  </div>
   <h3 class="sub">Marks used in this manual</h3>
-  <div class="narrow">
   <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>Something worth knowing before you rely on a control.</p></div>
   <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>Something that can be loud, or can spoil a take, if you miss it.</p></div>
   <p>In chapter 3 every control is marked <span class="tag unit">As the unit</span> when the real recorder has it and it behaves the same, or <span class="tag extra">Not on the unit</span> when it is ours.</p>
@@ -179,19 +371,19 @@ ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { posi
   </div>
 </section>
 
-<section class="sheet" data-run="1 Introduction">
-  <h1 class="chap" id="c1"><span class="no">1</span><span class="tt">Introduction</span><span class="jp" lang="ja">はじめに</span></h1>
-  <h2 class="sec" data-toc>The accident inside the FR-2</h2>
+<section class="chapter" id="c1">
+  <h2 class="chap"><span class="no">1</span><span class="tt">Introduction</span><span class="jp" lang="ja">はじめに</span><a class="hash" href="#c1" aria-label="Link to this chapter">#</a></h2>
+  <h3 class="sec" id="accident"><span class="tab">The accident inside the FR-2</span><a class="hash" href="#accident" aria-label="Link to this section">#</a></h3>
   <div class="cols">
     <div>
       <p>The FR-2 was never meant to sound like this. Its limiter looks like one built for speech: it starts working less than 2 dB under full scale, reacts slowly, and lets go fast. For an interviewer who raises their voice, that is ideal. It stays out of the way and nobody notices it.</p>
       <p>Point it at a gunshot and something else happens.</p>
-      <p>The crack arrives faster than the limiter can move. For the first few milliseconds there is nothing to stop it, so it runs straight into the converter and is cut flat. The loudest instant of the sound becomes a hard, square-shouldered block, pinned at full scale.</p>
-      <p>Then the limiter arrives, late. Over the next 40 milliseconds it pulls the body of the sound down and holds it just under the ceiling.</p>
-      <p>Then it lets go. The gain climbs back in a dead straight line, about <b id="f-rel"></b>, so the tail and the room rush up behind the shot almost before it has finished.</p>
+      <p><span data-fig="fig-hit" data-key="1">The crack arrives faster than the limiter can move.</span> <span data-fig="fig-hit" data-key="2">For the first few milliseconds there is nothing to stop it, so it runs straight into the converter and is cut flat. The loudest instant of the sound becomes a hard, square-shouldered block, pinned at full scale.</span></p>
+      <p><span data-fig="fig-hit" data-key="3">Then the limiter arrives, late. Over the next 40 milliseconds it pulls the body of the sound down and holds it just under the ceiling.</span></p>
+      <p><span data-fig="fig-hit" data-key="4">Then it lets go. The gain climbs back in a dead straight line, about <b>138 dB a second</b>, so the tail and the room rush up behind the shot almost before it has finished.</span></p>
     </div>
     <figure>
-      <img src="img/web_fr2_jbizzie_ccby2.jpg" alt="A Fostex FR-2 recorder held at waist height in a field, with a shotgun microphone in a furry windshield.">
+      <img src="img/web_fr2_jbizzie_ccby2.jpg" width="640" height="480" alt="A Fostex FR-2 recorder held at waist height in a field, with a shotgun microphone in a furry windshield.">
       <figcaption><b>Fig. 1-1</b>An FR-2 at work, 2007. Photo: j bizzie, <a href="https://commons.wikimedia.org/wiki/File:Field_recording,_2007-12-05_-_Shotgun_microphone_with_windshield,_Fostex_FR-2_Field_Memory_Recorder_(using_CF_card,_up_to_24bit@192kHz)_(photo_by_j_bizzie).jpg">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. Unaltered.</figcaption>
     </figure>
   </div>
@@ -200,117 +392,244 @@ ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { posi
   <p>Nobody designs a studio limiter this way. A studio limiter exists to stop the clip, and this one arrives too late to do it. But the two faults cover for each other. The clip is over too quickly to sound broken, and the limiter takes hold before it would.</p>
   <p>Recordists found that out by pushing the unit harder than its makers intended, and they kept doing it. It is not a professional sound, and it has become a much-loved one for recording loud things.</p>
   </div>
-  <figure class="narrow" style="margin-top:4mm" role="img" aria-label="Drawing of a loud hit going through the unit: a flat-topped block at the start, then the level pulled down, then a straight ramp back up.">
-    <svg viewBox="0 0 900 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <figure class="narrow ifig" id="fig-hit" data-kind="text" style="margin-top:22px">
+    <svg viewBox="0 0 900 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="14" role="img" aria-label="Drawing of a loud hit going through the unit: a flat-topped block at the start, then the level pulled down, then a straight ramp back up.">
       <defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="#5a3c0c"/></pattern></defs>
       <rect x="1" y="1" width="898" height="248" rx="14" fill="#1a1206" stroke="#111" stroke-width="2"/><rect x="12" y="10" width="876" height="230" rx="8" fill="url(#dots)"/>
       <line x1="20" y1="50" x2="880" y2="50" stroke="#e8571a" stroke-width="2" stroke-dasharray="9 6"/><text x="700" y="41" fill="#ff7a3c">Converter full scale</text>
       <line x1="20" y1="70" x2="880" y2="70" stroke="#f2a02a" stroke-width="1.2" stroke-dasharray="2 6"/><text x="700" y="98" fill="#f6c36b">Limiter threshold</text>
       <path d="M20 210 L110 210 L122 50 L176 50 L200 78 L260 112 L330 124 L420 128 L470 128 L720 74 L880 74" fill="none" stroke="#ffb030" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M110 210 L122 50 L132 14 L150 8 L168 20 L176 50" fill="none" stroke="#ffb030" stroke-width="1.6" stroke-dasharray="4 4"/>
-      <g fill="#f6dcae"><text x="96" y="234">1 The hit lands</text><text x="186" y="30">2 Cut flat (dotted: what went in)</text><text x="290" y="160">3 Limiter catches up</text><text x="520" y="150">4 Straight-line release</text></g>
+      <g class="hs st" data-key="1" data-title="1 The hit lands"><path class="seg" d="M20 210 L110 210 L122 50"/><path class="hitp" d="M20 210 L110 210 L122 50"/><rect x="90" y="218" width="114" height="24" fill="transparent"/><text class="anc" x="96" y="234">1 The hit lands</text></g>
+      <g class="hs st" data-key="2" data-title="2 Cut flat (dotted: what went in)"><path class="seg" d="M122 50 L176 50 M122 50 L132 14 L150 8 L168 20 L176 50"/><path class="hitp" d="M122 50 L176 50 M122 50 L132 14 L150 8 L168 20 L176 50"/><rect x="180" y="14" width="236" height="24" fill="transparent"/><text class="anc" x="186" y="30">2 Cut flat (dotted: what went in)</text></g>
+      <g class="hs st" data-key="3" data-title="3 Limiter catches up"><path class="seg" d="M176 50 L200 78 L260 112 L330 124 L420 128 L470 128"/><path class="hitp" d="M176 50 L200 78 L260 112 L330 124 L420 128 L470 128"/><rect x="284" y="144" width="146" height="24" fill="transparent"/><text class="anc" x="290" y="160">3 Limiter catches up</text></g>
+      <g class="hs st" data-key="4" data-title="4 Straight-line release"><path class="seg" d="M470 128 L720 74 L880 74"/><path class="hitp" d="M470 128 L720 74 L880 74"/><rect x="514" y="134" width="166" height="24" fill="transparent"/><text class="anc" x="520" y="150">4 Straight-line release</text></g>
     </svg>
     <figcaption><b>Fig. 1-2</b>A loud hit through the unit. A drawing of the shape, not a measurement.</figcaption>
   </figure>
-</section>
 
-<section class="sheet" data-run="1 Introduction">
-  <h2 class="sec" data-toc>What we measured it doing</h2>
-  <div class="narrow"><table class="two" id="measured"></table></div>
-  <h2 class="sec" data-toc>What is the unit and what is ours</h2>
+  <h3 class="sec" id="measured"><span class="tab">What we measured it doing</span><a class="hash" href="#measured" aria-label="Link to this section">#</a></h3>
+  <div class="narrow"><table class="two">
+<thead><tr><th scope="col">What</th><th scope="col">The unit</th></tr></thead>
+<tbody>
+<tr><td data-label="What">Does nothing until</td><td data-label="The unit">1.7 dB under full scale</td></tr>
+<tr><td data-label="What">Then</td><td data-label="The unit">5.6:1 (0.82 dB taken off for every dB over)</td></tr>
+<tr><td data-label="What">Runs out at</td><td data-label="The unit">about 14 dB of reduction; past that the converter clips</td></tr>
+<tr><td data-label="What">Closes</td><td data-label="The unit">fast for the first 10 ms, then a slower tail of about 30 ms</td></tr>
+<tr><td data-label="What">Lets go</td><td data-label="The unit">a straight line, about 138 dB a second</td></tr>
+<tr><td data-label="What">Listens to</td><td data-label="The unit">whichever channel is louder, both halves of the wave</td></tr>
+<tr><td data-label="What">LEVEL</td><td data-label="The unit">4, 7 and 10 are -8.8, 0 and +9.9 dB</td></tr>
+</tbody></table></div>
+  <h3 class="sec" id="unit-and-ours"><span class="tab">What is the unit and what is ours</span><a class="hash" href="#unit-and-ours" aria-label="Link to this section">#</a></h3>
   <div class="cols even">
-    <div><h3 class="sub" style="margin-top:0">Measured from the unit</h3><ul class="plain" id="sp-measured"></ul></div>
-    <div><h3 class="sub" style="margin-top:0">Not on the unit</h3><ul class="plain" id="sp-invented"></ul></div>
+    <div><h4 class="sub" style="margin-top:0">Measured from the unit</h4><ul class="plain">
+<li>The order things happen in. Input gain first, then the 100 Hz high-pass, the limiter, and the converter's clip last.</li>
+<li>Threshold, ratio and the limit of about 14 dB of reduction.</li>
+<li>The straight-line release and the two-part attack.</li>
+<li>That the limiter listens to the louder channel and turns both down together.</li>
+<li>The converter's hard clip, the lean the unit's output puts on its flat tops, and the uneven clip of its input when driven far too hard.</li>
+<li>What LEVEL, TRIM and the MIC input are worth in dB.</li>
+    </ul></div>
+    <div><h4 class="sub" style="margin-top:0">Not on the unit</h4><ul class="plain">
+<li>DE-CRACKLE and AMOUNT.</li>
+<li>x1 / x2.</li>
+<li>LINK split, and turning ATTACK and RELEASE away from the centre.</li>
+<li>MATCH, DELTA, MIX, OUTPUT, A / B.</li>
+<li>Low Battery!!: the real unit holds steady and then switches off.</li>
+    </ul></div>
   </div>
 </section>
 
-<section class="sheet" data-run="2 Getting started">
-  <h1 class="chap" id="c2"><span class="no">2</span><span class="tt">Getting started</span><span class="jp" lang="ja">ご使用の前に</span></h1>
+<section class="chapter" id="c2">
+  <h2 class="chap"><span class="no">2</span><span class="tt">Getting started</span><span class="jp" lang="ja">ご使用の前に</span><a class="hash" href="#c2" aria-label="Link to this chapter">#</a></h2>
   <div class="narrow">
   <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>Justex is built to be overdriven and it can be very loud. Turn your monitors down before you start, and leave MATCH on while you find your way around. With MATCH off and OUTPUT turned right up, the plug-in can send out far more than full scale, and whatever comes next will clip it.</p></div>
-  <h2 class="sec" data-toc>Before you start</h2>
-  <p>Justex comes as <span class="f-formats"></span>. There is no standalone app. Put it on a track or a clip in your host as you would any other plug-in. It takes mono or stereo.</p>
-  <p>It opens on the Absolute unit preset. That is the recorder as it leaves the box, with MIC in, LEVEL at 7 and the limiter on.</p>
+  <h3 class="sec" id="before-you-start"><span class="tab">Before you start</span><a class="hash" href="#before-you-start" aria-label="Link to this section">#</a></h3>
+  <p>Justex comes as VST3, AU and AAX. There is no standalone app. Put it on a track or a clip in your host as you would any other plug-in. It takes mono or stereo.</p>
+  <p>It opens on the <a class="plink" href="#preset-absolute-unit">Absolute unit</a> preset. That is the recorder as it leaves the box, with MIC in, LEVEL at 7 and the limiter on.</p>
   <p>The window can be made larger or smaller by dragging its corner.</p>
-  <h2 class="sec" data-toc>First sounds</h2>
-  <ol class="steps" id="first"></ol>
-  <h2 class="sec" data-toc>Two habits worth having</h2>
+  <h3 class="sec" id="first-sounds"><span class="tab">First sounds</span><a class="hash" href="#first-sounds" aria-label="Link to this section">#</a></h3>
+  <ol class="steps">
+<li><b><a class="plink" href="#preset-absolute-unit">Absolute unit</a>.</b> Play something loud and watch the trace. Push LEVEL from 7 to 9 and listen to the front of each hit.</li>
+<li><b><a class="plink" href="#preset-gun-punch">Gun punch</a>, then <a class="plink" href="#preset-slow-hands">Slow hands</a>.</b> The same drive with a slower attack. More of the hit gets through before the limiter closes.</li>
+<li><b><a class="plink" href="#preset-door-slam">Door slam</a>, then <a class="plink" href="#preset-door-slam-smooth">Door slam smooth</a>.</b> The same clip with and without de-crackle. Press DELTA on the second to hear only what was taken out.</li>
+<li><b><a class="plink" href="#preset-bigganizer">Bigganizer</a>, then <a class="plink" href="#preset-brickanizer">Brickanizer</a>, then <a class="plink" href="#preset-sausaganizer">Sausaganizer</a>.</b> One pass, then two, then two with de-crackle all the way up. The names are fair.</li>
+<li><b><a class="plink" href="#preset-low-battery">Low Battery!!</a>.</b> The only one that is pure invention. Watch the display.</li>
+  </ol>
+  <h3 class="sec" id="two-habits"><span class="tab">Two habits worth having</span><a class="hash" href="#two-habits" aria-label="Link to this section">#</a></h3>
   <p>Rest the pointer on any control for a second and a half and it tells you what it does.</p>
   <p>While you turn a control, the bottom line of the display shows its value.</p>
   <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>If nothing seems to happen, your sound is not loud enough to reach the limiter. Turn LEVEL or TRIM up, or switch LINE to MIC.</p></div>
   </div>
 </section>
 
-<section class="sheet" data-run="3 Names and functions">
-  <h1 class="chap" id="c3"><span class="no">3</span><span class="tt">Names and functions</span><span class="jp" lang="ja">各部の名称と機能</span></h1>
+<section class="chapter" id="c3">
+  <h2 class="chap"><span class="no">3</span><span class="tt">Names and functions</span><span class="jp" lang="ja">各部の名称と機能</span><a class="hash" href="#c3" aria-label="Link to this chapter">#</a></h2>
   <p class="narrow">The numbers on the picture are the numbers in the lists on the pages that follow. The left half is the display with LEVEL, OUTPUT, MIX and the preset keys under it. The right half is laid out as the top plate of the recorder is, with our additions among its switches.</p>
-  <figure style="margin-top:3mm"><div class="pf full" id="fig-all"></div><figcaption><b>Fig. 3-1</b>The panel.</figcaption></figure>
-  <ol class="index" id="index"></ol>
-</section>
-
-<section class="sheet" data-run="3 Names and functions">
-  <h2 class="sec" data-toc>Display and wordmark</h2>
-  <div class="nf" data-sec="display"></div>
-</section>
-
-<section class="sheet" data-run="3 Names and functions">
-  <h2 class="sec" data-toc>Level and output</h2>
-  <div class="nf" data-sec="level"></div>
-  <h2 class="sec" data-toc>Limiter</h2>
-  <div class="nf" data-sec="limiter"></div>
-  <h2 class="sec" data-toc>Ballistics</h2>
-  <div class="nf" data-sec="ballistics"></div>
-</section>
-
-<section class="sheet" data-run="3 Names and functions">
-  <h2 class="sec" data-toc>De-crackle</h2>
-  <div class="nf" data-sec="decrackle"></div>
-  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>De-crackle is ours. The recorder has nothing like it. It is there to clean up what a hard digital clip leaves behind, and it only acts beside a clipped sample. From 8 upward it costs some top end, so if the sound goes dull, turn AMOUNT back toward 8.</p></div>
-  <h2 class="sec" data-toc>Input and trim</h2>
-  <div class="nf" data-sec="input"></div>
-</section>
-
-<section class="sheet" data-run="3 Names and functions">
-  <h2 class="sec" data-toc>High-pass</h2>
-  <div class="nf" data-sec="hpf"></div>
-  <h2 class="sec" data-toc>Listen keys</h2>
-  <div class="nf" data-sec="listen"></div>
+  <figure style="margin-top:14px"><div class="pf full ifig" id="fig31" data-kind="panel"><svg viewBox="0 0 1040 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="1"><line x1="42" y1="162" x2="90" y2="166" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="162" x2="90" y2="166" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="166" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="2"><line x1="300" y1="122" x2="290" y2="150" stroke="#000" stroke-width="3.4"/><line class="lw" x1="300" y1="122" x2="290" y2="150" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="290" cy="150" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="3"><line x1="42" y1="228" x2="90" y2="228" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="228" x2="90" y2="228" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="228" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="4"><line x1="42" y1="298" x2="90" y2="298" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="298" x2="90" y2="298" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="298" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="5"><line x1="42" y1="350" x2="92" y2="350" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="350" x2="92" y2="350" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="92" cy="350" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="6"><line x1="42" y1="392" x2="90" y2="386" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="392" x2="90" y2="386" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="386" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="7"><line x1="204" y1="66" x2="176" y2="80" stroke="#000" stroke-width="3.4"/><line class="lw" x1="204" y1="66" x2="176" y2="80" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="176" cy="80" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="8"><line x1="50" y1="446" x2="88" y2="478" stroke="#000" stroke-width="3.4"/><line class="lw" x1="50" y1="446" x2="88" y2="478" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="88" cy="478" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="9"><line x1="296" y1="590" x2="266" y2="562" stroke="#000" stroke-width="3.4"/><line class="lw" x1="296" y1="590" x2="266" y2="562" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="266" cy="562" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="10"><line x1="402" y1="590" x2="372" y2="562" stroke="#000" stroke-width="3.4"/><line class="lw" x1="402" y1="590" x2="372" y2="562" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="372" cy="562" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="11"><line x1="462" y1="121" x2="504" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="121" x2="504" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="504" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="12"><line x1="462" y1="152" x2="492" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="152" x2="492" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="13"><line x1="690" y1="150" x2="664" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="690" y1="150" x2="664" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="664" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="14"><line x1="462" y1="214" x2="488" y2="238" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="214" x2="488" y2="238" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="488" cy="238" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="15"><line x1="692" y1="214" x2="666" y2="238" stroke="#000" stroke-width="3.4"/><line class="lw" x1="692" y1="214" x2="666" y2="238" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="666" cy="238" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="16"><line x1="462" y1="372" x2="492" y2="382" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="372" x2="492" y2="382" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="382" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="17"><line x1="462" y1="436" x2="492" y2="445" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="436" x2="492" y2="445" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="445" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="18"><line x1="694" y1="378" x2="668" y2="402" stroke="#000" stroke-width="3.4"/><line class="lw" x1="694" y1="378" x2="668" y2="402" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="668" cy="402" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="19"><line x1="856" y1="121" x2="803" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="121" x2="803" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="803" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="121" x2="908" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="121" x2="908" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="908" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="20"><line x1="856" y1="150" x2="819" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="150" x2="819" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="819" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="150" x2="893" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="150" x2="893" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="893" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="21"><line x1="856" y1="261" x2="829" y2="261" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="261" x2="829" y2="261" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="829" cy="261" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="261" x2="882" y2="261" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="261" x2="882" y2="261" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="882" cy="261" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="22"><line x1="856" y1="385" x2="819" y2="385" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="385" x2="819" y2="385" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="819" cy="385" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="385" x2="893" y2="385" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="385" x2="893" y2="385" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="893" cy="385" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="1" aria-label="1: Limiter and link"><g class="badge"><circle class="hit" cx="42" cy="162" r="17" fill="transparent"/><circle class="halo" cx="42" cy="162" r="12" fill="#fff"/><circle class="face" cx="42" cy="162" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="166.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">1</text></g></g><g class="hs co" data-key="2" aria-label="2: Gain reduction"><g class="badge"><circle class="hit" cx="300" cy="122" r="17" fill="transparent"/><circle class="halo" cx="300" cy="122" r="12" fill="#fff"/><circle class="face" cx="300" cy="122" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="300" y="126.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">2</text></g></g><g class="hs co" data-key="3" aria-label="3: Reduction trace"><g class="badge"><circle class="hit" cx="42" cy="228" r="17" fill="transparent"/><circle class="halo" cx="42" cy="228" r="12" fill="#fff"/><circle class="face" cx="42" cy="228" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="232.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">3</text></g></g><g class="hs co" data-key="4" aria-label="4: Output meters"><g class="badge"><circle class="hit" cx="42" cy="298" r="17" fill="transparent"/><circle class="halo" cx="42" cy="298" r="12" fill="#fff"/><circle class="face" cx="42" cy="298" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="302.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">4</text></g></g><g class="hs co" data-key="5" aria-label="5: Peak tags and MAX"><g class="badge"><circle class="hit" cx="42" cy="350" r="17" fill="transparent"/><circle class="halo" cx="42" cy="350" r="12" fill="#fff"/><circle class="face" cx="42" cy="350" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="354.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">5</text></g></g><g class="hs co" data-key="6" aria-label="6: Preset line"><g class="badge"><circle class="hit" cx="42" cy="392" r="17" fill="transparent"/><circle class="halo" cx="42" cy="392" r="12" fill="#fff"/><circle class="face" cx="42" cy="392" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="396.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">6</text></g></g><g class="hs co" data-key="7" aria-label="7: Justex wordmark"><g class="badge"><circle class="hit" cx="204" cy="66" r="17" fill="transparent"/><circle class="halo" cx="204" cy="66" r="12" fill="#fff"/><circle class="face" cx="204" cy="66" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="204" y="70.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">7</text></g></g><g class="hs co" data-key="8" aria-label="8: LEVEL"><g class="badge"><circle class="hit" cx="50" cy="446" r="17" fill="transparent"/><circle class="halo" cx="50" cy="446" r="12" fill="#fff"/><circle class="face" cx="50" cy="446" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="50" y="450.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">8</text></g></g><g class="hs co" data-key="9" aria-label="9: OUTPUT"><g class="badge"><circle class="hit" cx="296" cy="590" r="17" fill="transparent"/><circle class="halo" cx="296" cy="590" r="12" fill="#fff"/><circle class="face" cx="296" cy="590" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="296" y="594.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">9</text></g></g><g class="hs co" data-key="10" aria-label="10: MIX"><g class="badge"><circle class="hit" cx="402" cy="590" r="17" fill="transparent"/><circle class="halo" cx="402" cy="590" r="12" fill="#fff"/><circle class="face" cx="402" cy="590" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="402" y="594.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">10</text></g></g><g class="hs co" data-key="11" aria-label="11: Limiter light"><g class="badge"><circle class="hit" cx="462" cy="121" r="17" fill="transparent"/><circle class="halo" cx="462" cy="121" r="12" fill="#fff"/><circle class="face" cx="462" cy="121" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="125.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">11</text></g></g><g class="hs co" data-key="12" aria-label="12: LIMITER"><g class="badge"><circle class="hit" cx="462" cy="152" r="17" fill="transparent"/><circle class="halo" cx="462" cy="152" r="12" fill="#fff"/><circle class="face" cx="462" cy="152" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="156.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">12</text></g></g><g class="hs co" data-key="13" aria-label="13: LINK"><g class="badge"><circle class="hit" cx="690" cy="150" r="17" fill="transparent"/><circle class="halo" cx="690" cy="150" r="12" fill="#fff"/><circle class="face" cx="690" cy="150" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="690" y="154.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">13</text></g></g><g class="hs co" data-key="14" aria-label="14: ATTACK"><g class="badge"><circle class="hit" cx="462" cy="214" r="17" fill="transparent"/><circle class="halo" cx="462" cy="214" r="12" fill="#fff"/><circle class="face" cx="462" cy="214" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="218.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">14</text></g></g><g class="hs co" data-key="15" aria-label="15: RELEASE"><g class="badge"><circle class="hit" cx="692" cy="214" r="17" fill="transparent"/><circle class="halo" cx="692" cy="214" r="12" fill="#fff"/><circle class="face" cx="692" cy="214" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="692" y="218.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">15</text></g></g><g class="hs co" data-key="16" aria-label="16: DE-CRACKLE"><g class="badge"><circle class="hit" cx="462" cy="372" r="17" fill="transparent"/><circle class="halo" cx="462" cy="372" r="12" fill="#fff"/><circle class="face" cx="462" cy="372" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="376.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">16</text></g></g><g class="hs co" data-key="17" aria-label="17: x1 / x2"><g class="badge"><circle class="hit" cx="462" cy="436" r="17" fill="transparent"/><circle class="halo" cx="462" cy="436" r="12" fill="#fff"/><circle class="face" cx="462" cy="436" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="440.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">17</text></g></g><g class="hs co" data-key="18" aria-label="18: AMOUNT"><g class="badge"><circle class="hit" cx="694" cy="378" r="17" fill="transparent"/><circle class="halo" cx="694" cy="378" r="12" fill="#fff"/><circle class="face" cx="694" cy="378" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="694" y="382.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">18</text></g></g><g class="hs co" data-key="19" aria-label="19: Peak lights"><g class="badge"><circle class="hit" cx="856" cy="121" r="17" fill="transparent"/><circle class="halo" cx="856" cy="121" r="12" fill="#fff"/><circle class="face" cx="856" cy="121" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="125.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">19</text></g></g><g class="hs co" data-key="20" aria-label="20: LINE / MIC"><g class="badge"><circle class="hit" cx="856" cy="150" r="17" fill="transparent"/><circle class="halo" cx="856" cy="150" r="12" fill="#fff"/><circle class="face" cx="856" cy="150" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="154.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">20</text></g></g><g class="hs co" data-key="21" aria-label="21: TRIM"><g class="badge"><circle class="hit" cx="856" cy="261" r="17" fill="transparent"/><circle class="halo" cx="856" cy="261" r="12" fill="#fff"/><circle class="face" cx="856" cy="261" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="265.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">21</text></g></g><g class="hs co" data-key="22" aria-label="22: HPF (100Hz)"><g class="badge"><circle class="hit" cx="856" cy="385" r="17" fill="transparent"/><circle class="halo" cx="856" cy="385" r="12" fill="#fff"/><circle class="face" cx="856" cy="385" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="389.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">22</text></g></g><g class="hs co" data-key="23" aria-label="23: A / B"><g class="badge"><circle class="hit" cx="501" cy="550" r="17" fill="transparent"/><circle class="halo" cx="501" cy="550" r="12" fill="#fff"/><circle class="face" cx="501" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="501" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">23</text></g></g><g class="hs co" data-key="24" aria-label="24: DELTA"><g class="badge"><circle class="hit" cx="576" cy="550" r="17" fill="transparent"/><circle class="halo" cx="576" cy="550" r="12" fill="#fff"/><circle class="face" cx="576" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="576" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">24</text></g></g><g class="hs co" data-key="25" aria-label="25: MATCH"><g class="badge"><circle class="hit" cx="651" cy="550" r="17" fill="transparent"/><circle class="halo" cx="651" cy="550" r="12" fill="#fff"/><circle class="face" cx="651" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="651" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">25</text></g></g><g class="hs co" data-key="26" aria-label="26: BYPASS"><g class="badge"><circle class="hit" cx="726" cy="550" r="17" fill="transparent"/><circle class="halo" cx="726" cy="550" r="12" fill="#fff"/><circle class="face" cx="726" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="726" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">26</text></g></g><g class="hs co" data-key="27" aria-label="27: Previous"><g class="badge"><circle class="hit" cx="239" cy="468" r="17" fill="transparent"/><circle class="halo" cx="239" cy="468" r="12" fill="#fff"/><circle class="face" cx="239" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="239" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">27</text></g></g><g class="hs co" data-key="28" aria-label="28: Next"><g class="badge"><circle class="hit" cx="301" cy="468" r="17" fill="transparent"/><circle class="halo" cx="301" cy="468" r="12" fill="#fff"/><circle class="face" cx="301" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="301" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">28</text></g></g><g class="hs co" data-key="29" aria-label="29: Preset menu"><g class="badge"><circle class="hit" cx="363" cy="468" r="17" fill="transparent"/><circle class="halo" cx="363" cy="468" r="12" fill="#fff"/><circle class="face" cx="363" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="363" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">29</text></g></g></svg></div><figcaption><b>Fig. 3-1</b>The panel.</figcaption></figure>
+  <ol class="index">
+<li data-key="1" data-fig="fig31"><a href="#ctl-1"><b>1</b><span>Limiter and link</span></a></li>
+<li data-key="2" data-fig="fig31"><a href="#ctl-2"><b>2</b><span>Gain reduction</span></a></li>
+<li data-key="3" data-fig="fig31"><a href="#ctl-3"><b>3</b><span>Reduction trace</span></a></li>
+<li data-key="4" data-fig="fig31"><a href="#ctl-4"><b>4</b><span>Output meters</span></a></li>
+<li data-key="5" data-fig="fig31"><a href="#ctl-5"><b>5</b><span>Peak tags and MAX</span></a></li>
+<li data-key="6" data-fig="fig31"><a href="#ctl-6"><b>6</b><span>Preset line</span></a></li>
+<li data-key="7" data-fig="fig31"><a href="#ctl-7"><b>7</b><span>Justex wordmark</span></a></li>
+<li data-key="8" data-fig="fig31"><a href="#ctl-8"><b>8</b><span>LEVEL</span></a></li>
+<li data-key="9" data-fig="fig31"><a href="#ctl-9"><b>9</b><span>OUTPUT</span></a></li>
+<li data-key="10" data-fig="fig31"><a href="#ctl-10"><b>10</b><span>MIX</span></a></li>
+<li data-key="11" data-fig="fig31"><a href="#ctl-11"><b>11</b><span>Limiter light</span></a></li>
+<li data-key="12" data-fig="fig31"><a href="#ctl-12"><b>12</b><span>LIMITER</span></a></li>
+<li data-key="13" data-fig="fig31"><a href="#ctl-13"><b>13</b><span>LINK</span></a></li>
+<li data-key="14" data-fig="fig31"><a href="#ctl-14"><b>14</b><span>ATTACK</span></a></li>
+<li data-key="15" data-fig="fig31"><a href="#ctl-15"><b>15</b><span>RELEASE</span></a></li>
+<li data-key="16" data-fig="fig31"><a href="#ctl-16"><b>16</b><span>DE-CRACKLE</span></a></li>
+<li data-key="17" data-fig="fig31"><a href="#ctl-17"><b>17</b><span>x1 / x2</span></a></li>
+<li data-key="18" data-fig="fig31"><a href="#ctl-18"><b>18</b><span>AMOUNT</span></a></li>
+<li data-key="19" data-fig="fig31"><a href="#ctl-19"><b>19</b><span>Peak lights</span></a></li>
+<li data-key="20" data-fig="fig31"><a href="#ctl-20"><b>20</b><span>LINE / MIC</span></a></li>
+<li data-key="21" data-fig="fig31"><a href="#ctl-21"><b>21</b><span>TRIM</span></a></li>
+<li data-key="22" data-fig="fig31"><a href="#ctl-22"><b>22</b><span>HPF (100Hz)</span></a></li>
+<li data-key="23" data-fig="fig31"><a href="#ctl-23"><b>23</b><span>A / B</span></a></li>
+<li data-key="24" data-fig="fig31"><a href="#ctl-24"><b>24</b><span>DELTA</span></a></li>
+<li data-key="25" data-fig="fig31"><a href="#ctl-25"><b>25</b><span>MATCH</span></a></li>
+<li data-key="26" data-fig="fig31"><a href="#ctl-26"><b>26</b><span>BYPASS</span></a></li>
+<li data-key="27" data-fig="fig31"><a href="#ctl-27"><b>27</b><span>Previous</span></a></li>
+<li data-key="28" data-fig="fig31"><a href="#ctl-28"><b>28</b><span>Next</span></a></li>
+<li data-key="29" data-fig="fig31"><a href="#ctl-29"><b>29</b><span>Preset menu</span></a></li>
+  </ol>
+  <h3 class="sec" id="display"><span class="tab">Display and wordmark</span><a class="hash" href="#display" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-display" data-kind="panel" style="--w:400"><svg viewBox="26 52 400 366" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="1"><line x1="42" y1="162" x2="90" y2="166" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="162" x2="90" y2="166" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="166" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="2"><line x1="300" y1="122" x2="290" y2="150" stroke="#000" stroke-width="3.4"/><line class="lw" x1="300" y1="122" x2="290" y2="150" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="290" cy="150" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="3"><line x1="42" y1="228" x2="90" y2="228" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="228" x2="90" y2="228" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="228" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="4"><line x1="42" y1="298" x2="90" y2="298" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="298" x2="90" y2="298" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="298" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="5"><line x1="42" y1="350" x2="92" y2="350" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="350" x2="92" y2="350" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="92" cy="350" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="6"><line x1="42" y1="392" x2="90" y2="386" stroke="#000" stroke-width="3.4"/><line class="lw" x1="42" y1="392" x2="90" y2="386" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="90" cy="386" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="7"><line x1="204" y1="66" x2="176" y2="80" stroke="#000" stroke-width="3.4"/><line class="lw" x1="204" y1="66" x2="176" y2="80" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="176" cy="80" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="1" aria-label="1: Limiter and link"><g class="badge"><circle class="hit" cx="42" cy="162" r="17" fill="transparent"/><circle class="halo" cx="42" cy="162" r="12" fill="#fff"/><circle class="face" cx="42" cy="162" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="166.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">1</text></g></g><g class="hs co" data-key="2" aria-label="2: Gain reduction"><g class="badge"><circle class="hit" cx="300" cy="122" r="17" fill="transparent"/><circle class="halo" cx="300" cy="122" r="12" fill="#fff"/><circle class="face" cx="300" cy="122" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="300" y="126.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">2</text></g></g><g class="hs co" data-key="3" aria-label="3: Reduction trace"><g class="badge"><circle class="hit" cx="42" cy="228" r="17" fill="transparent"/><circle class="halo" cx="42" cy="228" r="12" fill="#fff"/><circle class="face" cx="42" cy="228" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="232.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">3</text></g></g><g class="hs co" data-key="4" aria-label="4: Output meters"><g class="badge"><circle class="hit" cx="42" cy="298" r="17" fill="transparent"/><circle class="halo" cx="42" cy="298" r="12" fill="#fff"/><circle class="face" cx="42" cy="298" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="302.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">4</text></g></g><g class="hs co" data-key="5" aria-label="5: Peak tags and MAX"><g class="badge"><circle class="hit" cx="42" cy="350" r="17" fill="transparent"/><circle class="halo" cx="42" cy="350" r="12" fill="#fff"/><circle class="face" cx="42" cy="350" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="354.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">5</text></g></g><g class="hs co" data-key="6" aria-label="6: Preset line"><g class="badge"><circle class="hit" cx="42" cy="392" r="17" fill="transparent"/><circle class="halo" cx="42" cy="392" r="12" fill="#fff"/><circle class="face" cx="42" cy="392" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="42" y="396.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">6</text></g></g><g class="hs co" data-key="7" aria-label="7: Justex wordmark"><g class="badge"><circle class="hit" cx="204" cy="66" r="17" fill="transparent"/><circle class="halo" cx="204" cy="66" r="12" fill="#fff"/><circle class="face" cx="204" cy="66" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="204" y="70.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">7</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-1" data-key="1" data-fig="fig-display"><span class="n" aria-hidden="true">1</span><p><span class="nm">Limiter and link</span><span class="tag display">Display</span></p><p class="does">Says whether the limiter is on and whether the channels are linked or split.</p><p>Range: LIM ON / LIMOFF, LINKED / SPLIT. A quick check that a preset has not turned the limiter off under you.</p></li>
+<li id="ctl-2" data-key="2" data-fig="fig-display"><span class="n" aria-hidden="true">2</span><p><span class="nm">Gain reduction</span><span class="tag display">Display</span></p><p class="does">How many dB the limiter is taking off right now.</p><p>Range: 0 to about 14 dB. If it sits near 14 the limiter has run out and the converter is doing the rest.</p></li>
+<li id="ctl-3" data-key="3" data-fig="fig-display"><span class="n" aria-hidden="true">3</span><p><span class="nm">Reduction trace</span><span class="tag display">Display</span></p><p class="does">The reduction over the last four seconds, hanging from the top and using the full height of its window, which is 15 dB deep. The dotted lines are 5 and 10. The caption inverts wherever the trace runs behind it, so it always reads.</p><p>Range: 4 seconds, 0 to 15 dB. Watch the shape after a hit. It drops fast and climbs back in a straight ramp, and that ramp is the sound.</p></li>
+<li id="ctl-4" data-key="4" data-fig="fig-display"><span class="n" aria-hidden="true">4</span><p><span class="nm">Output meters</span><span class="tag display">Display</span></p><p class="does">Output level of each channel with a peak mark. T on the scale is the limiter's threshold and inverts when the signal reaches it. OL lights when the converter clips.</p><p>Range: infinity to 0 dBFS, then OL. T flashing with no OL is the limiter working alone. OL is the converter joining in.</p></li>
+<li id="ctl-5" data-key="5" data-fig="fig-display"><span class="n" aria-hidden="true">5</span><p><span class="nm">Peak tags and MAX</span><span class="tag display">Display</span></p><p class="does">PEAK L and PEAK R show the converter clipping on each channel. MAX is the deepest reduction lately.</p><p>The tags hold for under half a second. The lights above LINE / MIC hold twice as long.</p></li>
+<li id="ctl-6" data-key="6" data-fig="fig-display"><span class="n" aria-hidden="true">6</span><p><span class="nm">Preset line</span><span class="tag display">Display</span></p><p class="does">The preset in use. A star after the name means you have changed something. While you turn a control this line shows that control's value. Click it for the list of presets.</p><p>Rest the pointer on the name and it tells you what that preset is for. On Low Battery!! this line flashes and the whole display dims.</p></li>
+<li id="ctl-7" data-key="7" data-fig="fig-display"><span class="n" aria-hidden="true">7</span><p><span class="nm">Justex wordmark</span><span class="tag extra">Not on the unit</span></p><p class="does">Click the name and our website opens in your browser.</p></li>
+</ol></div>
+  <h3 class="sec" id="level"><span class="tab">Level and output</span><a class="hash" href="#level" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-level" data-kind="panel" style="--w:400"><svg viewBox="26 418 400 194" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="8"><line x1="50" y1="446" x2="88" y2="478" stroke="#000" stroke-width="3.4"/><line class="lw" x1="50" y1="446" x2="88" y2="478" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="88" cy="478" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="9"><line x1="296" y1="590" x2="266" y2="562" stroke="#000" stroke-width="3.4"/><line class="lw" x1="296" y1="590" x2="266" y2="562" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="266" cy="562" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="10"><line x1="402" y1="590" x2="372" y2="562" stroke="#000" stroke-width="3.4"/><line class="lw" x1="402" y1="590" x2="372" y2="562" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="372" cy="562" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="8" aria-label="8: LEVEL"><g class="badge"><circle class="hit" cx="50" cy="446" r="17" fill="transparent"/><circle class="halo" cx="50" cy="446" r="12" fill="#fff"/><circle class="face" cx="50" cy="446" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="50" y="450.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">8</text></g></g><g class="hs co" data-key="9" aria-label="9: OUTPUT"><g class="badge"><circle class="hit" cx="296" cy="590" r="17" fill="transparent"/><circle class="halo" cx="296" cy="590" r="12" fill="#fff"/><circle class="face" cx="296" cy="590" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="296" y="594.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="13.5" fill="#111">9</text></g></g><g class="hs co" data-key="10" aria-label="10: MIX"><g class="badge"><circle class="hit" cx="402" cy="590" r="17" fill="transparent"/><circle class="halo" cx="402" cy="590" r="12" fill="#fff"/><circle class="face" cx="402" cy="590" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="402" y="594.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">10</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-8" data-key="8" data-fig="fig-level"><span class="n" aria-hidden="true">8</span><p><span class="nm">LEVEL</span><span class="tag unit">As the unit</span></p><p class="does">How hard both channels are driven into the limiter. 7 is unity.</p><p>Range: 0 to 10. 4, 7 and 10 are -8.8, 0 and +9.9 dB as measured. Hold Shift and drag to set the right channel on its own, as the unit's inner knob does. Shift and double-click puts it back.</p></li>
+<li id="ctl-9" data-key="9" data-fig="fig-level"><span class="n" aria-hidden="true">9</span><p><span class="nm">OUTPUT</span><span class="tag extra">Not on the unit</span></p><p class="does">Level after everything. It does not change the sound of the limiter.</p><p>Range: -24 to +24 dB. With MATCH off the converter's full scale leaves at -6 dBFS. +6 here brings it to the top.</p></li>
+<li id="ctl-10" data-key="10" data-fig="fig-level"><span class="n" aria-hidden="true">10</span><p><span class="nm">MIX</span><span class="tag extra">Not on the unit</span></p><p class="does">How much of the limited sound against the untouched sound.</p><p>Range: 0 to 100 %. Crush it completely, then bring MIX back to half so the crushed sound sits under the clean one.</p></li>
+</ol></div>
+  <h3 class="sec" id="limiter"><span class="tab">Limiter</span><a class="hash" href="#limiter" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-limiter" data-kind="panel" style="--w:270"><svg viewBox="438 84 270 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="11"><line x1="462" y1="121" x2="504" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="121" x2="504" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="504" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="12"><line x1="462" y1="152" x2="492" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="152" x2="492" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="13"><line x1="690" y1="150" x2="664" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="690" y1="150" x2="664" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="664" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="11" aria-label="11: Limiter light"><g class="badge"><circle class="hit" cx="462" cy="121" r="17" fill="transparent"/><circle class="halo" cx="462" cy="121" r="12" fill="#fff"/><circle class="face" cx="462" cy="121" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="125.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">11</text></g></g><g class="hs co" data-key="12" aria-label="12: LIMITER"><g class="badge"><circle class="hit" cx="462" cy="152" r="17" fill="transparent"/><circle class="halo" cx="462" cy="152" r="12" fill="#fff"/><circle class="face" cx="462" cy="152" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="156.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">12</text></g></g><g class="hs co" data-key="13" aria-label="13: LINK"><g class="badge"><circle class="hit" cx="690" cy="150" r="17" fill="transparent"/><circle class="halo" cx="690" cy="150" r="12" fill="#fff"/><circle class="face" cx="690" cy="150" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="690" y="154.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">13</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-11" data-key="11" data-fig="fig-limiter"><span class="n" aria-hidden="true">11</span><p><span class="nm">Limiter light</span><span class="tag unit">As the unit</span></p><p class="does">The light above the LIMITER switch. Lit while the limiter is working.</p><p>It goes out at once when you switch the limiter off.</p></li>
+<li id="ctl-12" data-key="12" data-fig="fig-limiter"><span class="n" aria-hidden="true">12</span><p><span class="nm">LIMITER</span><span class="tag unit">As the unit</span></p><p class="does">On, as the unit's switch. Off leaves only the converter, which clips at full scale.</p><p>Range: ON / OFF. Off is the sound of the Converter only and Bigganizer presets, which is just the hard clip.</p></li>
+<li id="ctl-13" data-key="13" data-fig="fig-limiter"><span class="n" aria-hidden="true">13</span><p><span class="nm">LINK</span><span class="tag extra">Not on the unit</span></p><p class="does">L+R is as the unit, where the louder channel pulls both down. SPLIT gives each channel its own limiter.</p><p>Range: L+R / SPLIT. SPLIT helps on dual-mono material where one side should not duck the other.</p></li>
+</ol></div>
+  <h3 class="sec" id="ballistics"><span class="tab">Ballistics</span><a class="hash" href="#ballistics" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-ballistics" data-kind="panel" style="--w:270"><svg viewBox="438 176 270 166" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="14"><line x1="462" y1="214" x2="488" y2="238" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="214" x2="488" y2="238" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="488" cy="238" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="15"><line x1="692" y1="214" x2="666" y2="238" stroke="#000" stroke-width="3.4"/><line class="lw" x1="692" y1="214" x2="666" y2="238" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="666" cy="238" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="14" aria-label="14: ATTACK"><g class="badge"><circle class="hit" cx="462" cy="214" r="17" fill="transparent"/><circle class="halo" cx="462" cy="214" r="12" fill="#fff"/><circle class="face" cx="462" cy="214" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="218.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">14</text></g></g><g class="hs co" data-key="15" aria-label="15: RELEASE"><g class="badge"><circle class="hit" cx="692" cy="214" r="17" fill="transparent"/><circle class="halo" cx="692" cy="214" r="12" fill="#fff"/><circle class="face" cx="692" cy="214" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="692" y="218.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">15</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-14" data-key="14" data-fig="fig-ballistics"><span class="n" aria-hidden="true">14</span><p><span class="nm">ATTACK</span><span class="tag extra">Not on the unit</span></p><p class="does">How quickly the limiter closes. The centre is the unit.</p><p>Range: 5 ms fully left, 20 ms at the centre, 80 ms fully right. Slower lets more of the front of each hit through to the clip.</p></li>
+<li id="ctl-15" data-key="15" data-fig="fig-ballistics"><span class="n" aria-hidden="true">15</span><p><span class="nm">RELEASE</span><span class="tag extra">Not on the unit</span></p><p class="does">How quickly the limiter lets go. The centre is the unit.</p><p>Range: 40 ms fully left, 150 ms at the centre, 600 ms fully right. Faster is nastier and pumps more. Slower calms the swell after a hit.</p></li>
+</ol></div>
+  <h3 class="sec" id="de-crackle"><span class="tab">De-crackle</span><a class="hash" href="#de-crackle" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-decrackle" data-kind="panel" style="--w:270"><svg viewBox="438 340 270 164" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="16"><line x1="462" y1="372" x2="492" y2="382" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="372" x2="492" y2="382" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="382" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="17"><line x1="462" y1="436" x2="492" y2="445" stroke="#000" stroke-width="3.4"/><line class="lw" x1="462" y1="436" x2="492" y2="445" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="492" cy="445" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="18"><line x1="694" y1="378" x2="668" y2="402" stroke="#000" stroke-width="3.4"/><line class="lw" x1="694" y1="378" x2="668" y2="402" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="668" cy="402" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="16" aria-label="16: DE-CRACKLE"><g class="badge"><circle class="hit" cx="462" cy="372" r="17" fill="transparent"/><circle class="halo" cx="462" cy="372" r="12" fill="#fff"/><circle class="face" cx="462" cy="372" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="376.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">16</text></g></g><g class="hs co" data-key="17" aria-label="17: x1 / x2"><g class="badge"><circle class="hit" cx="462" cy="436" r="17" fill="transparent"/><circle class="halo" cx="462" cy="436" r="12" fill="#fff"/><circle class="face" cx="462" cy="436" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="462" y="440.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">17</text></g></g><g class="hs co" data-key="18" aria-label="18: AMOUNT"><g class="badge"><circle class="hit" cx="694" cy="378" r="17" fill="transparent"/><circle class="halo" cx="694" cy="378" r="12" fill="#fff"/><circle class="face" cx="694" cy="378" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="694" y="382.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">18</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-16" data-key="16" data-fig="fig-decrackle"><span class="n" aria-hidden="true">16</span><p><span class="nm">DE-CRACKLE</span><span class="tag extra">Not on the unit</span></p><p class="does">Finds the spikes hard clipping leaves and redraws just those samples. Everything else passes untouched. Nothing is filtered.</p><p>Range: ON / OFF. On a sound that never clips it does nothing at all.</p></li>
+<li id="ctl-17" data-key="17" data-fig="fig-decrackle"><span class="n" aria-hidden="true">17</span><p><span class="nm">x1 / x2</span><span class="tag extra">Not on the unit</span></p><p class="does">On x2 the sound goes through the whole unit twice in a row: drive, clean, drive, clean.</p><p>Range: x1 / x2. Two units in series. Brickanizer and Sausaganizer are built on it.</p></li>
+<li id="ctl-18" data-key="18" data-fig="fig-decrackle"><span class="n" aria-hidden="true">18</span><p><span class="nm">AMOUNT</span><span class="tag extra">Not on the unit</span></p><p class="does">How much de-crackle does. At 0 it is gentle and only the worst spikes go. Up to 4 it takes smaller and smaller ones. From 4 to 8 the lone clicks go too. From 8 to 10 it fills the short notches that clipping twice leaves in the flat tops, which is smoother and darker.</p><p>Range: 0 to 10. Turn it up until the fizz and the clicks have gone, then stop.</p></li>
+</ol></div>
+  <div class="note narrow"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>De-crackle is ours. The recorder has nothing like it. It is there to clean up what a hard digital clip leaves behind, and it only acts beside a clipped sample. From 8 upward it costs some top end, so if the sound goes dull, turn AMOUNT back toward 8.</p></div>
+  <h3 class="sec" id="input"><span class="tab">Input and trim</span><a class="hash" href="#input" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-input" data-kind="panel" style="--w:284"><svg viewBox="728 58 284 276" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="19"><line x1="856" y1="121" x2="803" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="121" x2="803" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="803" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="121" x2="908" y2="119.5" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="121" x2="908" y2="119.5" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="908" cy="119.5" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="20"><line x1="856" y1="150" x2="819" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="150" x2="819" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="819" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="150" x2="893" y2="140" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="150" x2="893" y2="140" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="893" cy="140" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="ld" data-key="21"><line x1="856" y1="261" x2="829" y2="261" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="261" x2="829" y2="261" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="829" cy="261" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="261" x2="882" y2="261" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="261" x2="882" y2="261" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="882" cy="261" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="19" aria-label="19: Peak lights"><g class="badge"><circle class="hit" cx="856" cy="121" r="17" fill="transparent"/><circle class="halo" cx="856" cy="121" r="12" fill="#fff"/><circle class="face" cx="856" cy="121" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="125.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">19</text></g></g><g class="hs co" data-key="20" aria-label="20: LINE / MIC"><g class="badge"><circle class="hit" cx="856" cy="150" r="17" fill="transparent"/><circle class="halo" cx="856" cy="150" r="12" fill="#fff"/><circle class="face" cx="856" cy="150" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="154.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">20</text></g></g><g class="hs co" data-key="21" aria-label="21: TRIM"><g class="badge"><circle class="hit" cx="856" cy="261" r="17" fill="transparent"/><circle class="halo" cx="856" cy="261" r="12" fill="#fff"/><circle class="face" cx="856" cy="261" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="265.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">21</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-19" data-key="19" data-fig="fig-input"><span class="n" aria-hidden="true">19</span><p><span class="nm">Peak lights</span><span class="tag unit">As the unit</span></p><p class="does">The lights above LINE / MIC. Each one is its channel clipping.</p><p>They hold for most of a second so a single clipped hit is seen.</p></li>
+<li id="ctl-20" data-key="20" data-fig="fig-input"><span class="n" aria-hidden="true">20</span><p><span class="nm">LINE / MIC</span><span class="tag unit">As the unit</span></p><p class="does">One switch for each channel. LINE takes the sound at the level it arrives. MIC adds 19 dB first, as the unit's mic input does to a line fed into it. That is where it starts to fight.</p><p>Range: LINE / MIC. On the real unit LINE is 30 dB under MIC. In a plug-in that would never reach the limiter, so LINE here is plain.</p></li>
+<li id="ctl-21" data-key="21" data-fig="fig-input"><span class="n" aria-hidden="true">21</span><p><span class="nm">TRIM</span><span class="tag unit">As the unit</span></p><p class="does">Input gain for each channel, with the unit's own travel. 0 dB at the centre.</p><p>Range: -8 to +26 dB. On MIC add its 19 dB, which makes +11 to +45. Both pairs are printed under each knob, as on the unit. The boxed figures are the MIC ones.</p></li>
+</ol></div>
+  <h3 class="sec" id="high-pass"><span class="tab">High-pass</span><a class="hash" href="#high-pass" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-hpf" data-kind="panel" style="--w:284"><svg viewBox="728 340 284 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="ld" data-key="22"><line x1="856" y1="385" x2="819" y2="385" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="385" x2="819" y2="385" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="819" cy="385" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/><line x1="856" y1="385" x2="893" y2="385" stroke="#000" stroke-width="3.4"/><line class="lw" x1="856" y1="385" x2="893" y2="385" stroke="#fff" stroke-width="1.6"/><circle class="lt" cx="893" cy="385" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/></g><g class="hs co" data-key="22" aria-label="22: HPF (100Hz)"><g class="badge"><circle class="hit" cx="856" cy="385" r="17" fill="transparent"/><circle class="halo" cx="856" cy="385" r="12" fill="#fff"/><circle class="face" cx="856" cy="385" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="856" y="389.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">22</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-22" data-key="22" data-fig="fig-hpf"><span class="n" aria-hidden="true">22</span><p><span class="nm">HPF (100Hz)</span><span class="tag unit">As the unit</span></p><p class="does">The unit's 100 Hz high-pass for each channel, before the limiter.</p><p>Range: ON / OFF. Switch it on for wind and rumble. Low end you cannot hear will drive the limiter otherwise.</p></li>
+</ol></div>
+  <h3 class="sec" id="listen"><span class="tab">Listen keys</span><a class="hash" href="#listen" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-listen" data-kind="panel" style="--w:330"><svg viewBox="438 498 330 106" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="hs co" data-key="23" aria-label="23: A / B"><g class="badge"><circle class="hit" cx="501" cy="550" r="17" fill="transparent"/><circle class="halo" cx="501" cy="550" r="12" fill="#fff"/><circle class="face" cx="501" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="501" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">23</text></g></g><g class="hs co" data-key="24" aria-label="24: DELTA"><g class="badge"><circle class="hit" cx="576" cy="550" r="17" fill="transparent"/><circle class="halo" cx="576" cy="550" r="12" fill="#fff"/><circle class="face" cx="576" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="576" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">24</text></g></g><g class="hs co" data-key="25" aria-label="25: MATCH"><g class="badge"><circle class="hit" cx="651" cy="550" r="17" fill="transparent"/><circle class="halo" cx="651" cy="550" r="12" fill="#fff"/><circle class="face" cx="651" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="651" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">25</text></g></g><g class="hs co" data-key="26" aria-label="26: BYPASS"><g class="badge"><circle class="hit" cx="726" cy="550" r="17" fill="transparent"/><circle class="halo" cx="726" cy="550" r="12" fill="#fff"/><circle class="face" cx="726" cy="550" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="726" y="554.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">26</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-23" data-key="23" data-fig="fig-listen"><span class="n" aria-hidden="true">23</span><p><span class="nm">A / B</span><span class="tag extra">Not on the unit</span></p><p class="does">Two sets of settings. Press to go to the other one. The light is on for B.</p><p>Set up two drives and flip between them with MATCH on to compare by sound alone.</p></li>
+<li id="ctl-24" data-key="24" data-fig="fig-listen"><span class="n" aria-hidden="true">24</span><p><span class="nm">DELTA</span><span class="tag extra">Not on the unit</span></p><p class="does">Hear only what the plug-in changed.</p><p>The quickest way to hear what the clip is adding, or what de-crackle is taking away.</p></li>
+<li id="ctl-25" data-key="25" data-fig="fig-listen"><span class="n" aria-hidden="true">25</span><p><span class="nm">MATCH</span><span class="tag extra">Not on the unit</span></p><p class="does">Sets the output about as loud as the input by listening to both, so settings compare fairly however hard it is driven. The key blinks while it is on.</p><p>Leave it on while you choose a sound. Turn it off when you want the level the drive really gives.</p></li>
+<li id="ctl-26" data-key="26" data-fig="fig-listen"><span class="n" aria-hidden="true">26</span><p><span class="nm">BYPASS</span><span class="tag extra">Not on the unit</span></p><p class="does">The sound untouched, still in time.</p><p>Use this one when comparing. The host's own bypass can jump in time.</p></li>
+</ol></div>
+  <div class="narrow">
   <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>MATCH is close within half a second and goes on refining for the next twenty or so as it hears more. On sparse hits with quiet between them the result can still read louder. The squash brings the quiet parts up, and one gain cannot undo that.</p></div>
   <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>With MATCH off the clipped sound leaves the plug-in at about -6 dBFS, as the CEILING print beside the keys says, and peaks can pass that. The room is there on purpose. Turning OUTPUT up takes it away.</p></div>
-  <h2 class="sec" data-toc>Preset keys</h2>
-  <div class="nf" data-sec="presets"></div>
+  </div>
+  <h3 class="sec" id="preset-keys"><span class="tab">Preset keys</span><a class="hash" href="#preset-keys" aria-label="Link to this section">#</a></h3>
+  <div class="nf"><div class="ifig pf" id="fig-presets" data-kind="panel" style="--w:216"><svg viewBox="196 428 216 84" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="1040" height="640"/><g class="hs co" data-key="27" aria-label="27: Previous"><g class="badge"><circle class="hit" cx="239" cy="468" r="17" fill="transparent"/><circle class="halo" cx="239" cy="468" r="12" fill="#fff"/><circle class="face" cx="239" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="239" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">27</text></g></g><g class="hs co" data-key="28" aria-label="28: Next"><g class="badge"><circle class="hit" cx="301" cy="468" r="17" fill="transparent"/><circle class="halo" cx="301" cy="468" r="12" fill="#fff"/><circle class="face" cx="301" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="301" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">28</text></g></g><g class="hs co" data-key="29" aria-label="29: Preset menu"><g class="badge"><circle class="hit" cx="363" cy="468" r="17" fill="transparent"/><circle class="halo" cx="363" cy="468" r="12" fill="#fff"/><circle class="face" cx="363" cy="468" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="363" y="472.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="12" fill="#111">29</text></g></g></svg></div>
+<ol class="items">
+<li id="ctl-27" data-key="27" data-fig="fig-presets"><span class="n" aria-hidden="true">27</span><p><span class="nm">Previous</span><span class="tag extra">Not on the unit</span></p><p class="does">The preset before this one in the list.</p><p>From Absolute unit it goes to the three big ones.</p></li>
+<li id="ctl-28" data-key="28" data-fig="fig-presets"><span class="n" aria-hidden="true">28</span><p><span class="nm">Next</span><span class="tag extra">Not on the unit</span></p><p class="does">The preset after this one in the list.</p></li>
+<li id="ctl-29" data-key="29" data-fig="fig-presets"><span class="n" aria-hidden="true">29</span><p><span class="nm">Preset menu</span><span class="tag extra">Not on the unit</span></p><p class="does">Load any preset, or save, rename and delete your own. About Justex is here too.</p><p>Chapter 4 goes through the menu line by line.</p></li>
+</ol></div>
 </section>
 
-<section class="sheet" data-run="4 Presets">
-  <h1 class="chap" id="c4"><span class="no">4</span><span class="tt">Presets</span><span class="jp" lang="ja">プリセット</span></h1>
+<section class="chapter" id="c4">
+  <h2 class="chap"><span class="no">4</span><span class="tt">Presets</span><span class="jp" lang="ja">プリセット</span><a class="hash" href="#c4" aria-label="Link to this chapter">#</a></h2>
   <div class="narrow">
-  <h2 class="sec" data-toc>Choosing a preset</h2>
+  <h3 class="sec" id="choosing"><span class="tab">Choosing a preset</span><a class="hash" href="#choosing" aria-label="Link to this section">#</a></h3>
   <p>The name on the bottom line of the display is the preset in use. A star after it means you have changed something. Rest the pointer on the name and it tells you what the preset is for.</p>
   <p>Click the name for the list, or step through it with the two arrow keys under the display. Absolute unit comes first. The others follow in alphabetical order with your own among them. Low Battery!! and the three big ones come last, so stepping back from Absolute unit takes you to Bigganizer, then Brickanizer, then Sausaganizer.</p>
   <p>Every built-in preset has MATCH on, so stepping through them compares the sound and not the loudness.</p>
   <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>Changing preset dips the output for half a second. A preset can change the drive by tens of dB, and the dip keeps the first moment from being very loud.</p></div>
-  <h2 class="sec" data-toc>The preset menu</h2>
+  <h3 class="sec" id="preset-menu"><span class="tab">The preset menu</span><a class="hash" href="#preset-menu" aria-label="Link to this section">#</a></h3>
   <p>The third key under the display opens the menu.</p>
-  <div class="tw"><table class="two" id="menu"></table></div>
-  <h2 class="sec" data-toc>Saving your own</h2>
+  <table class="two">
+<thead><tr><th scope="col">Menu line</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td data-label="Menu line">Load</td><td data-label="What it does">The whole list, with the preset in use ticked.</td></tr>
+<tr><td data-label="Menu line">Save</td><td data-label="What it does">Saves your changes to the preset in use. For your own presets.</td></tr>
+<tr><td data-label="Menu line">Save as a new preset</td><td data-label="What it does">Asks for a name and keeps the panel as it stands under that name.</td></tr>
+<tr><td data-label="Menu line">Rename</td><td data-label="What it does">Gives one of your own presets a new name.</td></tr>
+<tr><td data-label="Menu line">Delete</td><td data-label="What it does">Sends one of your own presets to the bin.</td></tr>
+<tr><td data-label="Menu line">Put it back as saved</td><td data-label="What it does">Undoes everything you have changed since the preset was loaded.</td></tr>
+<tr><td data-label="Menu line">Show the preset folder</td><td data-label="What it does">Opens the folder your own presets are kept in.</td></tr>
+<tr><td data-label="Menu line">About Justex</td><td data-label="What it does">Opens the About card. See chapter 6.</td></tr>
+</tbody></table>
+  <h3 class="sec" id="saving"><span class="tab">Saving your own</span><a class="hash" href="#saving" aria-label="Link to this section">#</a></h3>
   <p>Set the panel as you want it, open the menu and choose Save as a new preset. Give it a name. It joins the list in its alphabetical place.</p>
   <p>Save, Rename and Delete work on your own presets only. The built-in ones cannot be overwritten. Change one and use Save as a new preset to keep your version beside it.</p>
   <p>A deleted preset goes to your computer's bin, so it can be got back.</p>
   </div>
-</section>
-
-<section class="sheet" data-run="4 Presets">
-  <h2 class="sec" data-toc>The built-in presets</h2>
+  <h3 class="sec" id="built-in"><span class="tab">The built-in presets</span><a class="hash" href="#built-in" aria-label="Link to this section">#</a></h3>
   <p class="narrow">In the order the plug-in lists them. "Set to" is what differs from Absolute unit. "What the plug-in says" is the line you see when you rest the pointer on the preset's name. "Feed it" is our suggestion.</p>
-  <div class="tw"><table class="pre" id="presettable"></table></div>
+  <p class="finder" hidden><label for="pfind">Find a preset</label><input id="pfind" type="search" autocomplete="off" spellcheck="false"><span class="none" id="pnone" hidden>No preset matches</span></p>
+  <table class="pre" id="presettable">
+<thead><tr><th scope="col">No.</th><th scope="col">Preset</th><th scope="col">Set to</th><th scope="col">What the plug-in says</th><th scope="col">Feed it</th></tr></thead>
+<tbody>
+<tr id="preset-absolute-unit"><td data-label="No.">1</td><td data-label="Preset">Absolute unit</td><td data-label="Set to">MIC, LEVEL 7</td><td data-label="What the plug-in says">The unit as it leaves the box: MIC in, LEVEL at 7, limiter on. The place to start.</td><td data-label="Feed it">Anything.</td></tr>
+<tr id="preset-converter-only"><td data-label="No.">2</td><td data-label="Preset">Converter only</td><td data-label="Set to">LINE, LEVEL 8.5, LIMITER off</td><td data-label="What the plug-in says">Limiter off: nothing but the converter's hard clip.</td><td data-label="Feed it">Anything, to hear what the clip does on its own.</td></tr>
+<tr id="preset-door-slam"><td data-label="No.">3</td><td data-label="Preset">Door slam</td><td data-label="Set to">LINE, LEVEL 10, TRIM +6.2 dB</td><td data-label="What the plug-in says">Past the limiter's range and into the converter's hard clip.</td><td data-label="Feed it">Door slams, impacts, explosions that should break up a little.</td></tr>
+<tr id="preset-door-slam-smooth"><td data-label="No.">4</td><td data-label="Preset">Door slam smooth</td><td data-label="Set to">LINE, LEVEL 10, TRIM +6.2 dB, DE-CRACKLE 3</td><td data-label="What the plug-in says">Door slam, with de-crackle rounding the corners of the clip.</td><td data-label="Feed it">The same sounds as Door slam. Flip between the two.</td></tr>
+<tr id="preset-engine-hot"><td data-label="No.">5</td><td data-label="Preset">Engine hot</td><td data-label="Set to">LINE, LEVEL 9.5</td><td data-label="What the plug-in says">Held near the limiter's full depth. For loud sound that goes on.</td><td data-label="Feed it">Engines, exhausts, a crowd.</td></tr>
+<tr id="preset-gun-punch"><td data-label="No.">6</td><td data-label="Preset">Gun punch</td><td data-label="Set to">LINE, LEVEL 9</td><td data-label="What the plug-in says">The front of each hit gets through before the limiter closes. For shots and impacts.</td><td data-label="Feed it">Gunshots, snare hits, a hammer on steel.</td></tr>
+<tr id="preset-half-and-half"><td data-label="No.">7</td><td data-label="Preset">Half and half</td><td data-label="Set to">LINE, LEVEL 10, MIX 50 %</td><td data-label="What the plug-in says">The crushed sound mixed half and half with the clean one.</td><td data-label="Feed it">Drums, Foley hits, anything that should keep its own front.</td></tr>
+<tr id="preset-limiter-rides"><td data-label="No.">8</td><td data-label="Preset">Limiter rides</td><td data-label="Set to">LINE, LEVEL 8</td><td data-label="What the plug-in says">LINE in and a few dB into the limiter. It works gently and nothing clips.</td><td data-label="Feed it">Dialogue, ambiences with the odd peak, anything you want held but not hurt.</td></tr>
+<tr id="preset-quick-grab"><td data-label="No.">9</td><td data-label="Preset">Quick grab</td><td data-label="Set to">LINE, LEVEL 9, ATTACK 10 ms, RELEASE 75 ms</td><td data-label="What the plug-in says">A faster attack and release: the limiter grabs sooner and lets go sooner.</td><td data-label="Feed it">Busy material where the swell after each hit gets in the way.</td></tr>
+<tr id="preset-slow-hands"><td data-label="No.">10</td><td data-label="Preset">Slow hands</td><td data-label="Set to">LINE, LEVEL 9, ATTACK 40 ms</td><td data-label="What the plug-in says">A slower attack: more of the front of each hit gets through.</td><td data-label="Feed it">Drums and impacts that feel too tamed on Gun punch.</td></tr>
+<tr id="preset-trim-wide-open"><td data-label="No.">11</td><td data-label="Preset">Trim wide open</td><td data-label="Set to">MIC, LEVEL 7, TRIM +26 dB</td><td data-label="What the plug-in says">MIC with TRIM full up: a line signal fed into the mic input.</td><td data-label="Feed it">Quiet sources you want destroyed. Loud ones turn into a square wave.</td></tr>
+<tr id="preset-two-limiters"><td data-label="No.">12</td><td data-label="Preset">Two limiters</td><td data-label="Set to">LINE, LEVEL 9, LINK split</td><td data-label="What the plug-in says">Each channel limited on its own. The unit itself cannot do this.</td><td data-label="Feed it">Dual-mono files, or stereo where one side is much louder.</td></tr>
+<tr id="preset-wind-cut-hot"><td data-label="No.">13</td><td data-label="Preset">Wind cut hot</td><td data-label="Set to">LINE, LEVEL 9, HPF on</td><td data-label="What the plug-in says">Driven hard with the low cut in, so rumble does not work the limiter.</td><td data-label="Feed it">Exterior recordings, anything with wind or handling noise under it.</td></tr>
+<tr id="preset-low-battery"><td data-label="No.">14</td><td data-label="Preset">Low Battery!!</td><td data-label="Set to">MIC, LEVEL 7, a dying battery</td><td data-label="What the plug-in says">The unit on a dying battery, as we imagine it: sagging and unsteady.</td><td data-label="Feed it">Loud hits with tails. The sag shows on the hit and the bloom back shows after it.</td></tr>
+<tr id="preset-sausaganizer"><td data-label="No.">15</td><td data-label="Preset">Sausaganizer</td><td data-label="Set to">MIC, LEVEL 10, TRIM +6.2 dB, x2, DE-CRACKLE 10</td><td data-label="What the plug-in says">Brickanizer with de-crackle at full: smoother and rounder.</td><td data-label="Feed it">The same again, when Brickanizer still clicks.</td></tr>
+<tr id="preset-brickanizer"><td data-label="No.">16</td><td data-label="Preset">Brickanizer</td><td data-label="Set to">MIC, LEVEL 10, TRIM +6.2 dB, x2, DE-CRACKLE 8</td><td data-label="What the plug-in says">Through the unit twice at full drive, with de-crackle taking out the digital clicks. A brick.</td><td data-label="Feed it">Whatever survived Bigganizer.</td></tr>
+<tr id="preset-bigganizer"><td data-label="No.">17</td><td data-label="Preset">Bigganizer</td><td data-label="Set to">MIC, LEVEL 7, LIMITER off, DE-CRACKLE 3.5</td><td data-label="What the plug-in says">MIC gain straight into the converter with the limiter off, then de-crackle. Big, not broken.</td><td data-label="Feed it">Explosions, gunshots, thunder.</td></tr>
+</tbody></table>
 </section>
 
-<section class="sheet" data-run="5 Signal flow">
-  <h1 class="chap" id="c5"><span class="no">5</span><span class="tt">Signal flow</span><span class="jp" lang="ja">信号の流れ</span></h1>
-  <h2 class="sec" data-toc>Block diagram</h2>
-  <figure class="diagram">
-    <svg viewBox="0 20 880 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle">
+<section class="chapter" id="c5">
+  <h2 class="chap"><span class="no">5</span><span class="tt">Signal flow</span><span class="jp" lang="ja">信号の流れ</span><a class="hash" href="#c5" aria-label="Link to this chapter">#</a></h2>
+  <h3 class="sec" id="block-diagram"><span class="tab">Block diagram</span><a class="hash" href="#block-diagram" aria-label="Link to this section">#</a></h3>
+  <figure class="diagram ifig" id="fig-flow" data-kind="text">
+    <svg viewBox="0 20 880 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle" role="img" aria-label="Block diagram: input gain, high-pass, limiter and converter clip in a row, then de-crackle; below, the untouched sound held in time joins MATCH, MIX and OUTPUT.">
       <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker>
+      <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8571a"/></marker>
       <pattern id="scr" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.1" height="5" fill="#c9d0d4"/></pattern></defs>
       <rect x="1" y="21" width="878" height="298" rx="14" fill="#f1f3f4" stroke="#111" stroke-width="1.2"/><rect x="1" y="21" width="878" height="298" rx="14" fill="url(#scr)" opacity=".45"/>
       <g fill="none" stroke="#111" stroke-width="2" marker-end="url(#ah)">
@@ -318,60 +637,58 @@ ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { posi
         <path d="M720 67 H800 V178 H300 V253 H342"/>
         <path d="M440 253 H468"/><path d="M580 253 H608"/><path d="M720 253 H866"/>
         <path d="M40 67 V253 H68"/><path d="M188 253 H240 V300 H525 V282"/>
-        <path d="M665 94 V134 H129 V96" stroke="#e8571a" stroke-dasharray="6 4"/>
       </g>
-      <g stroke="#111" stroke-width="2.6">
-        <g fill="#111"><rect x="70" y="40" width="118" height="54" rx="9"/><rect x="218" y="40" width="96" height="54" rx="9"/><rect x="344" y="40" width="96" height="54" rx="9"/><rect x="470" y="40" width="110" height="54" rx="9"/></g>
-        <g fill="#fff" stroke="#e8571a"><rect x="610" y="40" width="110" height="54" rx="9"/><rect x="344" y="226" width="96" height="54" rx="9"/><rect x="470" y="226" width="110" height="54" rx="9"/><rect x="610" y="226" width="110" height="54" rx="9"/></g>
-        <rect x="70" y="226" width="118" height="54" rx="9" fill="#fff" stroke-dasharray="5 3"/>
-      </g>
-      <g stroke="none">
-        <circle cx="40" cy="67" r="4.5" fill="#e8571a" stroke="#111" stroke-width="1.5"/><circle cx="14" cy="67" r="3.5" fill="#111"/><circle cx="866" cy="253" r="0"/>
-        <g fill="#111"><text x="30" y="52" font-weight="bold">IN</text><text x="850" y="240" font-weight="bold">OUT</text>
-        <text x="665" y="72" font-weight="bold">DE-CRACKLE</text>
-        <text x="397" y="151" font-size="10.5">x2: round a second time, without the high-pass</text>
-        <text x="392" y="258" font-weight="bold">MATCH</text>
-        <text x="525" y="248" font-weight="bold">MIX</text><text x="525" y="266" font-size="10.5">DELTA, BYPASS</text>
-        <text x="665" y="258" font-weight="bold">OUTPUT</text>
-        <text x="129" y="248" font-weight="bold">UNTOUCHED</text><text x="129" y="266" font-size="10.5">held in time</text></g>
-        <g fill="#fff"><text x="129" y="62" font-weight="bold">INPUT GAIN</text><text x="129" y="80" font-size="10.5">LEVEL, TRIM, MIC</text>
-        <text x="266" y="62" font-weight="bold">HPF</text><text x="266" y="80" font-size="10.5">100 Hz</text>
-        <text x="392" y="72" font-weight="bold">LIMITER</text>
-        <text x="525" y="62" font-weight="bold">CONVERTER</text><text x="525" y="80" font-weight="bold">CLIP</text></g>
-      </g>
+      <g class="hs xtwo" data-key="x2" data-title="x2"><path class="xp" d="M665 94 V134 H129 V96" fill="none" stroke="#e8571a" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ah2)"/><path class="hitp" d="M665 94 V134 H129 V96"/><text class="anc" x="397" y="151" font-size="10.5" fill="#111">x2: round a second time, without the high-pass</text></g>
+      <circle cx="40" cy="67" r="4.5" fill="#e8571a" stroke="#111" stroke-width="1.5"/><circle cx="14" cy="67" r="3.5" fill="#111"/>
+      <text x="30" y="52" font-weight="bold" fill="#111">IN</text><text x="850" y="240" font-weight="bold" fill="#111">OUT</text>
+      <g class="hs blk dark" data-key="in" data-title="Input gain"><rect class="anc" x="70" y="40" width="118" height="54" rx="9" fill="#111" stroke="#111" stroke-width="2.6"/><text x="129" y="62" font-weight="bold" fill="#fff">INPUT GAIN</text><text x="129" y="80" font-size="10.5" fill="#fff">LEVEL, TRIM, MIC</text></g>
+      <g class="hs blk dark" data-key="hpf" data-title="HPF"><rect class="anc" x="218" y="40" width="96" height="54" rx="9" fill="#111" stroke="#111" stroke-width="2.6"/><text x="266" y="62" font-weight="bold" fill="#fff">HPF</text><text x="266" y="80" font-size="10.5" fill="#fff">100 Hz</text></g>
+      <g class="hs blk dark" data-key="lim" data-title="Limiter"><rect class="anc" x="344" y="40" width="96" height="54" rx="9" fill="#111" stroke="#111" stroke-width="2.6"/><text x="392" y="72" font-weight="bold" fill="#fff">LIMITER</text></g>
+      <g class="hs blk dark" data-key="clip" data-title="Converter clip"><rect class="anc" x="470" y="40" width="110" height="54" rx="9" fill="#111" stroke="#111" stroke-width="2.6"/><text x="525" y="62" font-weight="bold" fill="#fff">CONVERTER</text><text x="525" y="80" font-weight="bold" fill="#fff">CLIP</text></g>
+      <g class="hs blk" data-key="dc" data-title="De-crackle"><rect class="anc" x="610" y="40" width="110" height="54" rx="9" fill="#fff" stroke="#e8571a" stroke-width="2.6"/><text x="665" y="72" font-weight="bold" fill="#111">DE-CRACKLE</text></g>
+      <g class="hs blk" data-key="dry" data-title="Untouched"><rect class="anc" x="70" y="226" width="118" height="54" rx="9" fill="#fff" stroke="#111" stroke-width="2.6" stroke-dasharray="5 3"/><text x="129" y="248" font-weight="bold" fill="#111">UNTOUCHED</text><text x="129" y="266" font-size="10.5" fill="#111">held in time</text></g>
+      <g class="hs blk" data-key="match" data-title="Match"><rect class="anc" x="344" y="226" width="96" height="54" rx="9" fill="#fff" stroke="#e8571a" stroke-width="2.6"/><text x="392" y="258" font-weight="bold" fill="#111">MATCH</text></g>
+      <g class="hs blk" data-key="mix" data-title="Mix"><rect class="anc" x="470" y="226" width="110" height="54" rx="9" fill="#fff" stroke="#e8571a" stroke-width="2.6"/><text x="525" y="248" font-weight="bold" fill="#111">MIX</text><text x="525" y="266" font-size="10.5" fill="#111">DELTA, BYPASS</text></g>
+      <g class="hs blk" data-key="out" data-title="Output"><rect class="anc" x="610" y="226" width="110" height="54" rx="9" fill="#fff" stroke="#e8571a" stroke-width="2.6"/><text x="665" y="258" font-weight="bold" fill="#111">OUTPUT</text></g>
     </svg>
     <figcaption><b>Fig. 5-1</b>The order things happen in.</figcaption>
   </figure>
   <div class="narrow">
-  <p>Input gain comes first. It is LEVEL, TRIM and the MIC switch added together for each channel. The 100 Hz high-pass follows, then the limiter, then the converter's hard clip. That much is the recorder. De-crackle comes after the clip.</p>
-  <p>On x2 the sound goes round again through the same gain, limiter, clip and de-crackle. The high-pass is not repeated.</p>
-  <p>MATCH sets the level of the limited sound. MIX then blends it with the untouched sound, which has been held back so the two stay in time. OUTPUT is last.</p>
-  <p>DELTA sends out the limited sound with the untouched sound taken away. BYPASS sends out the untouched sound alone, and OUTPUT does not act on it.</p>
-  <h2 class="sec" data-toc>Timing</h2>
-  <p id="latency"></p>
-  <h2 class="sec" data-toc>Level at the output</h2>
+  <p><span data-fig="fig-flow" data-key="in">Input gain comes first. It is LEVEL, TRIM and the MIC switch added together for each channel.</span> <span data-fig="fig-flow" data-key="hpf lim clip">The 100 Hz high-pass follows, then the limiter, then the converter's hard clip. That much is the recorder.</span> <span data-fig="fig-flow" data-key="dc">De-crackle comes after the clip.</span></p>
+  <p><span data-fig="fig-flow" data-key="x2">On x2 the sound goes round again through the same gain, limiter, clip and de-crackle. The high-pass is not repeated.</span></p>
+  <p><span data-fig="fig-flow" data-key="match">MATCH sets the level of the limited sound.</span> <span data-fig="fig-flow" data-key="mix dry">MIX then blends it with the untouched sound, which has been held back so the two stay in time.</span> <span data-fig="fig-flow" data-key="out">OUTPUT is last.</span></p>
+  <p><span data-fig="fig-flow" data-key="mix">DELTA sends out the limited sound with the untouched sound taken away.</span> <span data-fig="fig-flow" data-key="mix out">BYPASS sends out the untouched sound alone, and OUTPUT does not act on it.</span></p>
+  <h3 class="sec" id="timing"><span class="tab">Timing</span><a class="hash" href="#timing" aria-label="Link to this section">#</a></h3>
+  <p>Justex delays the sound by 2176 samples on every setting, which is about 45 ms at 48 kHz. Your host lines that up for you, so it only matters if you play through it live. Nothing jumps in time when you throw a switch.</p>
+  <h3 class="sec" id="output-level"><span class="tab">Level at the output</span><a class="hash" href="#output-level" aria-label="Link to this section">#</a></h3>
   <p>With MATCH on, the output is set about as loud as the input, however hard the unit is driven.</p>
   <p>With MATCH off, the converter's full scale leaves the plug-in at -6 dBFS. Past the clip the wave still overshoots a little, as it does from the recorder's own sockets, and the 6 dB of room keeps those peaks from being shaved off flat by whatever comes next.</p>
   </div>
 </section>
 
-<section class="sheet" data-run="6 About Justex and updates">
-  <h1 class="chap" id="c6"><span class="no">6</span><span class="tt">About Justex and updates</span><span class="jp" lang="ja">バージョン情報</span></h1>
+<section class="chapter" id="c6">
+  <h2 class="chap"><span class="no">6</span><span class="tt">About Justex and updates</span><span class="jp" lang="ja">バージョン情報</span><a class="hash" href="#c6" aria-label="Link to this chapter">#</a></h2>
   <div class="narrow">
-  <h2 class="sec" data-toc>The About card</h2>
+  <h3 class="sec" id="about-card"><span class="tab">The About card</span><a class="hash" href="#about-card" aria-label="Link to this section">#</a></h3>
   <p>Open the preset menu and choose About Justex. A card comes up over the panel with the version you have and when it was built. It has a link to our website, a link for writing to us, a key that checks for a newer version there and then, and the licence.</p>
   <p>Click Close, click outside the card or press Escape to put it away.</p>
-  <h2 class="sec" data-toc>The update notice</h2>
+  <h3 class="sec" id="update-notice"><span class="tab">The update notice</span><a class="hash" href="#update-notice" aria-label="Link to this section">#</a></h3>
   <p>Justex looks for a newer version once a day, in the background. If there is one, a notice comes up over the panel with the new version's number and the one you have.</p>
-  <div class="tw"><table class="two" id="update"></table></div>
+  <table class="two">
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td data-label="Key">Download</td><td data-label="What it does">Opens the download page in your browser and closes the notice. Return does the same.</td></tr>
+<tr><td data-label="Key">Later</td><td data-label="What it does">Closes the notice. Escape, or a click outside it, does the same.</td></tr>
+<tr><td data-label="Key">Skip this version</td><td data-label="What it does">Closes the notice and does not offer that version again.</td></tr>
+</tbody></table>
   <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>If you are offline, or the check fails for any other reason, Justex says nothing and carries on. The check never touches the sound.</p></div>
-  <h2 class="sec" data-toc>The wordmark</h2>
+  <h3 class="sec" id="wordmark"><span class="tab">The wordmark</span><a class="hash" href="#wordmark" aria-label="Link to this section">#</a></h3>
   <p>Click the Justex name at the top of the panel and our website opens in your browser.</p>
   </div>
 </section>
 
-<section class="sheet" data-run="7 How Justex was made">
-  <h1 class="chap" id="c7"><span class="no">7</span><span class="tt">How Justex was made</span><span class="jp" lang="ja">開発ノート</span></h1>
+<section class="chapter" id="c7">
+  <h2 class="chap"><span class="no">7</span><span class="tt">How Justex was made</span><span class="jp" lang="ja">開発ノート</span><a class="hash" href="#c7" aria-label="Link to this chapter">#</a></h2>
   <div class="cols">
     <div>
       <h3 class="sub" style="margin-top:0">A spare recorder</h3>
@@ -386,251 +703,198 @@ ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { posi
       <p>Then came the long part. We played the same sounds through the real box and through our copy, over and over, and kept changing the copy until the two were hard to tell apart on the things that matter.</p>
       <p>The first side-by-side caught us out. The real one leans the flat tops of a clipped wave over on its way out, and ours left them square. Ours leans now.</p>
       <p>The second took longer. Push the real box far past its limit and it starts to clip unevenly, one half of the wave giving way before the other. We found it by recording a ladder of rising tones with the limiter on and then off, and it was there both times, so it comes from the input and not the limiter. Ours does it now too.</p>
-      <p>Where the copy still differs, chapter 8 says so.</p>
+      <p>Where the copy still differs, <a href="#c8">chapter 8</a> says so.</p>
     </div>
     <div>
-      <figure><img src="img/sam_unit_top_web.jpg" alt="The top of the real FR-2 seen from straight above: a speaker grille on the left, and on the right a plate of small switches, a sample-rate knob and two TRIM knobs. Orange cables and two yellow in-line pads are plugged into its side."><figcaption><b>Fig. 7-1</b>The real one, from above, wired up for measuring. The yellow barrels are the in-line pads. Our panel keeps the right-hand half of this and drops what a plug-in has no use for.</figcaption></figure>
-      <figure><img src="img/unit_trim.jpg" alt="Close-up of the real unit's LINE/MIC switches, TRIM knobs and HPF switches."><figcaption><b>Fig. 7-2</b>The real switches and TRIM caps. We modelled our knobs on these.</figcaption></figure>
-      <figure><img src="img/unit_level.jpg" alt="Close-up of the real unit's concentric LEVEL knob, numbered 0 to 10."><figcaption><b>Fig. 7-3</b>The LEVEL knob. The outer ring is the left channel and the inner one the right.</figcaption></figure>
+      <figure><img src="img/sam_unit_top_web.jpg" width="1500" height="1125" alt="The top of the real FR-2 seen from straight above: a speaker grille on the left, and on the right a plate of small switches, a sample-rate knob and two TRIM knobs. Orange cables and two yellow in-line pads are plugged into its side."><figcaption><b>Fig. 7-1</b>The real one, from above, wired up for measuring. The yellow barrels are the in-line pads. Our panel keeps the right-hand half of this and drops what a plug-in has no use for.</figcaption></figure>
+      <figure><img src="img/unit_trim.jpg" width="1100" height="825" alt="Close-up of the real unit's LINE/MIC switches, TRIM knobs and HPF switches."><figcaption><b>Fig. 7-2</b>The real switches and TRIM caps. We modelled our knobs on these.</figcaption></figure>
+      <figure><img src="img/unit_level.jpg" width="825" height="1100" alt="Close-up of the real unit's concentric LEVEL knob, numbered 0 to 10."><figcaption><b>Fig. 7-3</b>The LEVEL knob. The outer ring is the left channel and the inner one the right.</figcaption></figure>
     </div>
   </div>
-</section>
-
-<section class="sheet" data-run="7 How Justex was made">
   <div class="cols">
     <div>
-      <h3 class="sub" style="margin-top:0">The crackle</h3>
+      <h3 class="sub">The crackle</h3>
       <p>Drive a hard clip far enough and it crackles. There is an old sound-design trick for that, credited to Dave Farmer, who called it bigganizing. You clip a sound much harder than is sensible and then take the crackle out. What is left sounds huge and not broken.</p>
       <p>The real unit has nothing like this. We tried the tools that already exist, then wrote one that only has this job, cleaning up what a hard digital clip leaves behind. It knows which samples the converter flattened and repairs the spikes right beside them. A sound that never clips goes through untouched.</p>
-      <p>The Bigganizer preset is named after the trick. Brickanizer is the same thing done twice, and Sausaganizer is Brickanizer with the crackle remover turned all the way up.</p>
+      <p>The <a class="plink" href="#preset-bigganizer">Bigganizer</a> preset is named after the trick. <a class="plink" href="#preset-brickanizer">Brickanizer</a> is the same thing done twice, and <a class="plink" href="#preset-sausaganizer">Sausaganizer</a> is Brickanizer with the crackle remover turned all the way up.</p>
       <h3 class="sub">Flat batteries</h3>
       <p>Then we ran the batteries flat on purpose to see what it would do as it died.</p>
       <p>Nothing dramatic. It held steady, flashed its warning for about seven minutes and switched off.</p>
-      <p>So the Low Battery!! preset is our invention. It is the dying recorder we were hoping to find, with a ceiling that gives way, a sag on every loud hit and a limiter that has stopped trying.</p>
+      <p>So the <a class="plink" href="#preset-low-battery">Low Battery!!</a> preset is our invention. It is the dying recorder we were hoping to find, with a ceiling that gives way, a sag on every loud hit and a limiter that has stopped trying.</p>
     </div>
-    <figure><img src="img/sam_unit_front_lowbattery_web.jpg" alt="The front of an FR-2 on a wooden table, its orange display reading Low Battery with two exclamation marks."><figcaption><b>Fig. 7-4</b>The warning itself. The preset borrows the wording and both exclamation marks.</figcaption></figure>
+    <figure style="margin-top:28px"><img src="img/sam_unit_front_lowbattery_web.jpg" width="450" height="600" alt="The front of an FR-2 on a wooden table, its orange display reading Low Battery with two exclamation marks."><figcaption><b>Fig. 7-4</b>The warning itself. The preset borrows the wording and both exclamation marks.</figcaption></figure>
   </div>
 </section>
 
-<section class="sheet" data-run="8 Specifications">
-  <h1 class="chap" id="c8"><span class="no">8</span><span class="tt">Specifications</span><span class="jp" lang="ja">仕様</span></h1>
+<section class="chapter" id="c8">
+  <h2 class="chap"><span class="no">8</span><span class="tt">Specifications</span><span class="jp" lang="ja">仕様</span><a class="hash" href="#c8" aria-label="Link to this chapter">#</a></h2>
   <div class="narrow">
-  <div class="tw"><table class="spec" id="spec"></table></div>
-  <h2 class="sec" data-toc>Things to know</h2>
-  <ul class="plain" id="sp-know"></ul>
-  <h2 class="sec" data-toc>Known limits</h2>
-  <ul class="plain" id="sp-limits"></ul>
-  <p class="small" style="margin-top:8mm;padding-top:2mm;border-top:.3mm solid #000">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
-  <p class="small">Facts in this manual were read from the plug-in on <span class="f-date"></span>.</p>
+  <table class="spec">
+<thead><tr><th scope="col">Item</th><th scope="col">Value</th></tr></thead>
+<tbody>
+<tr><td data-label="Item">Type</td><td data-label="Value">Limiter and clipper plug-in, mono or stereo</td></tr>
+<tr><td data-label="Item">Formats</td><td data-label="Value">VST3, AU and AAX. No standalone app</td></tr>
+<tr><td data-label="Item">Limiter threshold</td><td data-label="Value">1.7 dB under full scale</td></tr>
+<tr><td data-label="Item">Ratio</td><td data-label="Value">5.6:1 (0.82 dB taken off for every dB over)</td></tr>
+<tr><td data-label="Item">Greatest reduction</td><td data-label="Value">about 14 dB</td></tr>
+<tr><td data-label="Item">Attack</td><td data-label="Value">fast for the first 10 ms, then a slower tail of about 30 ms. ATTACK: 5 to 80 ms, 20 ms at the centre</td></tr>
+<tr><td data-label="Item">Release</td><td data-label="Value">a straight line, about 138 dB a second. RELEASE: 40 to 600 ms, 150 ms at the centre</td></tr>
+<tr><td data-label="Item">Limiter listens to</td><td data-label="Value">whichever channel is louder, both halves of the wave. SPLIT gives each channel its own</td></tr>
+<tr><td data-label="Item">LEVEL</td><td data-label="Value">0 to 10. 4, 7 and 10 are -8.8, 0 and +9.9 dB</td></tr>
+<tr><td data-label="Item">TRIM</td><td data-label="Value">-8 to +26 dB, 0 dB at the centre</td></tr>
+<tr><td data-label="Item">MIC</td><td data-label="Value">adds 19 dB</td></tr>
+<tr><td data-label="Item">HPF</td><td data-label="Value">100 Hz, before the limiter</td></tr>
+<tr><td data-label="Item">DE-CRACKLE AMOUNT</td><td data-label="Value">0 to 10</td></tr>
+<tr><td data-label="Item">OUTPUT</td><td data-label="Value">-24 to +24 dB</td></tr>
+<tr><td data-label="Item">MIX</td><td data-label="Value">0 to 100 %</td></tr>
+<tr><td data-label="Item">Output with MATCH off</td><td data-label="Value">converter full scale leaves at -6 dBFS</td></tr>
+<tr><td data-label="Item">Delay</td><td data-label="Value">2176 samples on every setting (about 45 ms at 48 kHz)</td></tr>
+<tr><td data-label="Item">Presets</td><td data-label="Value">17 built in, and your own</td></tr>
+</tbody></table>
+  <h3 class="sec" id="things-to-know"><span class="tab">Things to know</span><a class="hash" href="#things-to-know" aria-label="Link to this section">#</a></h3>
+  <ul class="plain">
+<li>With MATCH off, the clipped sound leaves the plug-in at about -6 dBFS and peaks can pass that. The room is there on purpose.</li>
+<li>With MATCH off and OUTPUT turned right up, the plug-in can send out far more than full scale. Whatever comes next will clip it.</li>
+<li>The host's own bypass can jump in time. The BYPASS key on the panel does not.</li>
+  </ul>
+  <h3 class="sec" id="known-limits"><span class="tab">Known limits</span><a class="hash" href="#known-limits" aria-label="Link to this section">#</a></h3>
+  <ul class="plain">
+<li>De-crackle does much less on pure noise and tone bursts than on real sounds.</li>
+  </ul>
+  <p class="small ruled">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
+  <p class="small">Facts in this manual were read from the plug-in on 18 Dec 2026.</p>
   </div>
 </section>
 
-<section class="sheet cover back bare" id="back">
-  <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
-  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span class="f-formats"></span><span class="f-date"></span></div>
+</main>
+</div>
+
+<footer class="cover back" id="back">
+  <div class="in">
+  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span>VST3, AU and AAX</span><span>18 Dec 2026</span></div>
   <div class="big" aria-hidden="true">SJ-2</div>
+  </div>
   <div class="strip" aria-hidden="true"></div>
-  <div class="plate"><h4>Justex SJ-2<span class="jp" lang="ja">仕様</span></h4><dl id="plate"></dl></div>
-  <p class="fine">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
-  <div class="foots"><span>Justex Owner's Manual <span class="jp" lang="ja">取扱説明書</span></span><span class="f-date"></span></div>
-</section>
+  <div class="in">
+  <div class="cols2">
+    <div class="plate"><h2>Justex SJ-2<span class="jp" lang="ja">仕様</span></h2><dl><dt>Model</dt><dd>SJ-2 Field Memory Limiter</dd><dt>Type</dt><dd>Limiter and clipper plug-in, mono or stereo</dd><dt>Formats</dt><dd>VST3, AU and AAX. No standalone app</dd><dt>Delay</dt><dd>2176 samples on every setting (about 45 ms at 48 kHz)</dd><dt>Presets</dt><dd>17 built in, and your own</dd><dt>Batteries</dt><dd>Not required</dd></dl></div>
+    <div>
+      <p class="fine">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
+      <ul class="out"><li><a href="https://sammyjplugins.com/">All plug-ins</a></li><li><a href="https://github.com/samueljustice/plugins/releases/latest">Download the installer</a></li></ul>
+    </div>
+  </div>
+  <div class="foots"><span>Justex Owner's Manual <span class="jp" lang="ja">取扱説明書</span></span><span>18 Dec 2026</span></div>
+  </div>
+</footer>
 
 <script>
-/* ==================================================================================================
-   FACTS. Everything below was read from the code on the date given. When the plug-in changes, change
-   it here and nowhere else.
-     presets   <- justex/Source/PluginProcessor.cpp: factory[], presetAbout(), orderedPresets()
-     controls  <- justex/Source/PluginEditor.cpp (tooltips, menu), PluginProcessor.cpp (ranges)
-     callouts  <- justex/Resources/Panel/manifest.json (panel units, 1040 x 640)
-     figures   <- justex/Source/fr2/Fr2Limiter.h and Fr2Fit.inc
-     battery   <- the making-of text says "about seven minutes"; measured 17 Dec 2026, not written up in the repository yet
-   ================================================================================================== */
-const FACTS = {
-  readOn: "18 Dec 2026",
-  formats: "VST3, AU and AAX",
-  panel: { w: 1040, h: 640 },
-  figures: {
-    threshold: "1.7 dB", ratio: "5.6:1 (0.82 dB taken off for every dB over)", maxReduction: "about 14 dB",
-    release: "138 dB a second", attack: "fast for the first 10 ms, then a slower tail of about 30 ms",
-    detector: "whichever channel is louder, both halves of the wave", hpf: "100 Hz",
-    ceiling: "-6 dBFS", latencySamples: 2176, latencyMs48k: 45, levelMarks: "4, 7 and 10 are -8.8, 0 and +9.9 dB",
-    micGain: "19 dB"
-  },
-  /* crop: the part of the panel picture a section shows, [x, y, w, h] in panel units */
-  sections: {
-    display:    { crop: [26, 52, 400, 366] },
-    level:      { crop: [26, 418, 400, 194] },
-    limiter:    { crop: [438, 84, 270, 96] },
-    ballistics: { crop: [438, 176, 270, 166] },
-    decrackle:  { crop: [438, 340, 270, 164] },
-    input:      { crop: [728, 58, 284, 276] },
-    hpf:        { crop: [728, 340, 284, 90] },
-    listen:     { crop: [438, 498, 330, 106] },
-    presets:    { crop: [196, 428, 216, 84] }
-  },
-  /* at: where the number sits, in panel units.  to: where its leader lines end (none: the number sits on the control).  kind: unit | extra | display */
-  controls: [
-    { sec:"display", name:"Limiter and link", kind:"display", at:[42,162], to:[[90,166]], does:"Says whether the limiter is on and whether the channels are linked or split.", range:"LIM ON / LIMOFF, LINKED / SPLIT", tip:"A quick check that a preset has not turned the limiter off under you." },
-    { sec:"display", name:"Gain reduction", kind:"display", at:[300,122], to:[[290,150]], does:"How many dB the limiter is taking off right now.", range:"0 to about 14 dB", tip:"If it sits near 14 the limiter has run out and the converter is doing the rest." },
-    { sec:"display", name:"Reduction trace", kind:"display", at:[42,228], to:[[90,228]], does:"The reduction over the last four seconds, hanging from the top and using the full height of its window, which is 15 dB deep. The dotted lines are 5 and 10. The caption inverts wherever the trace runs behind it, so it always reads.", range:"4 seconds, 0 to 15 dB", tip:"Watch the shape after a hit. It drops fast and climbs back in a straight ramp, and that ramp is the sound." },
-    { sec:"display", name:"Output meters", kind:"display", at:[42,298], to:[[90,298]], does:"Output level of each channel with a peak mark. T on the scale is the limiter's threshold and inverts when the signal reaches it. OL lights when the converter clips.", range:"infinity to 0 dBFS, then OL", tip:"T flashing with no OL is the limiter working alone. OL is the converter joining in." },
-    { sec:"display", name:"Peak tags and MAX", kind:"display", at:[42,350], to:[[92,350]], does:"PEAK L and PEAK R show the converter clipping on each channel. MAX is the deepest reduction lately.", range:"", tip:"The tags hold for under half a second. The lights above LINE / MIC hold twice as long." },
-    { sec:"display", name:"Preset line", kind:"display", at:[42,392], to:[[90,386]], does:"The preset in use. A star after the name means you have changed something. While you turn a control this line shows that control's value. Click it for the list of presets.", range:"", tip:"Rest the pointer on the name and it tells you what that preset is for. On Low Battery!! this line flashes and the whole display dims." },
-    { sec:"display", name:"Justex wordmark", kind:"extra", at:[204,66], to:[[176,80]], does:"Click the name and our website opens in your browser.", range:"", tip:"" },
-    { sec:"level", name:"LEVEL", kind:"unit", at:[50,446], to:[[88,478]], does:"How hard both channels are driven into the limiter. 7 is unity.", range:"0 to 10. 4, 7 and 10 are -8.8, 0 and +9.9 dB as measured", tip:"Hold Shift and drag to set the right channel on its own, as the unit's inner knob does. Shift and double-click puts it back." },
-    { sec:"level", name:"OUTPUT", kind:"extra", at:[296,590], to:[[266,562]], does:"Level after everything. It does not change the sound of the limiter.", range:"-24 to +24 dB", tip:"With MATCH off the converter's full scale leaves at -6 dBFS. +6 here brings it to the top." },
-    { sec:"level", name:"MIX", kind:"extra", at:[402,590], to:[[372,562]], does:"How much of the limited sound against the untouched sound.", range:"0 to 100 %", tip:"Crush it completely, then bring MIX back to half so the crushed sound sits under the clean one." },
-    { sec:"limiter", name:"Limiter light", kind:"unit", at:[462,121], to:[[504,119.5]], does:"The light above the LIMITER switch. Lit while the limiter is working.", range:"", tip:"It goes out at once when you switch the limiter off." },
-    { sec:"limiter", name:"LIMITER", kind:"unit", at:[462,152], to:[[492,140]], does:"On, as the unit's switch. Off leaves only the converter, which clips at full scale.", range:"ON / OFF", tip:"Off is the sound of the Converter only and Bigganizer presets, which is just the hard clip." },
-    { sec:"limiter", name:"LINK", kind:"extra", at:[690,150], to:[[664,140]], does:"L+R is as the unit, where the louder channel pulls both down. SPLIT gives each channel its own limiter.", range:"L+R / SPLIT", tip:"SPLIT helps on dual-mono material where one side should not duck the other." },
-    { sec:"ballistics", name:"ATTACK", kind:"extra", at:[462,214], to:[[488,238]], does:"How quickly the limiter closes. The centre is the unit.", range:"5 ms fully left, 20 ms at the centre, 80 ms fully right", tip:"Slower lets more of the front of each hit through to the clip." },
-    { sec:"ballistics", name:"RELEASE", kind:"extra", at:[692,214], to:[[666,238]], does:"How quickly the limiter lets go. The centre is the unit.", range:"40 ms fully left, 150 ms at the centre, 600 ms fully right", tip:"Faster is nastier and pumps more. Slower calms the swell after a hit." },
-    { sec:"decrackle", name:"DE-CRACKLE", kind:"extra", at:[462,372], to:[[492,382]], does:"Finds the spikes hard clipping leaves and redraws just those samples. Everything else passes untouched. Nothing is filtered.", range:"ON / OFF", tip:"On a sound that never clips it does nothing at all." },
-    { sec:"decrackle", name:"x1 / x2", kind:"extra", at:[462,436], to:[[492,445]], does:"On x2 the sound goes through the whole unit twice in a row: drive, clean, drive, clean.", range:"x1 / x2", tip:"Two units in series. Brickanizer and Sausaganizer are built on it." },
-    { sec:"decrackle", name:"AMOUNT", kind:"extra", at:[694,378], to:[[668,402]], does:"How much de-crackle does. At 0 it is gentle and only the worst spikes go. Up to 4 it takes smaller and smaller ones. From 4 to 8 the lone clicks go too. From 8 to 10 it fills the short notches that clipping twice leaves in the flat tops, which is smoother and darker.", range:"0 to 10", tip:"Turn it up until the fizz and the clicks have gone, then stop." },
-    { sec:"input", name:"Peak lights", kind:"unit", at:[856,121], to:[[803,119.5],[908,119.5]], does:"The lights above LINE / MIC. Each one is its channel clipping.", range:"", tip:"They hold for most of a second so a single clipped hit is seen." },
-    { sec:"input", name:"LINE / MIC", kind:"unit", at:[856,150], to:[[819,140],[893,140]], does:"One switch for each channel. LINE takes the sound at the level it arrives. MIC adds 19 dB first, as the unit's mic input does to a line fed into it. That is where it starts to fight.", range:"LINE / MIC", tip:"On the real unit LINE is 30 dB under MIC. In a plug-in that would never reach the limiter, so LINE here is plain." },
-    { sec:"input", name:"TRIM", kind:"unit", at:[856,261], to:[[829,261],[882,261]], does:"Input gain for each channel, with the unit's own travel. 0 dB at the centre.", range:"-8 to +26 dB. On MIC add its 19 dB, which makes +11 to +45", tip:"Both pairs are printed under each knob, as on the unit. The boxed figures are the MIC ones." },
-    { sec:"hpf", name:"HPF (100Hz)", kind:"unit", at:[856,385], to:[[819,385],[893,385]], does:"The unit's 100 Hz high-pass for each channel, before the limiter.", range:"ON / OFF", tip:"Switch it on for wind and rumble. Low end you cannot hear will drive the limiter otherwise." },
-    { sec:"listen", name:"A / B", kind:"extra", at:[501,550], to:[], does:"Two sets of settings. Press to go to the other one. The light is on for B.", range:"", tip:"Set up two drives and flip between them with MATCH on to compare by sound alone." },
-    { sec:"listen", name:"DELTA", kind:"extra", at:[576,550], to:[], does:"Hear only what the plug-in changed.", range:"", tip:"The quickest way to hear what the clip is adding, or what de-crackle is taking away." },
-    { sec:"listen", name:"MATCH", kind:"extra", at:[651,550], to:[], does:"Sets the output about as loud as the input by listening to both, so settings compare fairly however hard it is driven. The key blinks while it is on.", range:"", tip:"Leave it on while you choose a sound. Turn it off when you want the level the drive really gives." },
-    { sec:"listen", name:"BYPASS", kind:"extra", at:[726,550], to:[], does:"The sound untouched, still in time.", range:"", tip:"Use this one when comparing. The host's own bypass can jump in time." },
-    { sec:"presets", name:"Previous", kind:"extra", at:[239,468], to:[], does:"The preset before this one in the list.", range:"", tip:"From Absolute unit it goes to the three big ones." },
-    { sec:"presets", name:"Next", kind:"extra", at:[301,468], to:[], does:"The preset after this one in the list.", range:"", tip:"" },
-    { sec:"presets", name:"Preset menu", kind:"extra", at:[363,468], to:[], does:"Load any preset, or save, rename and delete your own. About Justex is here too.", range:"", tip:"Chapter 4 goes through the menu line by line." }
-  ],
-  /* in the order the plug-in lists them.  set: what differs from Absolute unit.  says: the plug-in's own line for it.  feed: our suggestion */
-  presets: [
-    { name:"Absolute unit", set:["MIC","LEVEL 7"], says:"The unit as it leaves the box: MIC in, LEVEL at 7, limiter on. The place to start.", feed:"Anything." },
-    { name:"Converter only", set:["LINE","LEVEL 8.5","LIMITER off"], says:"Limiter off: nothing but the converter's hard clip.", feed:"Anything, to hear what the clip does on its own." },
-    { name:"Door slam", set:["LINE","LEVEL 10","TRIM +6.2 dB"], says:"Past the limiter's range and into the converter's hard clip.", feed:"Door slams, impacts, explosions that should break up a little." },
-    { name:"Door slam smooth", set:["LINE","LEVEL 10","TRIM +6.2 dB","DE-CRACKLE 3"], says:"Door slam, with de-crackle rounding the corners of the clip.", feed:"The same sounds as Door slam. Flip between the two." },
-    { name:"Engine hot", set:["LINE","LEVEL 9.5"], says:"Held near the limiter's full depth. For loud sound that goes on.", feed:"Engines, exhausts, a crowd." },
-    { name:"Gun punch", set:["LINE","LEVEL 9"], says:"The front of each hit gets through before the limiter closes. For shots and impacts.", feed:"Gunshots, snare hits, a hammer on steel." },
-    { name:"Half and half", set:["LINE","LEVEL 10","MIX 50 %"], says:"The crushed sound mixed half and half with the clean one.", feed:"Drums, Foley hits, anything that should keep its own front." },
-    { name:"Limiter rides", set:["LINE","LEVEL 8"], says:"LINE in and a few dB into the limiter. It works gently and nothing clips.", feed:"Dialogue, ambiences with the odd peak, anything you want held but not hurt." },
-    { name:"Quick grab", set:["LINE","LEVEL 9","ATTACK 10 ms","RELEASE 75 ms"], says:"A faster attack and release: the limiter grabs sooner and lets go sooner.", feed:"Busy material where the swell after each hit gets in the way." },
-    { name:"Slow hands", set:["LINE","LEVEL 9","ATTACK 40 ms"], says:"A slower attack: more of the front of each hit gets through.", feed:"Drums and impacts that feel too tamed on Gun punch." },
-    { name:"Trim wide open", set:["MIC","LEVEL 7","TRIM +26 dB"], says:"MIC with TRIM full up: a line signal fed into the mic input.", feed:"Quiet sources you want destroyed. Loud ones turn into a square wave." },
-    { name:"Two limiters", set:["LINE","LEVEL 9","LINK split"], says:"Each channel limited on its own. The unit itself cannot do this.", feed:"Dual-mono files, or stereo where one side is much louder." },
-    { name:"Wind cut hot", set:["LINE","LEVEL 9","HPF on"], says:"Driven hard with the low cut in, so rumble does not work the limiter.", feed:"Exterior recordings, anything with wind or handling noise under it." },
-    { name:"Low Battery!!", set:["MIC","LEVEL 7","a dying battery"], says:"The unit on a dying battery, as we imagine it: sagging and unsteady.", feed:"Loud hits with tails. The sag shows on the hit and the bloom back shows after it." },
-    { name:"Sausaganizer", set:["MIC","LEVEL 10","TRIM +6.2 dB","x2","DE-CRACKLE 10"], says:"Brickanizer with de-crackle at full: smoother and rounder.", feed:"The same again, when Brickanizer still clicks." },
-    { name:"Brickanizer", set:["MIC","LEVEL 10","TRIM +6.2 dB","x2","DE-CRACKLE 8"], says:"Through the unit twice at full drive, with de-crackle taking out the digital clicks. A brick.", feed:"Whatever survived Bigganizer." },
-    { name:"Bigganizer", set:["MIC","LEVEL 7","LIMITER off","DE-CRACKLE 3.5"], says:"MIC gain straight into the converter with the limiter off, then de-crackle. Big, not broken.", feed:"Explosions, gunshots, thunder." }
-  ],
-  menu: [
-    ["Load", "The whole list, with the preset in use ticked."],
-    ["Save", "Saves your changes to the preset in use. For your own presets."],
-    ["Save as a new preset", "Asks for a name and keeps the panel as it stands under that name."],
-    ["Rename", "Gives one of your own presets a new name."],
-    ["Delete", "Sends one of your own presets to the bin."],
-    ["Put it back as saved", "Undoes everything you have changed since the preset was loaded."],
-    ["Show the preset folder", "Opens the folder your own presets are kept in."],
-    ["About Justex", "Opens the About card. See chapter 6."]
-  ],
-  update: [
-    ["Download", "Opens the download page in your browser and closes the notice. Return does the same."],
-    ["Later", "Closes the notice. Escape, or a click outside it, does the same."],
-    ["Skip this version", "Closes the notice and does not offer that version again."]
-  ],
-  first: [
-    ["Absolute unit", "Play something loud and watch the trace. Push LEVEL from 7 to 9 and listen to the front of each hit."],
-    ["Gun punch, then Slow hands", "The same drive with a slower attack. More of the hit gets through before the limiter closes."],
-    ["Door slam, then Door slam smooth", "The same clip with and without de-crackle. Press DELTA on the second to hear only what was taken out."],
-    ["Bigganizer, then Brickanizer, then Sausaganizer", "One pass, then two, then two with de-crackle all the way up. The names are fair."],
-    ["Low Battery!!", "The only one that is pure invention. Watch the display."]
-  ],
-  small: {
-    measured: [
-      "The order things happen in. Input gain first, then the 100 Hz high-pass, the limiter, and the converter's clip last.",
-      "Threshold, ratio and the limit of about 14 dB of reduction.",
-      "The straight-line release and the two-part attack.",
-      "That the limiter listens to the louder channel and turns both down together.",
-      "The converter's hard clip, the lean the unit's output puts on its flat tops, and the uneven clip of its input when driven far too hard.",
-      "What LEVEL, TRIM and the MIC input are worth in dB."
-    ],
-    invented: [
-      "DE-CRACKLE and AMOUNT.", "x1 / x2.", "LINK split, and turning ATTACK and RELEASE away from the centre.",
-      "MATCH, DELTA, MIX, OUTPUT, A / B.", "Low Battery!!: the real unit holds steady and then switches off."
-    ],
-    know: [
-      "With MATCH off, the clipped sound leaves the plug-in at about -6 dBFS and peaks can pass that. The room is there on purpose.",
-      "With MATCH off and OUTPUT turned right up, the plug-in can send out far more than full scale. Whatever comes next will clip it.",
-      "The host's own bypass can jump in time. The BYPASS key on the panel does not."
-    ],
-    limits: [
-      "De-crackle does much less on pure noise and tone bursts than on real sounds."
-    ]
+/* behaviour only: every word a card shows is read from the page above */
+(() => {
+const root = document.documentElement; root.classList.add("js");
+const $ = id => document.getElementById(id);
+const rowsFor = (fig, key) => [...document.querySelectorAll(`[data-fig="${fig.id}"]`)].filter(r => r.dataset.key.split(" ").includes(key));
+const marks = (fig, key) => [...fig.querySelectorAll(`.hs[data-key="${key}"], .ld[data-key="${key}"]`)];
+
+/* ---- cards by the numbers and blocks ---- */
+let cur = null; /* { fig, hs, key, mode: "hover" | "focus" | "pin" } */
+function cardHTML(fig, hs, key) {
+  if (fig.dataset.kind === "panel") {
+    const li = $("ctl-" + key);
+    return `<p class="ct"><span class="cn">${key}</span>${li.querySelector(".nm").textContent}</p>${li.querySelector(".tag").outerHTML}<p>${li.querySelector(".does").innerHTML}</p>`;
   }
-};
-
-/* ---------- page code: nothing below holds a fact ---------- */
-const $ = id => document.getElementById(id), F = FACTS.figures, P = FACTS.panel;
-const rows = (id, list, head) => { $(id).innerHTML = (head ? "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" : "") + list.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join(""); };
-document.querySelectorAll(".f-date").forEach(e => e.textContent = FACTS.readOn);
-document.querySelectorAll(".f-formats").forEach(e => e.textContent = FACTS.formats);
-$("f-rel").textContent = F.release;
-rows("measured", [
-  ["Does nothing until", F.threshold + " under full scale"], ["Then", F.ratio], ["Runs out at", F.maxReduction + " of reduction; past that the converter clips"],
-  ["Closes", F.attack], ["Lets go", "a straight line, about " + F.release], ["Listens to", F.detector], ["LEVEL", F.levelMarks]
-], ["What", "The unit"]);
-for (const k of ["measured", "invented", "know", "limits"]) $("sp-" + k).innerHTML = FACTS.small[k].map(t => `<li>${t}</li>`).join("");
-$("first").innerHTML = FACTS.first.map(f => `<li><b>${f[0]}.</b> ${f[1]}</li>`).join("");
-rows("menu", FACTS.menu, ["Menu line", "What it does"]);
-rows("update", FACTS.update, ["Key", "What it does"]);
-rows("presettable", FACTS.presets.map((p, i) => [i + 1, p.name, p.set.join(", "), p.says, p.feed]), ["No.", "Preset", "Set to", "What the plug-in says", "Feed it"]);
-$("latency").textContent = `Justex delays the sound by ${F.latencySamples} samples on every setting, which is about ${F.latencyMs48k} ms at 48 kHz. Your host lines that up for you, so it only matters if you play through it live. Nothing jumps in time when you throw a switch.`;
-const SPEC = [
-  ["Type", "Limiter and clipper plug-in, mono or stereo"], ["Formats", FACTS.formats + ". No standalone app"],
-  ["Limiter threshold", F.threshold + " under full scale"], ["Ratio", F.ratio], ["Greatest reduction", F.maxReduction],
-  ["Attack", F.attack + ". ATTACK: 5 to 80 ms, 20 ms at the centre"], ["Release", "a straight line, about " + F.release + ". RELEASE: 40 to 600 ms, 150 ms at the centre"],
-  ["Limiter listens to", F.detector + ". SPLIT gives each channel its own"],
-  ["LEVEL", "0 to 10. " + F.levelMarks], ["TRIM", "-8 to +26 dB, 0 dB at the centre"], ["MIC", "adds " + F.micGain], ["HPF", F.hpf + ", before the limiter"],
-  ["DE-CRACKLE AMOUNT", "0 to 10"], ["OUTPUT", "-24 to +24 dB"], ["MIX", "0 to 100 %"], ["Output with MATCH off", "converter full scale leaves at " + F.ceiling],
-  ["Delay", `${F.latencySamples} samples on every setting (about ${F.latencyMs48k} ms at 48 kHz)`],
-  ["Presets", FACTS.presets.length + " built in, and your own"]
-];
-rows("spec", SPEC, ["Item", "Value"]);
-$("plate").innerHTML = [["Model", "SJ-2 Field Memory Limiter"]].concat(SPEC.filter(r => ["Type", "Formats", "Delay", "Presets"].includes(r[0])), [["Batteries", "Not required"]]).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
-
-/* panel pictures with numbered callouts: the picture and the numbers are one drawing, so the numbers stay sharp at any size */
-const KIND = { unit: "As the unit", extra: "Not on the unit", display: "Display" };
-function panelFig(crop, list) {
-  const [x, y, w, h] = crop;
-  let s = `<svg viewBox="${x} ${y} ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="${P.w}" height="${P.h}"/>`;
-  for (const c of list) for (const t of c.to) s += `<line x1="${c.at[0]}" y1="${c.at[1]}" x2="${t[0]}" y2="${t[1]}" stroke="#000" stroke-width="3.4"/><line x1="${c.at[0]}" y1="${c.at[1]}" x2="${t[0]}" y2="${t[1]}" stroke="#fff" stroke-width="1.6"/><circle cx="${t[0]}" cy="${t[1]}" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/>`;
-  for (const c of list) s += `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="12" fill="#fff"/><circle cx="${c.at[0]}" cy="${c.at[1]}" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="${c.at[0]}" y="${c.at[1] + 4.6}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="${c.n > 9 ? 12 : 13.5}" fill="#111">${c.n}</text>`;
-  return s + "</svg>";
+  return `<p class="ct">${hs.dataset.title}</p>` + rowsFor(fig, key).map(r => `<p>${r.innerHTML}</p>`).join("");
 }
-FACTS.controls.forEach((c, i) => c.n = i + 1);
-$("fig-all").innerHTML = panelFig([0, 0, P.w, P.h], FACTS.controls);
-$("index").innerHTML = FACTS.controls.map(c => `<li><b>${c.n}</b><span>${c.name}</span></li>`).join("");
-document.querySelectorAll("[data-sec]").forEach(box => {
-  const key = box.dataset.sec, list = FACTS.controls.filter(c => c.sec === key), sec = FACTS.sections[key];
-  box.innerHTML = `<div class="pf" style="--w:${sec.crop[2]}">${panelFig(sec.crop, list)}</div><ol class="items">` + list.map(c =>
-    `<li><span class="n">${c.n}</span><p><span class="nm">${c.name}</span><span class="tag ${c.kind}">${KIND[c.kind]}</span></p><p>${c.does}</p>${c.range || c.tip ? `<p>${c.range ? `Range: ${c.range}. ` : ""}${c.tip}</p>` : ""}</li>`).join("") + "</ol>";
-});
-
-/* running heads, footers, page numbers and the table of contents */
-const sheets = [...document.querySelectorAll(".sheet")], toc = [];
-sheets.forEach((s, i) => {
-  const page = i + 1;
-  if (!s.matches(".bare")) {
-    const ch = parseInt(s.dataset.run);
-    s.insertAdjacentHTML("afterbegin", `<div class="run"><span>Justex SJ-2</span><span>${s.dataset.run || ""}</span></div>` + (ch ? `<div class="thumb" style="--i:${ch - 1}" aria-hidden="true">${ch}</div>` : ""));
-    s.insertAdjacentHTML("beforeend", `<div class="foot"><span>Justex Owner's Manual<span class="jp" lang="ja" aria-hidden="true">取扱説明書</span></span><span class="pn">${page}</span></div>`);
-  }
-  s.querySelectorAll("h2.sec").forEach(h => { h.innerHTML = `<span class="tab">${h.innerHTML}</span>`; });
-  s.querySelectorAll("h1.chap:not(.plain), h2.sec[data-toc]").forEach((h, j) => {
-    if (!h.id) h.id = "s" + page + "-" + j;
-    const chap = h.matches("h1");
-    toc.push(`<li class="${chap ? "c" : "s"}"><a href="#${h.id}">${chap ? `<span class="n">${h.querySelector(".no").textContent}</span>` + h.querySelector(".tt").textContent + `<span class="jp" lang="ja">${h.querySelector(".jp").textContent}</span>` : h.textContent}</a><i></i><span>${page}</span></li>`);
+function light(fig, key, cls, on) {
+  marks(fig, key).concat(rowsFor(fig, key)).forEach(e => e.classList.toggle(cls, on));
+}
+function hide() {
+  if (!cur) return;
+  light(cur.fig, cur.key, "on", false);
+  cur.fig._card.hidden = true; cur.hs.setAttribute("aria-expanded", "false"); cur.hs.removeAttribute("aria-describedby");
+  cur = null;
+}
+function show(fig, hs, mode) {
+  if (cur && cur.hs === hs) { cur.mode = mode; return; }
+  hide();
+  const key = hs.dataset.key, card = fig._card;
+  cur = { fig, hs, key, mode };
+  light(fig, key, "on", true);
+  card.innerHTML = cardHTML(fig, hs, key);
+  hs.setAttribute("aria-expanded", "true"); hs.setAttribute("aria-describedby", card.id);
+  card.hidden = false; card.style.left = "0px"; card.style.top = "0px";
+  const anc = (hs.querySelector(".anc") || hs).getBoundingClientRect(), fr = fig.getBoundingClientRect();
+  const vw = root.clientWidth, vh = window.innerHeight, cw = card.offsetWidth, ch = card.offsetHeight;
+  const left = Math.max(8, Math.min(anc.left + anc.width / 2 - cw / 2, vw - 8 - cw));
+  let top = anc.bottom + 10;
+  if (top + ch > vh - 8 && anc.top - 10 - ch > 8) top = anc.top - 10 - ch;
+  card.style.left = (left - fr.left) + "px"; card.style.top = (top - fr.top) + "px";
+}
+document.querySelectorAll(".ifig").forEach(fig => {
+  const card = document.createElement("div");
+  card.className = "card"; card.id = "card-" + fig.id; card.setAttribute("role", "tooltip"); card.hidden = true;
+  fig.appendChild(card); fig._card = card;
+  card.addEventListener("click", e => e.stopPropagation());
+  fig.querySelector("svg").setAttribute("role", "group");
+  fig.querySelectorAll(".hs").forEach(hs => {
+    hs.setAttribute("tabindex", "0"); hs.setAttribute("role", "button"); hs.setAttribute("aria-expanded", "false");
+    if (!hs.hasAttribute("aria-label")) hs.setAttribute("aria-label", hs.dataset.title);
+    hs.addEventListener("pointerenter", e => { if (e.pointerType === "mouse" && !(cur && cur.mode === "pin")) show(fig, hs, "hover"); });
+    hs.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && cur && cur.hs === hs && cur.mode === "hover") hide(); });
+    hs.addEventListener("focus", () => show(fig, hs, cur && cur.hs === hs ? cur.mode : "focus"));
+    hs.addEventListener("blur", e => { if (cur && cur.hs === hs && !(e.relatedTarget && card.contains(e.relatedTarget))) hide(); });
+    hs.addEventListener("click", e => { e.stopPropagation(); if (cur && cur.hs === hs && cur.mode === "pin") hide(); else show(fig, hs, "pin"); });
+    hs.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (cur && cur.hs === hs) hide(); else show(fig, hs, "pin"); } });
+  });
+  /* a row or sentence lights its number or block */
+  document.querySelectorAll(`[data-fig="${fig.id}"]`).forEach(r => {
+    const keys = r.dataset.key.split(" "), on = v => keys.forEach(k => light(fig, k, "lit", v));
+    r.addEventListener("pointerenter", () => on(true)); r.addEventListener("pointerleave", () => on(false));
+    r.addEventListener("focusin", () => on(true)); r.addEventListener("focusout", () => on(false));
   });
 });
-$("toc").innerHTML = toc.join("");
-if (location.search.includes("check")) document.body.insertAdjacentHTML("beforeend", `<pre id="ovf">${sheets.map((s, i) => { const c = [...s.children].filter(e => !e.matches(".run,.foot,.thumb,.reg,.side")); const b = Math.max(...c.map(e => e.getBoundingClientRect().bottom)) - s.getBoundingClientRect().top; const f = s.querySelector(".foot"); const lim = f ? f.getBoundingClientRect().top - s.getBoundingClientRect().top : s.clientHeight; return `p${i + 1} used ${Math.round(b)} of ${Math.round(lim)}${b > lim - 8 ? " OVER" : ""}`; }).join("\n")}</pre>`);
+document.addEventListener("click", () => { if (cur) hide(); });
+window.addEventListener("resize", hide);
+
+/* ---- contents: follows the page, folds into a bar on narrow screens ---- */
+const nav = $("toc"), btn = $("toc-btn"), now = $("toc-now");
+const setOpen = v => { nav.classList.toggle("open", v); btn.setAttribute("aria-expanded", v); };
+btn.addEventListener("click", e => { e.stopPropagation(); setOpen(!nav.classList.contains("open")); });
+nav.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest("a")) setOpen(false); });
+document.addEventListener("click", () => setOpen(false));
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (cur) hide(); if (nav.classList.contains("open")) { setOpen(false); btn.focus(); } });
+const chapters = [...document.querySelectorAll("main > section[id]")];
+const subs = [...document.querySelectorAll("main h3.sec[id]")];
+let lastCh = null, lastSub = null;
+function spy() {
+  spyQueued = false;
+  const y = (parseFloat(getComputedStyle(root).getPropertyValue("--bar")) || 0) + 90;
+  let ch = null; for (const s of chapters) if (s.getBoundingClientRect().top <= y) ch = s;
+  let sub = null; if (ch) for (const h of subs) if (ch.contains(h) && h.getBoundingClientRect().top <= y) sub = h;
+  if (ch !== lastCh) {
+    nav.querySelectorAll("li.c").forEach(li => { const m = ch && li.dataset.ch === ch.id; li.classList.toggle("now", m); const a = li.querySelector("a"); if (m) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    const a = ch && nav.querySelector(`li.c[data-ch="${ch.id}"] > a`);
+    now.textContent = a ? [a.querySelector(".n"), a.querySelector(".t")].filter(Boolean).map(e => e.textContent).join(" ") : "";
+    lastCh = ch;
+  }
+  if (sub !== lastSub) {
+    nav.querySelectorAll("li.s a[aria-current]").forEach(a => a.removeAttribute("aria-current"));
+    if (sub) { const a = nav.querySelector(`li.s a[href="#${sub.id}"]`); if (a) a.setAttribute("aria-current", "true"); }
+    lastSub = sub;
+  }
+}
+let spyQueued = false;
+addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
+addEventListener("hashchange", spy); spy();
+
+/* ---- preset finder ---- */
+const find = $("pfind"), prow = [...document.querySelectorAll("#presettable tbody tr")];
+find.closest(".finder").hidden = false;
+find.addEventListener("input", () => {
+  const q = find.value.trim().toLowerCase(); let n = 0;
+  prow.forEach(r => { const m = !q || r.textContent.toLowerCase().includes(q); r.hidden = !m; n += m; });
+  $("pnone").hidden = n > 0;
+});
+})();
 </script>
 </body>
 </html>
