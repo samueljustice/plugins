@@ -419,6 +419,8 @@ Every parameter, what LEARN learned, the preset name and the window size are sav
 
 PHASE ALIGN uses about 30% more processing while it's on. With WELD on, Subbertone uses about four times the processing it uses with WELD off; while WELD is off it uses none.
 
+The full reference manual, with every control in depth, is a PDF: [Subbertone reference manual](docs/Subbertone-Reference-Manual.pdf).
+
 ## System requirements
 
 - macOS 11 or later (Apple Silicon and Intel): VST3, AU and AAX (Pro Tools)
