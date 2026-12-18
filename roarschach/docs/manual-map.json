@@ -1,0 +1,27 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/roarschach/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/roll-before.jpg, 1760 x 900); each module's mark sits on the tile's On light and its number. The card text is the first sentence of the chapter the anchor names.",
+  "picture": "docs/roll-before.jpg",
+  "spots": [
+    { "mark": "A", "label": "Preset bar", "anchor": "presets", "x": 0.7136, "y": 0.0311 },
+    { "mark": "B", "label": "About and updates", "anchor": "about-and-updates", "x": 0.9824, "y": 0.0311 },
+    { "mark": "C", "label": "The view", "anchor": "visualiser", "x": 0.1705, "y": 0.0889 },
+    { "mark": "D", "label": "IN", "anchor": "in", "x": 0.0205, "y": 0.6244 },
+    { "mark": "01", "label": "PITCH", "anchor": "pitch", "x": 0.0915, "y": 0.6244 },
+    { "mark": "02", "label": "CHAMBER", "anchor": "chamber", "x": 0.1841, "y": 0.6244 },
+    { "mark": "03", "label": "CLEAN", "anchor": "clean", "x": 0.2767, "y": 0.6244 },
+    { "mark": "04", "label": "DE-ESS", "anchor": "de-ess", "x": 0.3693, "y": 0.6244 },
+    { "mark": "05", "label": "DETAIL", "anchor": "detail", "x": 0.4619, "y": 0.6244 },
+    { "mark": "06", "label": "VOCODER", "anchor": "vocoder", "x": 0.5545, "y": 0.6244 },
+    { "mark": "07", "label": "RING", "anchor": "ring", "x": 0.6472, "y": 0.6244 },
+    { "mark": "08", "label": "SHIMMER", "anchor": "shimmer", "x": 0.7398, "y": 0.6244 },
+    { "mark": "09", "label": "GROWL", "anchor": "growl", "x": 0.0915, "y": 0.82 },
+    { "mark": "10", "label": "SWIRL", "anchor": "swirl", "x": 0.1841, "y": 0.82 },
+    { "mark": "11", "label": "ROAR", "anchor": "roar", "x": 0.2767, "y": 0.82 },
+    { "mark": "12", "label": "ENSEMBLE", "anchor": "ensemble", "x": 0.3693, "y": 0.82 },
+    { "mark": "13", "label": "TAME", "anchor": "tame", "x": 0.4619, "y": 0.82 },
+    { "mark": "14", "label": "SUB", "anchor": "sub", "x": 0.5545, "y": 0.82 },
+    { "mark": "15", "label": "OVERTONE", "anchor": "overtone", "x": 0.6472, "y": 0.82 },
+    { "mark": "E", "label": "RANDOMISE ALL and the dice", "anchor": "the-dice", "x": 0.7727, "y": 0.9389 },
+    { "mark": "F", "label": "OUTPUT", "anchor": "output", "x": 0.9034, "y": 0.6244 }
+  ]
+}

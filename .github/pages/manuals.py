@@ -10,6 +10,26 @@ look of its own in THEMES gets the plain one. Pictures stay in the repository an
 
 MANUAL_CACHE=<dir> keeps GitHub's rendering of each README between runs (for working on the looks locally).
 
+What every page does with the README, so that it reads in order (none of it needs anything in the README
+that GitHub would show differently):
+  - a "Start here" or "Quick start" chapter is set in a box; when it isn't one of the first two chapters, a
+    link to it goes above the first one;
+  - the first paragraph of a chapter (or of a part of one) is its lead, set a little larger;
+  - a long chapter ends with a link to the next one;
+  - the build chapters ("Building", "Building from source", "Build") leave the page's run and go, folded,
+    into one closed "For developers" box at the end.
+
+A numbered picture: <folder>/docs/manual-map.json turns one of the README's pictures into the window with a
+mark on each part. Pointing at, focusing or tapping a mark shows a card with that part's name and the first
+sentence of its chapter, and lights its line in the list under the picture; the mark and the line go to the
+chapter. Without the script it is the picture with its marks and the list. The file:
+    {"picture": "docs/window.png",          the README's picture, as the README writes its path (first one)
+     "spots": [{"mark": "1", "label": "Header bar", "anchor": "header-bar", "x": 0.12, "y": 0.04,
+                "lead": "..."}, ...]}       x, y: fractions of the picture's width and height; lead: optional,
+                                            in place of the chapter's first sentence
+A list straight after the picture in the README whose links all go to the spots' anchors (the same parts, for
+GitHub's readers) is left out of the page: the page's own list replaces it.
+
 One manual on its own, for a plug-in whose source isn't in this repository (a private one's tester manual):
 
     manuals.py --single <manual .md> <out dir> --id <id> --name <name> [--home <url> --home-label <text>]
@@ -566,6 +586,43 @@ BASE = """
     .viewer figure { padding: 52px 12px 8px; }
     .viewer .prev, .viewer .next { top: auto; bottom: 58px; transform: none; }
   }
+  .doc p.lead { font-size: 1.1em; line-height: 1.55; color: var(--ink); }
+  .doc .start { margin: 0 0 1.05em; padding: 2px 24px 8px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--a1); border-radius: var(--radius); }
+  .doc .start > h2:first-child { margin-top: 22px; }
+  .doc p.start-link a { display: block; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--a1); border-radius: var(--radius);
+    color: var(--ink); text-decoration: none; font-weight: 600; }
+  .doc p.start-link a:hover { color: var(--link); }
+  .doc p.next { margin: 30px 0 0; text-align: right; font-size: .9em; }
+  .doc p.next a { color: var(--dim); text-decoration: none; }
+  .doc p.next a:hover { color: var(--link); text-decoration: underline; }
+  .doc details.dev { margin-top: 64px; }
+  .doc details.dev > summary { font-weight: 600; }
+  .doc details.dev h3:first-of-type { margin-top: 20px; }
+  .doc .map { margin: 6px 0 1.6em; }
+  .doc .map-pic { position: relative; }
+  .doc .map-pic img { width: 100%; margin: 0; }
+  .doc a.spot { position: absolute; z-index: 1; transform: translate(-50%, -50%); min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: flex;
+    align-items: center; justify-content: center; background: var(--a1); color: var(--bg); font: 700 11px/1 var(--body); letter-spacing: 0; text-transform: none;
+    text-decoration: none; box-shadow: 0 0 0 2px var(--bg), 0 1px 5px rgba(0, 0, 0, .35); }
+  .doc a.spot::after { content: ""; position: absolute; inset: -6px; }
+  .doc a.spot:hover, .doc a.spot.on, .doc a.spot:focus-visible { background: var(--ink); color: var(--bg); outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--a1); z-index: 2; }
+  .doc .map-card { position: absolute; z-index: 3; top: 0; left: 0; width: min(310px, calc(100% - 8px)); padding: 11px 14px 12px; background: var(--panel); color: var(--ink);
+    border: 1px solid var(--line); border-top: 3px solid var(--a1); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); font-size: 15px; line-height: 1.45; }
+  .doc .map-card[hidden] { display: none; }
+  .doc .map-card b { display: block; margin-bottom: 3px; font-family: var(--display); }
+  .doc .map-card a { display: inline-block; margin-top: 6px; font-size: 14px; }
+  .doc ol.map-key { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 2px 16px;
+    font-size: 14.5px; line-height: 1.4; }
+  .doc ol.map-key li { margin: 0; padding: 6px 8px; border-radius: var(--radius); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 1px 10px; align-items: start; align-content: start; }
+  .doc ol.map-key li.on { background: var(--panel); box-shadow: inset 3px 0 0 var(--a1); }
+  .doc ol.map-key .mk { grid-row: span 2; justify-self: start; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    background: var(--a1); color: var(--bg); font: 700 11px/1 var(--body); letter-spacing: 0; text-transform: none; margin-top: 1px; }
+  .doc ol.map-key a { font-weight: 600; }
+  .doc ol.map-key .ld { color: var(--dim); }
+  @media (max-width: 600px) {
+    .doc a.spot { min-width: 19px; height: 19px; padding: 0 3px; font-size: 9.5px; box-shadow: 0 0 0 1.5px var(--bg), 0 1px 3px rgba(0, 0, 0, .35); }
+    .doc a.spot::after { inset: -3px; }
+  }
 """
 
 SCRIPT = """
@@ -631,7 +688,171 @@ SCRIPT = """
   addEventListener('scroll', function () { if (!waiting) { waiting = true; requestAnimationFrame(function () { waiting = false; mark(); }); } }, { passive: true });
   mark();
 })();
+// The numbered picture: pointing at, focusing or tapping a mark shows its card and lights its line in the list.
+// A mouse click or a second tap follows the mark to its chapter; Escape or a tap elsewhere closes the card.
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('.map'), function (map) {
+    var pic = map.querySelector('.map-pic'), card = map.querySelector('.map-card');
+    var name = card.querySelector('b'), lead = card.querySelector('span'), more = card.querySelector('a');
+    var spots = Array.prototype.slice.call(map.querySelectorAll('.spot'));
+    var rows = Array.prototype.slice.call(map.querySelectorAll('.map-key li'));
+    var at = -1, how = '', touch = false, timer = 0;
+    // The card goes beside its mark (below, above, right, left) where it covers no other mark and stays in the
+    // picture; failing that (a narrow screen), just under the picture.
+    function place() {
+      var w = pic.clientWidth, h = pic.clientHeight, box = pic.getBoundingClientRect();
+      var marks = spots.map(function (o) { var r = o.getBoundingClientRect(); return { l: r.left - box.left - 4, t: r.top - box.top - 4, r: r.right - box.left + 4, b: r.bottom - box.top + 4 }; });
+      var me = marks[at], x = (me.l + me.r) / 2, y = (me.t + me.b) / 2, cw = card.offsetWidth, ch = card.offsetHeight, gap = 18;
+      function across(l) { return Math.max(4, Math.min(w - cw - 4, l)); }
+      function down(t) { return Math.max(4, Math.min(h - ch - 4, t)); }
+      var tries = [[across(x - cw / 2), me.b + gap - 4], [across(x - cw / 2), me.t - gap + 4 - ch], [me.r + gap - 4, down(y - ch / 2)], [me.l - gap + 4 - cw, down(y - ch / 2)]];
+      var spot = [across(x - cw / 2), h + 8];
+      for (var i = 0; i < tries.length; i++) {
+        var l = tries[i][0], t = tries[i][1];
+        if (l < 0 || t < 0 || l + cw > w || t + ch > h) continue;
+        if (marks.some(function (m) { return m.l < l + cw && m.r > l && m.t < t + ch && m.b > t; })) continue;
+        spot = tries[i]; break;
+      }
+      card.style.left = spot[0] + 'px';
+      card.style.top = spot[1] + 'px';
+    }
+    function close() {
+      clearTimeout(timer);
+      if (at < 0) return;
+      spots[at].classList.remove('on'); rows[at].classList.remove('on');
+      spots[at].removeAttribute('aria-describedby');
+      card.hidden = true; at = -1; how = '';
+    }
+    function open(i, why) {
+      clearTimeout(timer);
+      if (at === i) { if (why !== 'hover') how = why; return; }
+      close();
+      var s = spots[i];
+      at = i; how = why;
+      name.textContent = s.dataset.title;
+      lead.textContent = s.dataset.lead;
+      more.href = s.getAttribute('href');
+      more.textContent = 'Read the chapter \u2192';
+      s.classList.add('on'); rows[i].classList.add('on');
+      s.setAttribute('aria-describedby', card.id);
+      card.hidden = false;
+      place();
+    }
+    function later() { if (how === 'hover') timer = setTimeout(close, 250); }
+    spots.forEach(function (s, i) {
+      s.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
+      s.addEventListener('mouseenter', function () { if (!touch) open(i, 'hover'); });
+      s.addEventListener('mouseleave', later);
+      s.addEventListener('focus', function () { if (!touch) open(i, 'focus'); });
+      s.addEventListener('blur', function (e) { if (how === 'focus' && !card.contains(e.relatedTarget)) close(); });
+      s.addEventListener('click', function (e) {
+        if (touch && at !== i) { e.preventDefault(); open(i, 'tap'); }
+        touch = false;
+      });
+    });
+    rows.forEach(function (r, i) {
+      r.addEventListener('mouseenter', function () { spots[i].classList.add('on'); });
+      r.addEventListener('mouseleave', function () { if (at !== i) spots[i].classList.remove('on'); });
+    });
+    card.addEventListener('mouseenter', function () { clearTimeout(timer); });
+    card.addEventListener('mouseleave', later);
+    card.addEventListener('focusout', function (e) { if (how === 'focus' && !card.contains(e.relatedTarget) && e.relatedTarget !== spots[at]) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && at >= 0) close(); });
+    document.addEventListener('pointerdown', function (e) { if (at >= 0 && !card.contains(e.target) && spots.indexOf(e.target.closest && e.target.closest('.spot')) < 0) close(); });
+    addEventListener('resize', function () { if (at >= 0) place(); });
+  });
+})();
 """
+
+
+# Only the build chapters: "Developer" in some READMEs is the maker's credit (and a trademark notice), so it stays.
+DEV = re.compile(r"^(?:Building|Building from source|Build|For developers)$", re.I)
+START = re.compile(r"^(?:Start here|Quick start)$", re.I)
+
+
+def first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?])\s+(?=[A-Z0-9(\"“])", text.strip(), maxsplit=1)[0]
+
+
+def chapter_lead(doc: str, anchor: str) -> str:
+    """The first sentence of the chapter (any heading level) with this anchor."""
+    m = re.search(rf'<h([2-6]) id="{re.escape(anchor)}"[^>]*>.*?</h\1>', doc, re.S)
+    if not m:
+        sys.exit(f"manuals.py: manual-map.json names #{anchor}, which isn't a heading in the README")
+    body = doc[m.end():]
+    nxt = re.search(r"<h[1-6]\b", body)
+    body = body[:nxt.start()] if nxt else body
+    for p in re.findall(r"<p\b[^>]*>(.*?)</p>", body, re.S):
+        t = re.sub(r"\s+", " ", text_of(re.sub(r"<img\b[^>]*>", "", p)))
+        if t:
+            return first_sentence(t)
+    return ""
+
+
+def numbered_picture(doc: str, folder: str, spec: dict) -> str:
+    """The README's picture spec["picture"], as the picture with a mark on each part and a list of the parts."""
+    src = RAW + resolve(folder, spec["picture"])
+    m = re.search(rf'<p>\s*<a class="shot" href="{re.escape(html.escape(src))}"[^>]*>\s*(<img\b[^>]*>)\s*</a>\s*</p>', doc)
+    if not m:
+        sys.exit(f"manuals.py: manual-map.json's picture {spec['picture']} isn't a picture of its own in {folder}/README.md")
+    spots = spec["spots"]
+    anchors = {s["anchor"] for s in spots}
+    end = m.end()
+    after = re.match(r"\s*<ul>((?:(?!</?ul>).)*)</ul>", doc[end:], re.S)
+    if after:   # GitHub's list of the same parts: the page's own list replaces it
+        hrefs = re.findall(r'href="([^"]*)"', after.group(1))
+        if hrefs and all(h.startswith("#") and h[1:] in anchors for h in hrefs):
+            end += after.end()
+    img = re.sub(r'\sloading="lazy"', "", m.group(1))
+    n = numbered_picture.count = getattr(numbered_picture, "count", 0) + 1
+    marks, rows = [], []
+    for s in spots:
+        lead = s.get("lead") or chapter_lead(doc, s["anchor"])
+        label, mark, href = html.escape(s["label"]), html.escape(s["mark"]), "#" + html.escape(s["anchor"])
+        marks.append(f'<a class="spot" href="{href}" style="left:{100 * s["x"]:.2f}%;top:{100 * s["y"]:.2f}%" '
+                     f'data-title="{label}" data-lead="{html.escape(lead)}" aria-label="{mark}: {label}">{mark}</a>')
+        rows.append(f'<li><span class="mk" aria-hidden="true">{mark}</span><a href="{href}">{label}</a><span class="ld">{html.escape(lead)}</span></li>')
+    alt = re.search(r'\balt="([^"]*)"', img)
+    figure = (f'<figure class="map">\n<div class="map-pic">\n<a class="shot" href="{html.escape(src)}" target="_blank" rel="noopener" '
+              f'data-caption="{alt.group(1) if alt else ""}">{img}</a>\n' + "\n".join(marks)
+              + f'\n<div class="map-card" id="map-card-{n}" role="tooltip" hidden><b></b><span></span><br><a href="#"></a></div>\n</div>\n'
+              f'<ol class="map-key">\n' + "\n".join(rows) + "\n</ol>\n</figure>")
+    return doc[:m.start()] + figure + doc[end:]
+
+
+def arrange(doc: str) -> str:
+    """The chapters in reading order: the start box, leads, links to the next chapter, developers' matter last."""
+    parts = re.split(r'(?=<h2 id=")', doc)
+    head, chapters = parts[0], parts[1:]
+
+    def title(ch):
+        return text_of(re.match(r"<h2[^>]*>(.*?)</h2>", ch, re.S).group(1))
+
+    def anchor(ch):
+        return re.match(r'<h2 id="([^"]*)"', ch).group(1)
+
+    dev = [c for c in chapters if DEV.match(title(c))]
+    chapters = [c for c in chapters if not DEV.match(title(c))]
+    for i, c in enumerate(chapters[:-1]):
+        if len(text_of(c)) > 1200:
+            nxt = chapters[i + 1]
+            chapters[i] = c.rstrip() + f'\n<p class="next"><a href="#{anchor(nxt)}">Next: {html.escape(title(nxt))} &rarr;</a></p>\n'
+    for i, c in enumerate(chapters):
+        if START.match(title(c)):
+            chapters[i] = f'<section class="start">\n{c.rstrip()}\n</section>\n'
+            if i >= 2:
+                head = head.rstrip() + f'\n<p class="start-link"><a href="#{anchor(c)}">New here? {html.escape(title(c))} &rarr;</a></p>\n'
+            break
+    folded = ""
+    if dev:
+        inner = re.sub(r"<(/?)h([2-5])\b", lambda m: f"<{m.group(1)}h{int(m.group(2)) + 1}", "".join(dev))
+        folded = f'<details class="dev" id="for-developers">\n<summary>For developers</summary>\n{inner.rstrip()}\n</details>\n'
+    doc = head + "".join(chapters) + folded
+
+    # A chapter's lead: the paragraph straight under its heading (or a part's), when it is words, not a picture.
+    def lead(m):
+        return m.group(1) + ('<p class="lead">' if text_of(re.sub(r"<img\b[^>]*>", "", m.group(2))) else "<p>") + m.group(2)
+    return re.sub(r"(</h[23]>\s*)<p>((?:(?!</p>).)*)", lead, doc, flags=re.S)
 
 
 def build(pid: str, name: str, folder: str) -> str:
@@ -681,6 +902,10 @@ def build(pid: str, name: str, folder: str) -> str:
     seen = iter(range(10 ** 6))
     doc = re.sub(r"<img\b", lambda m: "<img" if next(seen) == 0 else '<img loading="lazy"', doc)
     doc = re.sub(r"<table\b.*?</table>", lambda m: f'<div class="scroll">{m.group(0)}</div>', doc, flags=re.S)
+    plan = None if SINGLE else root / folder / "docs" / "manual-map.json"
+    if plan and plan.exists():
+        doc = numbered_picture(doc, folder, json.loads(plan.read_text(encoding="utf-8")))
+    doc = arrange(doc)
 
     toc = "".join(f'<li><a href="#{a}">{html.escape(text_of(t))}</a></li>'
                   for a, t in re.findall(r'<h2 id="([^"]*)"[^>]*>(.*?)</h2>', doc, re.S))
