@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Justex Owner's Manual</title>
+<style>
+:root { --spot:#e8571a; --ink:#111; --cool:#5f6b73; --tint:#e9edef; --teal:#0a7d86;
+  --cond:"DIN Condensed", "HelveticaNeue-CondensedBold", "Helvetica Neue Condensed", "Arial Narrow", "Liberation Sans Narrow", Impact, sans-serif;
+  --jp:"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  --mono:"Menlo", "Andale Mono", "DejaVu Sans Mono", "Consolas", monospace; }
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:#7d848a; color:var(--ink); font:9.5pt/1.42 "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif; }
+p { margin:0 0 2.2mm; }
+a { color:inherit; }
+img, svg { display:block; max-width:100%; }
+.jp { font-family:var(--jp); font-weight:normal; letter-spacing:.2mm; text-transform:none; }
+
+.sheet { position:relative; width:210mm; height:297mm; margin:8mm auto; padding:20mm 17mm 20mm; background:#fff; overflow:hidden; box-shadow:0 1mm 4mm rgba(0,0,0,.4); }
+.run { position:absolute; left:0; right:0; top:0; height:9.5mm; padding:1mm 17mm 0; background:var(--ink); color:#fff; border-bottom:1.1mm solid var(--spot); font:bold 9pt/1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
+.run .jp { margin-left:3mm; font-size:6.5pt; color:#b9c0c5; }
+.thumb { position:absolute; right:0; top:calc(22mm + var(--i) * 25mm); width:7.5mm; height:21mm; padding-top:1mm; background:var(--spot); color:var(--ink); border-radius:2.2mm 0 0 2.2mm; font:bold 17pt/1 var(--cond); display:flex; align-items:center; justify-content:center; }
+.foot { position:absolute; left:17mm; right:17mm; bottom:8mm; padding-top:1.6mm; border-top:.3mm solid var(--ink); font:bold 8.5pt/1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
+.foot .jp { margin-left:3mm; font-size:6.5pt; color:var(--cool); }
+.foot .pn { min-width:10mm; padding:1.5mm 2.5mm .7mm; background:var(--ink); color:#fff; border-radius:1.6mm; font-size:11pt; text-align:center; letter-spacing:0; }
+
+h1.chap { position:relative; display:flex; align-items:flex-end; gap:5mm; margin:0 0 7.5mm; padding-bottom:1mm; border-bottom:1.2mm solid var(--ink); font:bold 27pt/1 var(--cond); text-transform:uppercase; letter-spacing:.3mm; }
+h1.chap::after { content:""; position:absolute; left:0; right:0; bottom:-3.8mm; height:2.4mm; background-image:radial-gradient(circle, var(--ink) .28mm, transparent .32mm); background-size:1.2mm 1.2mm; opacity:.55; }
+h1.chap .no { font-size:58pt; line-height:.74; color:var(--spot); }
+h1.chap .tt { padding-bottom:.2mm; }
+h1.chap .jp { margin-left:auto; padding-bottom:1.4mm; font-size:9pt; color:var(--cool); }
+h2.sec { margin:5mm 0 3mm; border-bottom:.6mm solid var(--ink); font:bold 12.5pt/1 var(--cond); letter-spacing:.35mm; text-transform:uppercase; }
+h2.sec .tab { display:inline-block; padding:1.7mm 4.5mm .7mm 3mm; background:var(--ink); color:#fff; border-radius:1.8mm 1.8mm 0 0; }
+h2.sec .tab::before { content:"\25A0"; margin-right:2mm; color:var(--spot); font-family:Helvetica, Arial, sans-serif; font-size:8pt; vertical-align:.5mm; }
+h2.sec:first-child, h1.chap + h2.sec { margin-top:0; }
+h3.sub { margin:4.5mm 0 2mm; padding-bottom:.7mm; border-bottom:.3mm solid var(--ink); font-size:10pt; line-height:1.25; font-weight:bold; }
+h3.sub::before { content:"\25B6"; margin-right:1.6mm; color:var(--spot); font-size:7pt; vertical-align:.3mm; }
+.narrow { max-width:150mm; }
+
+.note, .caution { position:relative; margin:5mm 0 3mm; padding:3.6mm 3.5mm 1.4mm; border:.4mm solid var(--ink); border-radius:2.6mm; }
+.caution { border:.7mm solid var(--spot); background-image:repeating-linear-gradient(135deg, rgba(232,87,26,.11) 0 .35mm, transparent .35mm 1.5mm); }
+.note .lab, .caution .lab { position:absolute; left:3mm; top:-2.5mm; padding:1.2mm 3mm .4mm; background:var(--ink); color:#fff; border-radius:3mm; font:bold 9pt/1 var(--cond); letter-spacing:.5mm; text-transform:uppercase; }
+.caution .lab { background:var(--spot); color:var(--ink); }
+.lab .jp { margin-left:2mm; font-size:6.5pt; }
+.note p:last-child, .caution p:last-child { margin-bottom:.6mm; }
+
+figure { margin:0 0 3mm; }
+figure img { border:.3mm solid var(--ink); border-radius:1.6mm; }
+figcaption { margin-top:1.4mm; font-size:8pt; line-height:1.4; }
+figcaption b { display:inline-block; margin-right:1.8mm; padding:.9mm 2mm .2mm; background:var(--ink); color:#fff; border-radius:1.2mm; font:bold 8pt/1 var(--cond); letter-spacing:.4mm; text-transform:uppercase; }
+.cols { display:grid; grid-template-columns:1fr 64mm; gap:7mm; align-items:start; }
+.cols.even { grid-template-columns:1fr 1fr; }
+
+table { width:100%; border-collapse:collapse; border-bottom:.6mm solid var(--ink); font-size:8.8pt; line-height:1.35; font-variant-numeric:tabular-nums; }
+th, td { padding:1.1mm 2mm; text-align:left; vertical-align:top; border-bottom:.2mm solid #9aa3a9; }
+th { padding:1.5mm 2mm .6mm; background:var(--ink); color:#fff; border:0; font:bold 9pt/1.1 var(--cond); letter-spacing:.45mm; text-transform:uppercase; }
+tr:nth-child(odd) td { background:var(--tint); }
+td:first-child { border-right:.2mm solid #9aa3a9; }
+table.spec td:first-child, table.two td:first-child { width:34%; font-weight:bold; }
+table.pre td:nth-child(1) { width:6%; text-align:center; font:bold 10pt/1.2 var(--cond); color:var(--spot); } table.pre td:nth-child(2) { width:17%; font-weight:bold; } table.pre td:nth-child(3) { width:21%; font-family:var(--mono); font-size:6.9pt; }
+table.pre { font-size:8.2pt; }
+
+/* covers */
+.cover { padding:11mm 17mm 12mm; background:var(--ink); color:#fff; display:flex; flex-direction:column;
+  background-image:linear-gradient(#232527 .2mm, transparent .2mm), linear-gradient(90deg, #232527 .2mm, transparent .2mm); background-size:10mm 10mm; background-position:7mm 7mm; }
+.cover .reg { position:absolute; width:7mm; height:7mm; background:linear-gradient(#fff,#fff) center/100% .2mm no-repeat, linear-gradient(#fff,#fff) center/.2mm 100% no-repeat; }
+.cover .reg::after { content:""; position:absolute; inset:1.7mm; border:.2mm solid #fff; border-radius:50%; }
+.cover .reg.a { left:4mm; top:4mm; } .cover .reg.b { right:4mm; top:4mm; } .cover .reg.c { left:4mm; bottom:4mm; } .cover .reg.d { right:4mm; bottom:4mm; }
+.cover .legend { display:flex; justify-content:space-between; gap:4mm; padding:0 0 1.4mm; border-bottom:.2mm solid #fff; font:6.8pt/1.2 var(--mono); letter-spacing:.35mm; text-transform:uppercase; }
+.cover .model { margin-top:13mm; font:bold 104pt/.8 var(--cond); letter-spacing:-.3mm; text-transform:uppercase; }
+.cover .model span { color:var(--spot); }
+.cover .kind { margin-top:1mm; display:flex; align-items:baseline; gap:5mm; font:bold 31pt/1 var(--cond); letter-spacing:.6mm; text-transform:uppercase; color:var(--spot); }
+.cover .kind .jp { font-size:12pt; color:#fff; letter-spacing:1.2mm; }
+.cover .line { margin-top:1.5mm; font:9pt/1.2 var(--mono); letter-spacing:1.3mm; }
+.cover .hero { margin:13mm -17mm 0; padding:0 17mm 36mm; background:linear-gradient(transparent 0 26%, var(--spot) 26% 100%); position:relative; }
+.cover .hero::after { content:""; position:absolute; left:0; right:0; bottom:0; height:22mm; background-image:radial-gradient(circle, var(--ink) .42mm, transparent .46mm); background-size:1.6mm 1.6mm; -webkit-mask-image:linear-gradient(transparent, #000); mask-image:linear-gradient(transparent, #000); }
+.cover .hero::before { content:""; position:absolute; left:0; right:0; top:calc(26% - 3mm); height:3mm; background-image:repeating-linear-gradient(90deg, var(--spot) 0 .5mm, transparent .5mm 1.5mm); }
+.cover .hero img { position:relative; z-index:1; width:100%; border:0; border-radius:2mm; box-shadow:0 3mm 9mm rgba(0,0,0,.65); }
+.cover .side { position:absolute; right:5.2mm; top:24mm; writing-mode:vertical-rl; font:7pt/1 var(--jp); letter-spacing:1.4mm; color:#aab1b6; }
+.cover .foots { margin-top:auto; padding-top:2mm; border-top:.2mm solid #fff; font-size:8pt; display:flex; justify-content:space-between; gap:8mm; }
+.back .big { margin-top:20mm; font:bold 150pt/.8 var(--cond); color:transparent; -webkit-text-stroke:.5mm var(--spot); letter-spacing:1mm; }
+.back .strip { margin:14mm -17mm 0; height:26mm; background:var(--spot); background-image:radial-gradient(circle, var(--ink) .42mm, transparent .46mm); background-size:1.6mm 1.6mm; }
+.back .plate { margin-top:22mm; padding:5mm 6mm 3mm; border:.5mm solid #fff; border-radius:3.5mm; position:relative; }
+.back .plate::before, .back .plate::after { content:""; position:absolute; top:3mm; width:2.4mm; height:2.4mm; border:.3mm solid #fff; border-radius:50%; }
+.back .plate::before { left:3mm; } .back .plate::after { right:3mm; }
+.back .plate h4 { margin:0 0 3mm; text-align:center; font:bold 15pt/1 var(--cond); letter-spacing:1.6mm; text-transform:uppercase; }
+.back .plate h4 .jp { margin-left:3mm; font-size:9pt; color:var(--spot); }
+.back dl { margin:0; display:grid; grid-template-columns:38mm 1fr; font:7.6pt/1.35 var(--mono); letter-spacing:.2mm; }
+.back dt, .back dd { margin:0; padding:1.5mm 0 1.2mm; border-top:.2mm solid #6b7379; }
+.back dt { color:var(--spot); text-transform:uppercase; letter-spacing:.5mm; }
+.back .foots .jp { margin-left:3mm; }
+.back .fine { margin-top:10mm; max-width:140mm; font-size:8pt; line-height:1.45; }
+
+/* contents */
+ol.toc { list-style:none; margin:0; padding:0; columns:2; column-gap:10mm; }
+ol.toc li { break-inside:avoid; display:flex; align-items:baseline; gap:2mm; margin:0 0 1.1mm; }
+ol.toc li.c { padding-top:2.5mm; break-after:avoid; font:bold 13pt/1.1 var(--cond); letter-spacing:.3mm; text-transform:uppercase; }
+ol.toc li.c .n { color:var(--spot); margin-right:1.5mm; font-size:15pt; }
+ol.toc li.c .jp { margin-left:2mm; font-size:6.8pt; color:var(--cool); }
+ol.toc li.c > span:last-child { min-width:5mm; padding:1mm 1.2mm .2mm; background:var(--ink); color:#fff; border-radius:1mm; text-align:center; font-size:10pt; }
+ol.toc li.s { padding-left:9mm; }
+ol.toc li.s > span:last-child { font-variant-numeric:tabular-nums; }
+ol.toc li i { flex:1; border-bottom:.3mm dotted var(--ink); transform:translateY(-1mm); }
+ol.toc a { text-decoration:none; }
+
+/* names and functions */
+.pf { width:calc(var(--w) * 0.2mm); max-width:100%; }
+.pf svg { width:100%; height:auto; border-radius:2mm; }
+.pf.full { width:100%; }
+.nf { display:grid; grid-template-columns:auto 1fr; gap:6mm; align-items:start; margin-bottom:2mm; }
+ol.items { list-style:none; margin:0; padding:0; font-size:9pt; line-height:1.36; }
+ol.items li { position:relative; padding-left:8mm; margin:0 0 1.8mm; break-inside:avoid; }
+ol.items li .n { position:absolute; left:0; top:.1mm; width:5.6mm; height:5.6mm; padding-top:.5mm; background:var(--spot); border:.35mm solid var(--ink); border-radius:50%; font:bold 10pt/4.6mm var(--cond); text-align:center; }
+ol.items li .nm { font-weight:bold; }
+.tag { display:inline-block; margin-left:1.5mm; padding:.75mm 1.7mm .1mm; border:.25mm solid var(--ink); border-radius:2mm; font:bold 7pt/1.1 var(--cond); letter-spacing:.4mm; text-transform:uppercase; white-space:nowrap; vertical-align:.25mm; }
+.tag.unit { background:var(--ink); color:#fff; } .tag.extra { color:var(--teal); border-color:var(--teal); } .tag.display { color:var(--cool); border-color:var(--cool); }
+p .tag { margin:0 .5mm; }
+ol.items li p { margin:0 0 .4mm; }
+ol.index { list-style:none; margin:2mm 0 0; padding:0; columns:3; column-gap:6mm; font-size:8.8pt; }
+ol.index li { display:flex; gap:2mm; break-inside:avoid; margin-bottom:.7mm; align-items:baseline; } ol.index li b { min-width:5mm; text-align:right; font:bold 10.5pt/1 var(--cond); color:var(--spot); }
+ol.steps { margin:0 0 2mm; padding-left:6mm; } ol.steps li { margin-bottom:1.6mm; } ol.steps li::marker { font:bold 11pt var(--cond); color:var(--spot); }
+ul.plain { margin:0 0 2mm; padding-left:0; list-style:none; } ul.plain li { position:relative; margin-bottom:1mm; padding-left:4.5mm; } ul.plain li::before { content:"\25CF"; position:absolute; left:0; top:.25mm; color:var(--spot); font-size:6pt; }
+.diagram svg { width:100%; height:auto; }
+.small { font-size:8pt; line-height:1.4; }
+
+@media screen and (max-width:820px) {
+  body { background:#fff; font-size:15px; }
+  .sheet { width:auto; height:auto; margin:0; padding:52px 14px 62px; box-shadow:none; border-bottom:6px solid #7d848a; }
+  .run { padding:2px 14px 0; height:30px; } .foot { left:14px; right:14px; bottom:14px; } .thumb, .run .jp { display:none; }
+  .cols, .cols.even, .nf { grid-template-columns:1fr; }
+  .pf { width:100%; max-width:calc(var(--w) * 1.1px); }
+  .cover { padding:26px 16px 24px; min-height:min(92vh, 780px); } .cover .model { font-size:92px; margin-top:28px; } .cover .kind { font-size:30px; flex-wrap:wrap; gap:8px; } .cover .kind .jp { font-size:13px; }
+  .cover .hero { margin:30px -16px 0; padding:0 16px 60px; } .back .strip { margin:24px -16px 0; } .cover .side { display:none; } .cover .legend { font-size:9px; flex-wrap:wrap; } .cover .foots { margin-top:26px; font-size:12px; }
+  .back .big { font-size:120px; margin-top:30px; } .back dl { grid-template-columns:110px 1fr; font-size:11px; } .back .fine { font-size:12px; }
+  h1.chap { font-size:27px; } h1.chap .no { font-size:60px; } h1.chap .jp { font-size:11px; } h2.sec { font-size:17px; } h3.sub { font-size:15px; }
+  table, table.pre { font-size:12.5px; } table.pre td:nth-child(3) { font-size:10.5px; } .tw { overflow-x:auto; } .tw table { min-width:560px; }
+  ol.toc { columns:1; } ol.toc li.c { font-size:17px; } ol.toc li.c .jp { display:none; }
+  ol.items { font-size:14px; line-height:1.4; }
+  ol.index { columns:2; font-size:13px; } figcaption, .small { font-size:12px; } .run, .foot { font-size:12px; } .tag { font-size:10px; }
+  ol.items li { padding-left:30px; } ol.items li .n { width:23px; height:23px; line-height:19px; font-size:14px; }
+}
+@media print {
+  @page { size:A4; margin:0; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body { background:#fff; }
+  .sheet { margin:0; box-shadow:none; height:296.8mm; break-after:page; }
+  .sheet:last-of-type { break-after:auto; }
+}
+</style>
+</head>
+<body>
+
+<section class="sheet cover bare" id="cover">
+  <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
+  <div class="side" aria-hidden="true">取扱説明書　リミッター・プラグイン</div>
+  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span class="f-formats"></span><span class="f-date"></span></div>
+  <div class="model">Justex <span>SJ-2</span></div>
+  <div class="kind">Owner's Manual <span class="jp" lang="ja">取扱説明書</span></div>
+  <div class="line">SJ-2 FIELD MEMORY LIMITER</div>
+  <figure class="hero"><img src="img/panel.jpg" alt="The Justex panel: an amber display, a LEVEL knob, and rows of small switches and knobs on a black plate."></figure>
+  <div class="foots"><span>Limiter plug-in for <span class="f-formats"></span> hosts.<br>Justex is made by Ben Minto and Samuel Justice.</span><span style="text-align:right"><span class="f-date"></span></span></div>
+</section>
+
+<section class="sheet" data-run="Contents">
+  <h1 class="chap plain"><span class="tt">Table of contents</span><span class="jp" lang="ja">目次</span></h1>
+  <ol class="toc" id="toc"></ol>
+  <h3 class="sub" style="margin-top:9mm">What Justex is</h3>
+  <div class="narrow">
+  <p>A plug-in that does to a loud sound what an old Fostex FR-2 field recorder does when you turn it up too far. We put a real one on the studio floor, measured it for a few days and built this from the recordings.</p>
+  <p>Inside it is a slow limiter in front of a hard clip. Hit it with something loud and the front of the sound gets through and is cut flat before the limiter can close. Recordists overload the real box on purpose for that punch. This one needs no batteries.</p>
+  </div>
+  <h3 class="sub">Marks used in this manual</h3>
+  <div class="narrow">
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>Something worth knowing before you rely on a control.</p></div>
+  <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>Something that can be loud, or can spoil a take, if you miss it.</p></div>
+  <p>In chapter 3 every control is marked <span class="tag unit">As the unit</span> when the real recorder has it and it behaves the same, or <span class="tag extra">Not on the unit</span> when it is ours.</p>
+  <p class="small">Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
+  </div>
+</section>
+
+<section class="sheet" data-run="1 Introduction">
+  <h1 class="chap" id="c1"><span class="no">1</span><span class="tt">Introduction</span><span class="jp" lang="ja">はじめに</span></h1>
+  <h2 class="sec" data-toc>The accident inside the FR-2</h2>
+  <div class="cols">
+    <div>
+      <p>The FR-2 was never meant to sound like this. Its limiter looks like one built for speech: it starts working less than 2 dB under full scale, reacts slowly, and lets go fast. For an interviewer who raises their voice, that is ideal. It stays out of the way and nobody notices it.</p>
+      <p>Point it at a gunshot and something else happens.</p>
+      <p>The crack arrives faster than the limiter can move. For the first few milliseconds there is nothing to stop it, so it runs straight into the converter and is cut flat. The loudest instant of the sound becomes a hard, square-shouldered block, pinned at full scale.</p>
+      <p>Then the limiter arrives, late. Over the next 40 milliseconds it pulls the body of the sound down and holds it just under the ceiling.</p>
+      <p>Then it lets go. The gain climbs back in a dead straight line, about <b id="f-rel"></b>, so the tail and the room rush up behind the shot almost before it has finished.</p>
+    </div>
+    <figure>
+      <img src="img/web_fr2_jbizzie_ccby2.jpg" alt="A Fostex FR-2 recorder held at waist height in a field, with a shotgun microphone in a furry windshield.">
+      <figcaption><b>Fig. 1-1</b>An FR-2 at work, 2007. Photo: j bizzie, <a href="https://commons.wikimedia.org/wiki/File:Field_recording,_2007-12-05_-_Shotgun_microphone_with_windshield,_Fostex_FR-2_Field_Memory_Recorder_(using_CF_card,_up_to_24bit@192kHz)_(photo_by_j_bizzie).jpg">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>. Unaltered.</figcaption>
+    </figure>
+  </div>
+  <div class="narrow">
+  <p>A clipped front, a held body and a tail that surges back in a tenth of a second: that is why it punches. The peak has been capped while everything after it has been lifted, so the shot sounds bigger and closer than it was.</p>
+  <p>Nobody designs a studio limiter this way. A studio limiter exists to stop the clip, and this one arrives too late to do it. But the two faults cover for each other. The clip is over too quickly to sound broken, and the limiter takes hold before it would.</p>
+  <p>Recordists found that out by pushing the unit harder than its makers intended, and they kept doing it. It is not a professional sound, and it has become a much-loved one for recording loud things.</p>
+  </div>
+  <figure class="narrow" style="margin-top:4mm" role="img" aria-label="Drawing of a loud hit going through the unit: a flat-topped block at the start, then the level pulled down, then a straight ramp back up.">
+    <svg viewBox="0 0 900 250" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="14">
+      <defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="#5a3c0c"/></pattern></defs>
+      <rect x="1" y="1" width="898" height="248" rx="14" fill="#1a1206" stroke="#111" stroke-width="2"/><rect x="12" y="10" width="876" height="230" rx="8" fill="url(#dots)"/>
+      <line x1="20" y1="50" x2="880" y2="50" stroke="#e8571a" stroke-width="2" stroke-dasharray="9 6"/><text x="700" y="41" fill="#ff7a3c">Converter full scale</text>
+      <line x1="20" y1="70" x2="880" y2="70" stroke="#f2a02a" stroke-width="1.2" stroke-dasharray="2 6"/><text x="700" y="98" fill="#f6c36b">Limiter threshold</text>
+      <path d="M20 210 L110 210 L122 50 L176 50 L200 78 L260 112 L330 124 L420 128 L470 128 L720 74 L880 74" fill="none" stroke="#ffb030" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M110 210 L122 50 L132 14 L150 8 L168 20 L176 50" fill="none" stroke="#ffb030" stroke-width="1.6" stroke-dasharray="4 4"/>
+      <g fill="#f6dcae"><text x="96" y="234">1 The hit lands</text><text x="186" y="30">2 Cut flat (dotted: what went in)</text><text x="290" y="160">3 Limiter catches up</text><text x="520" y="150">4 Straight-line release</text></g>
+    </svg>
+    <figcaption><b>Fig. 1-2</b>A loud hit through the unit. A drawing of the shape, not a measurement.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet" data-run="1 Introduction">
+  <h2 class="sec" data-toc>What we measured it doing</h2>
+  <div class="narrow"><table class="two" id="measured"></table></div>
+  <h2 class="sec" data-toc>What is the unit and what is ours</h2>
+  <div class="cols even">
+    <div><h3 class="sub" style="margin-top:0">Measured from the unit</h3><ul class="plain" id="sp-measured"></ul></div>
+    <div><h3 class="sub" style="margin-top:0">Not on the unit</h3><ul class="plain" id="sp-invented"></ul></div>
+  </div>
+</section>
+
+<section class="sheet" data-run="2 Getting started">
+  <h1 class="chap" id="c2"><span class="no">2</span><span class="tt">Getting started</span><span class="jp" lang="ja">ご使用の前に</span></h1>
+  <div class="narrow">
+  <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>Justex is built to be overdriven and it can be very loud. Turn your monitors down before you start, and leave MATCH on while you find your way around. With MATCH off and OUTPUT turned right up, the plug-in can send out far more than full scale, and whatever comes next will clip it.</p></div>
+  <h2 class="sec" data-toc>Before you start</h2>
+  <p>Justex comes as <span class="f-formats"></span>. There is no standalone app. Put it on a track or a clip in your host as you would any other plug-in. It takes mono or stereo.</p>
+  <p>It opens on the Absolute unit preset. That is the recorder as it leaves the box, with MIC in, LEVEL at 7 and the limiter on.</p>
+  <p>The window can be made larger or smaller by dragging its corner.</p>
+  <h2 class="sec" data-toc>First sounds</h2>
+  <ol class="steps" id="first"></ol>
+  <h2 class="sec" data-toc>Two habits worth having</h2>
+  <p>Rest the pointer on any control for a second and a half and it tells you what it does.</p>
+  <p>While you turn a control, the bottom line of the display shows its value.</p>
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>If nothing seems to happen, your sound is not loud enough to reach the limiter. Turn LEVEL or TRIM up, or switch LINE to MIC.</p></div>
+  </div>
+</section>
+
+<section class="sheet" data-run="3 Names and functions">
+  <h1 class="chap" id="c3"><span class="no">3</span><span class="tt">Names and functions</span><span class="jp" lang="ja">各部の名称と機能</span></h1>
+  <p class="narrow">The numbers on the picture are the numbers in the lists on the pages that follow. The left half is the display with LEVEL, OUTPUT, MIX and the preset keys under it. The right half is laid out as the top plate of the recorder is, with our additions among its switches.</p>
+  <figure style="margin-top:3mm"><div class="pf full" id="fig-all"></div><figcaption><b>Fig. 3-1</b>The panel.</figcaption></figure>
+  <ol class="index" id="index"></ol>
+</section>
+
+<section class="sheet" data-run="3 Names and functions">
+  <h2 class="sec" data-toc>Display and wordmark</h2>
+  <div class="nf" data-sec="display"></div>
+</section>
+
+<section class="sheet" data-run="3 Names and functions">
+  <h2 class="sec" data-toc>Level and output</h2>
+  <div class="nf" data-sec="level"></div>
+  <h2 class="sec" data-toc>Limiter</h2>
+  <div class="nf" data-sec="limiter"></div>
+  <h2 class="sec" data-toc>Ballistics</h2>
+  <div class="nf" data-sec="ballistics"></div>
+</section>
+
+<section class="sheet" data-run="3 Names and functions">
+  <h2 class="sec" data-toc>De-crackle</h2>
+  <div class="nf" data-sec="decrackle"></div>
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>De-crackle is ours. The recorder has nothing like it. It is there to clean up what a hard digital clip leaves behind, and it only acts beside a clipped sample. From 8 upward it costs some top end, so if the sound goes dull, turn AMOUNT back toward 8.</p></div>
+  <h2 class="sec" data-toc>Input and trim</h2>
+  <div class="nf" data-sec="input"></div>
+</section>
+
+<section class="sheet" data-run="3 Names and functions">
+  <h2 class="sec" data-toc>High-pass</h2>
+  <div class="nf" data-sec="hpf"></div>
+  <h2 class="sec" data-toc>Listen keys</h2>
+  <div class="nf" data-sec="listen"></div>
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>MATCH is close within half a second and goes on refining for the next twenty or so as it hears more. On sparse hits with quiet between them the result can still read louder. The squash brings the quiet parts up, and one gain cannot undo that.</p></div>
+  <div class="caution"><span class="lab">Caution<span class="jp" lang="ja">ご注意</span></span><p>With MATCH off the clipped sound leaves the plug-in at about -6 dBFS, as the CEILING print beside the keys says, and peaks can pass that. The room is there on purpose. Turning OUTPUT up takes it away.</p></div>
+  <h2 class="sec" data-toc>Preset keys</h2>
+  <div class="nf" data-sec="presets"></div>
+</section>
+
+<section class="sheet" data-run="4 Presets">
+  <h1 class="chap" id="c4"><span class="no">4</span><span class="tt">Presets</span><span class="jp" lang="ja">プリセット</span></h1>
+  <div class="narrow">
+  <h2 class="sec" data-toc>Choosing a preset</h2>
+  <p>The name on the bottom line of the display is the preset in use. A star after it means you have changed something. Rest the pointer on the name and it tells you what the preset is for.</p>
+  <p>Click the name for the list, or step through it with the two arrow keys under the display. Absolute unit comes first. The others follow in alphabetical order with your own among them. Low Battery!! and the three big ones come last, so stepping back from Absolute unit takes you to Bigganizer, then Brickanizer, then Sausaganizer.</p>
+  <p>Every built-in preset has MATCH on, so stepping through them compares the sound and not the loudness.</p>
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>Changing preset dips the output for half a second. A preset can change the drive by tens of dB, and the dip keeps the first moment from being very loud.</p></div>
+  <h2 class="sec" data-toc>The preset menu</h2>
+  <p>The third key under the display opens the menu.</p>
+  <div class="tw"><table class="two" id="menu"></table></div>
+  <h2 class="sec" data-toc>Saving your own</h2>
+  <p>Set the panel as you want it, open the menu and choose Save as a new preset. Give it a name. It joins the list in its alphabetical place.</p>
+  <p>Save, Rename and Delete work on your own presets only. The built-in ones cannot be overwritten. Change one and use Save as a new preset to keep your version beside it.</p>
+  <p>A deleted preset goes to your computer's bin, so it can be got back.</p>
+  </div>
+</section>
+
+<section class="sheet" data-run="4 Presets">
+  <h2 class="sec" data-toc>The built-in presets</h2>
+  <p class="narrow">In the order the plug-in lists them. "Set to" is what differs from Absolute unit. "What the plug-in says" is the line you see when you rest the pointer on the preset's name. "Feed it" is our suggestion.</p>
+  <div class="tw"><table class="pre" id="presettable"></table></div>
+</section>
+
+<section class="sheet" data-run="5 Signal flow">
+  <h1 class="chap" id="c5"><span class="no">5</span><span class="tt">Signal flow</span><span class="jp" lang="ja">信号の流れ</span></h1>
+  <h2 class="sec" data-toc>Block diagram</h2>
+  <figure class="diagram">
+    <svg viewBox="0 20 880 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="middle">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker>
+      <pattern id="scr" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.1" height="5" fill="#c9d0d4"/></pattern></defs>
+      <rect x="1" y="21" width="878" height="298" rx="14" fill="#f1f3f4" stroke="#111" stroke-width="1.2"/><rect x="1" y="21" width="878" height="298" rx="14" fill="url(#scr)" opacity=".45"/>
+      <g fill="none" stroke="#111" stroke-width="2" marker-end="url(#ah)">
+        <path d="M14 67 H68"/><path d="M188 67 H216"/><path d="M314 67 H342"/><path d="M440 67 H468"/><path d="M580 67 H608"/>
+        <path d="M720 67 H800 V178 H300 V253 H342"/>
+        <path d="M440 253 H468"/><path d="M580 253 H608"/><path d="M720 253 H866"/>
+        <path d="M40 67 V253 H68"/><path d="M188 253 H240 V300 H525 V282"/>
+        <path d="M665 94 V134 H129 V96" stroke="#e8571a" stroke-dasharray="6 4"/>
+      </g>
+      <g stroke="#111" stroke-width="2.6">
+        <g fill="#111"><rect x="70" y="40" width="118" height="54" rx="9"/><rect x="218" y="40" width="96" height="54" rx="9"/><rect x="344" y="40" width="96" height="54" rx="9"/><rect x="470" y="40" width="110" height="54" rx="9"/></g>
+        <g fill="#fff" stroke="#e8571a"><rect x="610" y="40" width="110" height="54" rx="9"/><rect x="344" y="226" width="96" height="54" rx="9"/><rect x="470" y="226" width="110" height="54" rx="9"/><rect x="610" y="226" width="110" height="54" rx="9"/></g>
+        <rect x="70" y="226" width="118" height="54" rx="9" fill="#fff" stroke-dasharray="5 3"/>
+      </g>
+      <g stroke="none">
+        <circle cx="40" cy="67" r="4.5" fill="#e8571a" stroke="#111" stroke-width="1.5"/><circle cx="14" cy="67" r="3.5" fill="#111"/><circle cx="866" cy="253" r="0"/>
+        <g fill="#111"><text x="30" y="52" font-weight="bold">IN</text><text x="850" y="240" font-weight="bold">OUT</text>
+        <text x="665" y="72" font-weight="bold">DE-CRACKLE</text>
+        <text x="397" y="151" font-size="10.5">x2: round a second time, without the high-pass</text>
+        <text x="392" y="258" font-weight="bold">MATCH</text>
+        <text x="525" y="248" font-weight="bold">MIX</text><text x="525" y="266" font-size="10.5">DELTA, BYPASS</text>
+        <text x="665" y="258" font-weight="bold">OUTPUT</text>
+        <text x="129" y="248" font-weight="bold">UNTOUCHED</text><text x="129" y="266" font-size="10.5">held in time</text></g>
+        <g fill="#fff"><text x="129" y="62" font-weight="bold">INPUT GAIN</text><text x="129" y="80" font-size="10.5">LEVEL, TRIM, MIC</text>
+        <text x="266" y="62" font-weight="bold">HPF</text><text x="266" y="80" font-size="10.5">100 Hz</text>
+        <text x="392" y="72" font-weight="bold">LIMITER</text>
+        <text x="525" y="62" font-weight="bold">CONVERTER</text><text x="525" y="80" font-weight="bold">CLIP</text></g>
+      </g>
+    </svg>
+    <figcaption><b>Fig. 5-1</b>The order things happen in.</figcaption>
+  </figure>
+  <div class="narrow">
+  <p>Input gain comes first. It is LEVEL, TRIM and the MIC switch added together for each channel. The 100 Hz high-pass follows, then the limiter, then the converter's hard clip. That much is the recorder. De-crackle comes after the clip.</p>
+  <p>On x2 the sound goes round again through the same gain, limiter, clip and de-crackle. The high-pass is not repeated.</p>
+  <p>MATCH sets the level of the limited sound. MIX then blends it with the untouched sound, which has been held back so the two stay in time. OUTPUT is last.</p>
+  <p>DELTA sends out the limited sound with the untouched sound taken away. BYPASS sends out the untouched sound alone, and OUTPUT does not act on it.</p>
+  <h2 class="sec" data-toc>Timing</h2>
+  <p id="latency"></p>
+  <h2 class="sec" data-toc>Level at the output</h2>
+  <p>With MATCH on, the output is set about as loud as the input, however hard the unit is driven.</p>
+  <p>With MATCH off, the converter's full scale leaves the plug-in at -6 dBFS. Past the clip the wave still overshoots a little, as it does from the recorder's own sockets, and the 6 dB of room keeps those peaks from being shaved off flat by whatever comes next.</p>
+  </div>
+</section>
+
+<section class="sheet" data-run="6 About Justex and updates">
+  <h1 class="chap" id="c6"><span class="no">6</span><span class="tt">About Justex and updates</span><span class="jp" lang="ja">バージョン情報</span></h1>
+  <div class="narrow">
+  <h2 class="sec" data-toc>The About card</h2>
+  <p>Open the preset menu and choose About Justex. A card comes up over the panel with the version you have and when it was built. It has a link to our website, a link for writing to us, a key that checks for a newer version there and then, and the licence.</p>
+  <p>Click Close, click outside the card or press Escape to put it away.</p>
+  <h2 class="sec" data-toc>The update notice</h2>
+  <p>Justex looks for a newer version once a day, in the background. If there is one, a notice comes up over the panel with the new version's number and the one you have.</p>
+  <div class="tw"><table class="two" id="update"></table></div>
+  <div class="note"><span class="lab">Note<span class="jp" lang="ja">メモ</span></span><p>If you are offline, or the check fails for any other reason, Justex says nothing and carries on. The check never touches the sound.</p></div>
+  <h2 class="sec" data-toc>The wordmark</h2>
+  <p>Click the Justex name at the top of the panel and our website opens in your browser.</p>
+  </div>
+</section>
+
+<section class="sheet" data-run="7 How Justex was made">
+  <h1 class="chap" id="c7"><span class="no">7</span><span class="tt">How Justex was made</span><span class="jp" lang="ja">開発ノート</span></h1>
+  <div class="cols">
+    <div>
+      <h3 class="sub" style="margin-top:0">A spare recorder</h3>
+      <p>We had a spare FR-2 lying around from our field recording expeditions. It is an old recorder with a habit. Turn it up too far and a gunshot or a door slam comes back hitting harder than it went in.</p>
+      <p>Recordists overload these on purpose. We like what it does too, and we wanted to know why it does it.</p>
+      <h3 class="sub">On the studio floor</h3>
+      <p>So it went on the studio floor in a nest of orange cables, and for a few days we played test noises through it and recorded what came back.</p>
+      <p>It is not glamorous work. You move one switch, press play and wait. Then you move the next one.</p>
+      <p>The pass that cracked it was one where we padded one channel right down. The limiter listens to whichever side is louder and turns both down together, so the quiet side showed us the limiter moving with no clipping in the way.</p>
+      <h3 class="sub">What it turned out to be</h3>
+      <p>The trick is a slow limiter in front of a hard clip. A loud hit gets through before the limiter can close, and the converter cuts it flat. Then the limiter catches up, and then it lets go in a straight line.</p>
+      <p>Then came the long part. We played the same sounds through the real box and through our copy, over and over, and kept changing the copy until the two were hard to tell apart on the things that matter.</p>
+      <p>The first side-by-side caught us out. The real one leans the flat tops of a clipped wave over on its way out, and ours left them square. Ours leans now.</p>
+      <p>The second took longer. Push the real box far past its limit and it starts to clip unevenly, one half of the wave giving way before the other. We found it by recording a ladder of rising tones with the limiter on and then off, and it was there both times, so it comes from the input and not the limiter. Ours does it now too.</p>
+      <p>Where the copy still differs, chapter 8 says so.</p>
+    </div>
+    <div>
+      <figure><img src="img/sam_unit_top_web.jpg" alt="The top of the real FR-2 seen from straight above: a speaker grille on the left, and on the right a plate of small switches, a sample-rate knob and two TRIM knobs. Orange cables and two yellow in-line pads are plugged into its side."><figcaption><b>Fig. 7-1</b>The real one, from above, wired up for measuring. The yellow barrels are the in-line pads. Our panel keeps the right-hand half of this and drops what a plug-in has no use for.</figcaption></figure>
+      <figure><img src="img/unit_trim.jpg" alt="Close-up of the real unit's LINE/MIC switches, TRIM knobs and HPF switches."><figcaption><b>Fig. 7-2</b>The real switches and TRIM caps. We modelled our knobs on these.</figcaption></figure>
+      <figure><img src="img/unit_level.jpg" alt="Close-up of the real unit's concentric LEVEL knob, numbered 0 to 10."><figcaption><b>Fig. 7-3</b>The LEVEL knob. The outer ring is the left channel and the inner one the right.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" data-run="7 How Justex was made">
+  <div class="cols">
+    <div>
+      <h3 class="sub" style="margin-top:0">The crackle</h3>
+      <p>Drive a hard clip far enough and it crackles. There is an old sound-design trick for that, credited to Dave Farmer, who called it bigganizing. You clip a sound much harder than is sensible and then take the crackle out. What is left sounds huge and not broken.</p>
+      <p>The real unit has nothing like this. We tried the tools that already exist, then wrote one that only has this job, cleaning up what a hard digital clip leaves behind. It knows which samples the converter flattened and repairs the spikes right beside them. A sound that never clips goes through untouched.</p>
+      <p>The Bigganizer preset is named after the trick. Brickanizer is the same thing done twice, and Sausaganizer is Brickanizer with the crackle remover turned all the way up.</p>
+      <h3 class="sub">Flat batteries</h3>
+      <p>Then we ran the batteries flat on purpose to see what it would do as it died.</p>
+      <p>Nothing dramatic. It held steady, flashed its warning for about seven minutes and switched off.</p>
+      <p>So the Low Battery!! preset is our invention. It is the dying recorder we were hoping to find, with a ceiling that gives way, a sag on every loud hit and a limiter that has stopped trying.</p>
+    </div>
+    <figure><img src="img/sam_unit_front_lowbattery_web.jpg" alt="The front of an FR-2 on a wooden table, its orange display reading Low Battery with two exclamation marks."><figcaption><b>Fig. 7-4</b>The warning itself. The preset borrows the wording and both exclamation marks.</figcaption></figure>
+  </div>
+</section>
+
+<section class="sheet" data-run="8 Specifications">
+  <h1 class="chap" id="c8"><span class="no">8</span><span class="tt">Specifications</span><span class="jp" lang="ja">仕様</span></h1>
+  <div class="narrow">
+  <div class="tw"><table class="spec" id="spec"></table></div>
+  <h2 class="sec" data-toc>Things to know</h2>
+  <ul class="plain" id="sp-know"></ul>
+  <h2 class="sec" data-toc>Known limits</h2>
+  <ul class="plain" id="sp-limits"></ul>
+  <p class="small" style="margin-top:8mm;padding-top:2mm;border-top:.3mm solid #000">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
+  <p class="small">Facts in this manual were read from the plug-in on <span class="f-date"></span>.</p>
+  </div>
+</section>
+
+<section class="sheet cover back bare" id="back">
+  <i class="reg a"></i><i class="reg b"></i><i class="reg c"></i><i class="reg d"></i>
+  <div class="legend" aria-hidden="true"><span>Model SJ-2</span><span class="f-formats"></span><span class="f-date"></span></div>
+  <div class="big" aria-hidden="true">SJ-2</div>
+  <div class="strip" aria-hidden="true"></div>
+  <div class="plate"><h4>Justex SJ-2<span class="jp" lang="ja">仕様</span></h4><dl id="plate"></dl></div>
+  <p class="fine">Justex is made by Ben Minto and Samuel Justice. Fostex and FR-2 are names of their owner, used here to say which unit was measured; this plug-in is not made or endorsed by them.</p>
+  <div class="foots"><span>Justex Owner's Manual <span class="jp" lang="ja">取扱説明書</span></span><span class="f-date"></span></div>
+</section>
+
+<script>
+/* ==================================================================================================
+   FACTS. Everything below was read from the code on the date given. When the plug-in changes, change
+   it here and nowhere else.
+     presets   <- justex/Source/PluginProcessor.cpp: factory[], presetAbout(), orderedPresets()
+     controls  <- justex/Source/PluginEditor.cpp (tooltips, menu), PluginProcessor.cpp (ranges)
+     callouts  <- justex/Resources/Panel/manifest.json (panel units, 1040 x 640)
+     figures   <- justex/Source/fr2/Fr2Limiter.h and Fr2Fit.inc
+     battery   <- the making-of text says "about seven minutes"; measured 17 Dec 2026, not written up in the repository yet
+   ================================================================================================== */
+const FACTS = {
+  readOn: "18 Dec 2026",
+  formats: "VST3, AU and AAX",
+  panel: { w: 1040, h: 640 },
+  figures: {
+    threshold: "1.7 dB", ratio: "5.6:1 (0.82 dB taken off for every dB over)", maxReduction: "about 14 dB",
+    release: "138 dB a second", attack: "fast for the first 10 ms, then a slower tail of about 30 ms",
+    detector: "whichever channel is louder, both halves of the wave", hpf: "100 Hz",
+    ceiling: "-6 dBFS", latencySamples: 2176, latencyMs48k: 45, levelMarks: "4, 7 and 10 are -8.8, 0 and +9.9 dB",
+    micGain: "19 dB"
+  },
+  /* crop: the part of the panel picture a section shows, [x, y, w, h] in panel units */
+  sections: {
+    display:    { crop: [26, 52, 400, 366] },
+    level:      { crop: [26, 418, 400, 194] },
+    limiter:    { crop: [438, 84, 270, 96] },
+    ballistics: { crop: [438, 176, 270, 166] },
+    decrackle:  { crop: [438, 340, 270, 164] },
+    input:      { crop: [728, 58, 284, 276] },
+    hpf:        { crop: [728, 340, 284, 90] },
+    listen:     { crop: [438, 498, 330, 106] },
+    presets:    { crop: [196, 428, 216, 84] }
+  },
+  /* at: where the number sits, in panel units.  to: where its leader lines end (none: the number sits on the control).  kind: unit | extra | display */
+  controls: [
+    { sec:"display", name:"Limiter and link", kind:"display", at:[42,162], to:[[90,166]], does:"Says whether the limiter is on and whether the channels are linked or split.", range:"LIM ON / LIMOFF, LINKED / SPLIT", tip:"A quick check that a preset has not turned the limiter off under you." },
+    { sec:"display", name:"Gain reduction", kind:"display", at:[300,122], to:[[290,150]], does:"How many dB the limiter is taking off right now.", range:"0 to about 14 dB", tip:"If it sits near 14 the limiter has run out and the converter is doing the rest." },
+    { sec:"display", name:"Reduction trace", kind:"display", at:[42,228], to:[[90,228]], does:"The reduction over the last four seconds, hanging from the top and using the full height of its window, which is 15 dB deep. The dotted lines are 5 and 10. The caption inverts wherever the trace runs behind it, so it always reads.", range:"4 seconds, 0 to 15 dB", tip:"Watch the shape after a hit. It drops fast and climbs back in a straight ramp, and that ramp is the sound." },
+    { sec:"display", name:"Output meters", kind:"display", at:[42,298], to:[[90,298]], does:"Output level of each channel with a peak mark. T on the scale is the limiter's threshold and inverts when the signal reaches it. OL lights when the converter clips.", range:"infinity to 0 dBFS, then OL", tip:"T flashing with no OL is the limiter working alone. OL is the converter joining in." },
+    { sec:"display", name:"Peak tags and MAX", kind:"display", at:[42,350], to:[[92,350]], does:"PEAK L and PEAK R show the converter clipping on each channel. MAX is the deepest reduction lately.", range:"", tip:"The tags hold for under half a second. The lights above LINE / MIC hold twice as long." },
+    { sec:"display", name:"Preset line", kind:"display", at:[42,392], to:[[90,386]], does:"The preset in use. A star after the name means you have changed something. While you turn a control this line shows that control's value. Click it for the list of presets.", range:"", tip:"Rest the pointer on the name and it tells you what that preset is for. On Low Battery!! this line flashes and the whole display dims." },
+    { sec:"display", name:"Justex wordmark", kind:"extra", at:[204,66], to:[[176,80]], does:"Click the name and our website opens in your browser.", range:"", tip:"" },
+    { sec:"level", name:"LEVEL", kind:"unit", at:[50,446], to:[[88,478]], does:"How hard both channels are driven into the limiter. 7 is unity.", range:"0 to 10. 4, 7 and 10 are -8.8, 0 and +9.9 dB as measured", tip:"Hold Shift and drag to set the right channel on its own, as the unit's inner knob does. Shift and double-click puts it back." },
+    { sec:"level", name:"OUTPUT", kind:"extra", at:[296,590], to:[[266,562]], does:"Level after everything. It does not change the sound of the limiter.", range:"-24 to +24 dB", tip:"With MATCH off the converter's full scale leaves at -6 dBFS. +6 here brings it to the top." },
+    { sec:"level", name:"MIX", kind:"extra", at:[402,590], to:[[372,562]], does:"How much of the limited sound against the untouched sound.", range:"0 to 100 %", tip:"Crush it completely, then bring MIX back to half so the crushed sound sits under the clean one." },
+    { sec:"limiter", name:"Limiter light", kind:"unit", at:[462,121], to:[[504,119.5]], does:"The light above the LIMITER switch. Lit while the limiter is working.", range:"", tip:"It goes out at once when you switch the limiter off." },
+    { sec:"limiter", name:"LIMITER", kind:"unit", at:[462,152], to:[[492,140]], does:"On, as the unit's switch. Off leaves only the converter, which clips at full scale.", range:"ON / OFF", tip:"Off is the sound of the Converter only and Bigganizer presets, which is just the hard clip." },
+    { sec:"limiter", name:"LINK", kind:"extra", at:[690,150], to:[[664,140]], does:"L+R is as the unit, where the louder channel pulls both down. SPLIT gives each channel its own limiter.", range:"L+R / SPLIT", tip:"SPLIT helps on dual-mono material where one side should not duck the other." },
+    { sec:"ballistics", name:"ATTACK", kind:"extra", at:[462,214], to:[[488,238]], does:"How quickly the limiter closes. The centre is the unit.", range:"5 ms fully left, 20 ms at the centre, 80 ms fully right", tip:"Slower lets more of the front of each hit through to the clip." },
+    { sec:"ballistics", name:"RELEASE", kind:"extra", at:[692,214], to:[[666,238]], does:"How quickly the limiter lets go. The centre is the unit.", range:"40 ms fully left, 150 ms at the centre, 600 ms fully right", tip:"Faster is nastier and pumps more. Slower calms the swell after a hit." },
+    { sec:"decrackle", name:"DE-CRACKLE", kind:"extra", at:[462,372], to:[[492,382]], does:"Finds the spikes hard clipping leaves and redraws just those samples. Everything else passes untouched. Nothing is filtered.", range:"ON / OFF", tip:"On a sound that never clips it does nothing at all." },
+    { sec:"decrackle", name:"x1 / x2", kind:"extra", at:[462,436], to:[[492,445]], does:"On x2 the sound goes through the whole unit twice in a row: drive, clean, drive, clean.", range:"x1 / x2", tip:"Two units in series. Brickanizer and Sausaganizer are built on it." },
+    { sec:"decrackle", name:"AMOUNT", kind:"extra", at:[694,378], to:[[668,402]], does:"How much de-crackle does. At 0 it is gentle and only the worst spikes go. Up to 4 it takes smaller and smaller ones. From 4 to 8 the lone clicks go too. From 8 to 10 it fills the short notches that clipping twice leaves in the flat tops, which is smoother and darker.", range:"0 to 10", tip:"Turn it up until the fizz and the clicks have gone, then stop." },
+    { sec:"input", name:"Peak lights", kind:"unit", at:[856,121], to:[[803,119.5],[908,119.5]], does:"The lights above LINE / MIC. Each one is its channel clipping.", range:"", tip:"They hold for most of a second so a single clipped hit is seen." },
+    { sec:"input", name:"LINE / MIC", kind:"unit", at:[856,150], to:[[819,140],[893,140]], does:"One switch for each channel. LINE takes the sound at the level it arrives. MIC adds 19 dB first, as the unit's mic input does to a line fed into it. That is where it starts to fight.", range:"LINE / MIC", tip:"On the real unit LINE is 30 dB under MIC. In a plug-in that would never reach the limiter, so LINE here is plain." },
+    { sec:"input", name:"TRIM", kind:"unit", at:[856,261], to:[[829,261],[882,261]], does:"Input gain for each channel, with the unit's own travel. 0 dB at the centre.", range:"-8 to +26 dB. On MIC add its 19 dB, which makes +11 to +45", tip:"Both pairs are printed under each knob, as on the unit. The boxed figures are the MIC ones." },
+    { sec:"hpf", name:"HPF (100Hz)", kind:"unit", at:[856,385], to:[[819,385],[893,385]], does:"The unit's 100 Hz high-pass for each channel, before the limiter.", range:"ON / OFF", tip:"Switch it on for wind and rumble. Low end you cannot hear will drive the limiter otherwise." },
+    { sec:"listen", name:"A / B", kind:"extra", at:[501,550], to:[], does:"Two sets of settings. Press to go to the other one. The light is on for B.", range:"", tip:"Set up two drives and flip between them with MATCH on to compare by sound alone." },
+    { sec:"listen", name:"DELTA", kind:"extra", at:[576,550], to:[], does:"Hear only what the plug-in changed.", range:"", tip:"The quickest way to hear what the clip is adding, or what de-crackle is taking away." },
+    { sec:"listen", name:"MATCH", kind:"extra", at:[651,550], to:[], does:"Sets the output about as loud as the input by listening to both, so settings compare fairly however hard it is driven. The key blinks while it is on.", range:"", tip:"Leave it on while you choose a sound. Turn it off when you want the level the drive really gives." },
+    { sec:"listen", name:"BYPASS", kind:"extra", at:[726,550], to:[], does:"The sound untouched, still in time.", range:"", tip:"Use this one when comparing. The host's own bypass can jump in time." },
+    { sec:"presets", name:"Previous", kind:"extra", at:[239,468], to:[], does:"The preset before this one in the list.", range:"", tip:"From Absolute unit it goes to the three big ones." },
+    { sec:"presets", name:"Next", kind:"extra", at:[301,468], to:[], does:"The preset after this one in the list.", range:"", tip:"" },
+    { sec:"presets", name:"Preset menu", kind:"extra", at:[363,468], to:[], does:"Load any preset, or save, rename and delete your own. About Justex is here too.", range:"", tip:"Chapter 4 goes through the menu line by line." }
+  ],
+  /* in the order the plug-in lists them.  set: what differs from Absolute unit.  says: the plug-in's own line for it.  feed: our suggestion */
+  presets: [
+    { name:"Absolute unit", set:["MIC","LEVEL 7"], says:"The unit as it leaves the box: MIC in, LEVEL at 7, limiter on. The place to start.", feed:"Anything." },
+    { name:"Converter only", set:["LINE","LEVEL 8.5","LIMITER off"], says:"Limiter off: nothing but the converter's hard clip.", feed:"Anything, to hear what the clip does on its own." },
+    { name:"Door slam", set:["LINE","LEVEL 10","TRIM +6.2 dB"], says:"Past the limiter's range and into the converter's hard clip.", feed:"Door slams, impacts, explosions that should break up a little." },
+    { name:"Door slam smooth", set:["LINE","LEVEL 10","TRIM +6.2 dB","DE-CRACKLE 3"], says:"Door slam, with de-crackle rounding the corners of the clip.", feed:"The same sounds as Door slam. Flip between the two." },
+    { name:"Engine hot", set:["LINE","LEVEL 9.5"], says:"Held near the limiter's full depth. For loud sound that goes on.", feed:"Engines, exhausts, a crowd." },
+    { name:"Gun punch", set:["LINE","LEVEL 9"], says:"The front of each hit gets through before the limiter closes. For shots and impacts.", feed:"Gunshots, snare hits, a hammer on steel." },
+    { name:"Half and half", set:["LINE","LEVEL 10","MIX 50 %"], says:"The crushed sound mixed half and half with the clean one.", feed:"Drums, Foley hits, anything that should keep its own front." },
+    { name:"Limiter rides", set:["LINE","LEVEL 8"], says:"LINE in and a few dB into the limiter. It works gently and nothing clips.", feed:"Dialogue, ambiences with the odd peak, anything you want held but not hurt." },
+    { name:"Quick grab", set:["LINE","LEVEL 9","ATTACK 10 ms","RELEASE 75 ms"], says:"A faster attack and release: the limiter grabs sooner and lets go sooner.", feed:"Busy material where the swell after each hit gets in the way." },
+    { name:"Slow hands", set:["LINE","LEVEL 9","ATTACK 40 ms"], says:"A slower attack: more of the front of each hit gets through.", feed:"Drums and impacts that feel too tamed on Gun punch." },
+    { name:"Trim wide open", set:["MIC","LEVEL 7","TRIM +26 dB"], says:"MIC with TRIM full up: a line signal fed into the mic input.", feed:"Quiet sources you want destroyed. Loud ones turn into a square wave." },
+    { name:"Two limiters", set:["LINE","LEVEL 9","LINK split"], says:"Each channel limited on its own. The unit itself cannot do this.", feed:"Dual-mono files, or stereo where one side is much louder." },
+    { name:"Wind cut hot", set:["LINE","LEVEL 9","HPF on"], says:"Driven hard with the low cut in, so rumble does not work the limiter.", feed:"Exterior recordings, anything with wind or handling noise under it." },
+    { name:"Low Battery!!", set:["MIC","LEVEL 7","a dying battery"], says:"The unit on a dying battery, as we imagine it: sagging and unsteady.", feed:"Loud hits with tails. The sag shows on the hit and the bloom back shows after it." },
+    { name:"Sausaganizer", set:["MIC","LEVEL 10","TRIM +6.2 dB","x2","DE-CRACKLE 10"], says:"Brickanizer with de-crackle at full: smoother and rounder.", feed:"The same again, when Brickanizer still clicks." },
+    { name:"Brickanizer", set:["MIC","LEVEL 10","TRIM +6.2 dB","x2","DE-CRACKLE 8"], says:"Through the unit twice at full drive, with de-crackle taking out the digital clicks. A brick.", feed:"Whatever survived Bigganizer." },
+    { name:"Bigganizer", set:["MIC","LEVEL 7","LIMITER off","DE-CRACKLE 3.5"], says:"MIC gain straight into the converter with the limiter off, then de-crackle. Big, not broken.", feed:"Explosions, gunshots, thunder." }
+  ],
+  menu: [
+    ["Load", "The whole list, with the preset in use ticked."],
+    ["Save", "Saves your changes to the preset in use. For your own presets."],
+    ["Save as a new preset", "Asks for a name and keeps the panel as it stands under that name."],
+    ["Rename", "Gives one of your own presets a new name."],
+    ["Delete", "Sends one of your own presets to the bin."],
+    ["Put it back as saved", "Undoes everything you have changed since the preset was loaded."],
+    ["Show the preset folder", "Opens the folder your own presets are kept in."],
+    ["About Justex", "Opens the About card. See chapter 6."]
+  ],
+  update: [
+    ["Download", "Opens the download page in your browser and closes the notice. Return does the same."],
+    ["Later", "Closes the notice. Escape, or a click outside it, does the same."],
+    ["Skip this version", "Closes the notice and does not offer that version again."]
+  ],
+  first: [
+    ["Absolute unit", "Play something loud and watch the trace. Push LEVEL from 7 to 9 and listen to the front of each hit."],
+    ["Gun punch, then Slow hands", "The same drive with a slower attack. More of the hit gets through before the limiter closes."],
+    ["Door slam, then Door slam smooth", "The same clip with and without de-crackle. Press DELTA on the second to hear only what was taken out."],
+    ["Bigganizer, then Brickanizer, then Sausaganizer", "One pass, then two, then two with de-crackle all the way up. The names are fair."],
+    ["Low Battery!!", "The only one that is pure invention. Watch the display."]
+  ],
+  small: {
+    measured: [
+      "The order things happen in. Input gain first, then the 100 Hz high-pass, the limiter, and the converter's clip last.",
+      "Threshold, ratio and the limit of about 14 dB of reduction.",
+      "The straight-line release and the two-part attack.",
+      "That the limiter listens to the louder channel and turns both down together.",
+      "The converter's hard clip, the lean the unit's output puts on its flat tops, and the uneven clip of its input when driven far too hard.",
+      "What LEVEL, TRIM and the MIC input are worth in dB."
+    ],
+    invented: [
+      "DE-CRACKLE and AMOUNT.", "x1 / x2.", "LINK split, and turning ATTACK and RELEASE away from the centre.",
+      "MATCH, DELTA, MIX, OUTPUT, A / B.", "Low Battery!!: the real unit holds steady and then switches off."
+    ],
+    know: [
+      "With MATCH off, the clipped sound leaves the plug-in at about -6 dBFS and peaks can pass that. The room is there on purpose.",
+      "With MATCH off and OUTPUT turned right up, the plug-in can send out far more than full scale. Whatever comes next will clip it.",
+      "The host's own bypass can jump in time. The BYPASS key on the panel does not."
+    ],
+    limits: [
+      "De-crackle does much less on pure noise and tone bursts than on real sounds."
+    ]
+  }
+};
+
+/* ---------- page code: nothing below holds a fact ---------- */
+const $ = id => document.getElementById(id), F = FACTS.figures, P = FACTS.panel;
+const rows = (id, list, head) => { $(id).innerHTML = (head ? "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" : "") + list.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join(""); };
+document.querySelectorAll(".f-date").forEach(e => e.textContent = FACTS.readOn);
+document.querySelectorAll(".f-formats").forEach(e => e.textContent = FACTS.formats);
+$("f-rel").textContent = F.release;
+rows("measured", [
+  ["Does nothing until", F.threshold + " under full scale"], ["Then", F.ratio], ["Runs out at", F.maxReduction + " of reduction; past that the converter clips"],
+  ["Closes", F.attack], ["Lets go", "a straight line, about " + F.release], ["Listens to", F.detector], ["LEVEL", F.levelMarks]
+], ["What", "The unit"]);
+for (const k of ["measured", "invented", "know", "limits"]) $("sp-" + k).innerHTML = FACTS.small[k].map(t => `<li>${t}</li>`).join("");
+$("first").innerHTML = FACTS.first.map(f => `<li><b>${f[0]}.</b> ${f[1]}</li>`).join("");
+rows("menu", FACTS.menu, ["Menu line", "What it does"]);
+rows("update", FACTS.update, ["Key", "What it does"]);
+rows("presettable", FACTS.presets.map((p, i) => [i + 1, p.name, p.set.join(", "), p.says, p.feed]), ["No.", "Preset", "Set to", "What the plug-in says", "Feed it"]);
+$("latency").textContent = `Justex delays the sound by ${F.latencySamples} samples on every setting, which is about ${F.latencyMs48k} ms at 48 kHz. Your host lines that up for you, so it only matters if you play through it live. Nothing jumps in time when you throw a switch.`;
+const SPEC = [
+  ["Type", "Limiter and clipper plug-in, mono or stereo"], ["Formats", FACTS.formats + ". No standalone app"],
+  ["Limiter threshold", F.threshold + " under full scale"], ["Ratio", F.ratio], ["Greatest reduction", F.maxReduction],
+  ["Attack", F.attack + ". ATTACK: 5 to 80 ms, 20 ms at the centre"], ["Release", "a straight line, about " + F.release + ". RELEASE: 40 to 600 ms, 150 ms at the centre"],
+  ["Limiter listens to", F.detector + ". SPLIT gives each channel its own"],
+  ["LEVEL", "0 to 10. " + F.levelMarks], ["TRIM", "-8 to +26 dB, 0 dB at the centre"], ["MIC", "adds " + F.micGain], ["HPF", F.hpf + ", before the limiter"],
+  ["DE-CRACKLE AMOUNT", "0 to 10"], ["OUTPUT", "-24 to +24 dB"], ["MIX", "0 to 100 %"], ["Output with MATCH off", "converter full scale leaves at " + F.ceiling],
+  ["Delay", `${F.latencySamples} samples on every setting (about ${F.latencyMs48k} ms at 48 kHz)`],
+  ["Presets", FACTS.presets.length + " built in, and your own"]
+];
+rows("spec", SPEC, ["Item", "Value"]);
+$("plate").innerHTML = [["Model", "SJ-2 Field Memory Limiter"]].concat(SPEC.filter(r => ["Type", "Formats", "Delay", "Presets"].includes(r[0])), [["Batteries", "Not required"]]).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
+
+/* panel pictures with numbered callouts: the picture and the numbers are one drawing, so the numbers stay sharp at any size */
+const KIND = { unit: "As the unit", extra: "Not on the unit", display: "Display" };
+function panelFig(crop, list) {
+  const [x, y, w, h] = crop;
+  let s = `<svg viewBox="${x} ${y} ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The panel with numbered parts"><image href="img/panel.jpg" x="0" y="0" width="${P.w}" height="${P.h}"/>`;
+  for (const c of list) for (const t of c.to) s += `<line x1="${c.at[0]}" y1="${c.at[1]}" x2="${t[0]}" y2="${t[1]}" stroke="#000" stroke-width="3.4"/><line x1="${c.at[0]}" y1="${c.at[1]}" x2="${t[0]}" y2="${t[1]}" stroke="#fff" stroke-width="1.6"/><circle cx="${t[0]}" cy="${t[1]}" r="3.2" fill="#e8571a" stroke="#fff" stroke-width="1.2"/>`;
+  for (const c of list) s += `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="12" fill="#fff"/><circle cx="${c.at[0]}" cy="${c.at[1]}" r="10.4" fill="#e8571a" stroke="#111" stroke-width="1.4"/><text x="${c.at[0]}" y="${c.at[1] + 4.6}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="${c.n > 9 ? 12 : 13.5}" fill="#111">${c.n}</text>`;
+  return s + "</svg>";
+}
+FACTS.controls.forEach((c, i) => c.n = i + 1);
+$("fig-all").innerHTML = panelFig([0, 0, P.w, P.h], FACTS.controls);
+$("index").innerHTML = FACTS.controls.map(c => `<li><b>${c.n}</b><span>${c.name}</span></li>`).join("");
+document.querySelectorAll("[data-sec]").forEach(box => {
+  const key = box.dataset.sec, list = FACTS.controls.filter(c => c.sec === key), sec = FACTS.sections[key];
+  box.innerHTML = `<div class="pf" style="--w:${sec.crop[2]}">${panelFig(sec.crop, list)}</div><ol class="items">` + list.map(c =>
+    `<li><span class="n">${c.n}</span><p><span class="nm">${c.name}</span><span class="tag ${c.kind}">${KIND[c.kind]}</span></p><p>${c.does}</p>${c.range || c.tip ? `<p>${c.range ? `Range: ${c.range}. ` : ""}${c.tip}</p>` : ""}</li>`).join("") + "</ol>";
+});
+
+/* running heads, footers, page numbers and the table of contents */
+const sheets = [...document.querySelectorAll(".sheet")], toc = [];
+sheets.forEach((s, i) => {
+  const page = i + 1;
+  if (!s.matches(".bare")) {
+    const ch = parseInt(s.dataset.run);
+    s.insertAdjacentHTML("afterbegin", `<div class="run"><span>Justex SJ-2</span><span>${s.dataset.run || ""}</span></div>` + (ch ? `<div class="thumb" style="--i:${ch - 1}" aria-hidden="true">${ch}</div>` : ""));
+    s.insertAdjacentHTML("beforeend", `<div class="foot"><span>Justex Owner's Manual<span class="jp" lang="ja" aria-hidden="true">取扱説明書</span></span><span class="pn">${page}</span></div>`);
+  }
+  s.querySelectorAll("h2.sec").forEach(h => { h.innerHTML = `<span class="tab">${h.innerHTML}</span>`; });
+  s.querySelectorAll("h1.chap:not(.plain), h2.sec[data-toc]").forEach((h, j) => {
+    if (!h.id) h.id = "s" + page + "-" + j;
+    const chap = h.matches("h1");
+    toc.push(`<li class="${chap ? "c" : "s"}"><a href="#${h.id}">${chap ? `<span class="n">${h.querySelector(".no").textContent}</span>` + h.querySelector(".tt").textContent + `<span class="jp" lang="ja">${h.querySelector(".jp").textContent}</span>` : h.textContent}</a><i></i><span>${page}</span></li>`);
+  });
+});
+$("toc").innerHTML = toc.join("");
+if (location.search.includes("check")) document.body.insertAdjacentHTML("beforeend", `<pre id="ovf">${sheets.map((s, i) => { const c = [...s.children].filter(e => !e.matches(".run,.foot,.thumb,.reg,.side")); const b = Math.max(...c.map(e => e.getBoundingClientRect().bottom)) - s.getBoundingClientRect().top; const f = s.querySelector(".foot"); const lim = f ? f.getBoundingClientRect().top - s.getBoundingClientRect().top : s.clientHeight; return `p${i + 1} used ${Math.round(b)} of ${Math.round(lim)}${b > lim - 8 ? " OVER" : ""}`; }).join("\n")}</pre>`);
+</script>
+</body>
+</html>

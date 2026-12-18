@@ -12,6 +12,7 @@ on:
       - README.md
       - '*/README.md'
       - 'toys/*/README.md'
+      - '*/manual/**'
       - bundle/plugins.txt
       - .github/pages/**
       - .github/workflows/pages.yml

@@ -10,6 +10,7 @@ pitchflattener|pitchflattener-v|Pitch Flattener|SammyJs Pitch Flattener|
 reversinator|reversinator-v|Reversinator|SammyJs Reversinator|
 roarschach|roarschach-v|Roarschach|Roarschach|
 tonalrecall|tonalrecall-v|Tonal Recall|SammyJs Tonal Recall|
+justex|justex-v|Justex|Justex|
 #
 # Test builds: plug-ins whose releases so far are pre-releases. sign-aax (bundle/sign-aax.sh and
 # sign-aax-windows.ps1) reads these lines, the same fields after "#test ", so their AAX can be signed;

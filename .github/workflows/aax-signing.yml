@@ -25,6 +25,7 @@ on:
       - Build and Release Reversinator
       - Build and Release Roarschach
       - Build and Release Tonal Recall
+      - Build and Release Justex
       - Build and Release DOOM EQ
     types: [completed]
   workflow_dispatch:

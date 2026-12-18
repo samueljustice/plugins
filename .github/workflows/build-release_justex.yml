@@ -1,0 +1,501 @@
+name: Build and Release Justex
+
+# Push a tag like justex-v1.2.0 to build, test, sign, notarise and publish a release.
+# The version lives in justex/CMakeLists.txt (JUSTEX_VERSION); the tag must match it,
+# so a mis-tagged release fails early. It ends up in the About panel, the bundles and the installers.
+# Run it by hand (workflow_dispatch) to get the same artefacts without a release.
+# Pull requests that touch Justex (or the shared common/ and cmake/ folders it builds from)
+# build, test, sign and package too (no release), so problems show up before a tag is pushed.
+# (Pull request builds leave the Windows files unsigned: see .github/actions/windows-signing.)
+#
+# The tests (JustexTests, run with ctest) drive the real processor and build the editor off screen:
+# nothing opens a window.
+#
+# Secrets (the same ones the other plug-ins use):
+#   APPLE_DEVELOPER_CERTIFICATE_P12_BASE64, APPLE_DEVELOPER_CERTIFICATE_PASSWORD
+#     a .p12 holding BOTH "Developer ID Application" and "Developer ID Installer"
+#   APPLE_ID, APPLE_APP_PASSWORD, APPLE_TEAM_ID   for notarisation
+# Windows signing (.github/actions/windows-signing, Azure Artifact Signing):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, and the variables AZURE_SIGNING_ENDPOINT,
+#   AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE
+# Optional, for the unsigned AAX build (.github/actions/aax-sdk):
+#   AAX_SDK_DEPLOY_KEY   read-only deploy key for the private AAX SDK repository
+# The AAX is uploaded as an unsigned build artifact only: PACE signing is done later by hand,
+# and it is never attached to the release.
+
+on:
+  push:
+    tags:
+      - 'justex-v*'
+  pull_request:
+    paths:
+      - 'justex/**'
+      - 'common/**'
+      - 'cmake/**'
+      - '.github/workflows/build-release_justex.yml'
+  workflow_dispatch:
+
+# A newer push to the same PR replaces the run in progress.
+concurrency:
+  group: justex-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  id-token: write   # Windows signing: Azure Artifact Signing with GitHub's OIDC token
+  pull-requests: read   # the release changelog reads Justex's pull request titles
+
+env:
+  JUCE_VERSION: 8.0.8
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+    - uses: actions/checkout@v5
+    - name: Read and check the version
+      id: v
+      run: |
+        VERSION=$(sed -n 's/^set(JUSTEX_VERSION "\([0-9.]*\)".*/\1/p' justex/CMakeLists.txt)
+        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Could not read a version like 1.2.3 from justex/CMakeLists.txt (got '$VERSION')"
+          exit 1
+        fi
+        if [[ "$GITHUB_REF" == refs/tags/justex-v* ]]; then
+          TAG_VERSION="${GITHUB_REF#refs/tags/justex-v}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "Tag version $TAG_VERSION does not match CMakeLists.txt version $VERSION"
+            exit 1
+          fi
+        fi
+        echo "Version: $VERSION"
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: version
+    runs-on: windows-latest
+    environment: windows-signing   # Azure trusts this environment's OIDC token to sign
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Setup JUCE
+      run: |
+        mkdir SDK
+        git clone --depth 1 --branch $env:JUCE_VERSION https://github.com/juce-framework/JUCE.git SDK/JUCE
+
+    - name: Get the AAX SDK
+      id: aax
+      uses: ./.github/actions/aax-sdk
+      with:
+        deploy-key: ${{ secrets.AAX_SDK_DEPLOY_KEY }}
+
+    - name: Configure CMake
+      run: |
+        cd justex
+        $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm UTC" -AsUTC
+        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release `
+          -DJUSTEX_VERSION="$env:VERSION" `
+          -DJUSTEX_FORMATS="VST3" `
+          -DJUSTEX_TESTS=ON `
+          -DBUILD_TIMESTAMP="$timestamp" `
+          -DSAMMYJ_AAX=ON -DAAX_SDK_PATH="${{ steps.aax.outputs.path }}"
+
+    - name: Build VST3, AAX and tests
+      run: |
+        cd justex
+        cmake --build build --config Release --parallel
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Run tests
+      run: |
+        cd justex
+        ctest --test-dir build -C Release --output-on-failure
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # Unsigned AAX, for testing in Pro Tools Developer only (PACE wraptool signing comes later).
+    # It is a build artifact, not part of the release or the installer. bundle/sign-aax-windows.ps1 finds
+    # it by the "-Windows-AAX-unsigned" ending and expects Justex.aaxplugin at the top of the zip.
+    - name: Zip unsigned Windows AAX
+      shell: pwsh
+      run: |
+        cd justex
+        Compress-Archive -Path "build\Justex_artefacts\Release\AAX\Justex.aaxplugin" -DestinationPath "Justex-Windows-AAX-unsigned.zip" -Force
+
+    - name: Upload unsigned Windows AAX
+      uses: actions/upload-artifact@v6
+      with:
+        name: Justex-Windows-AAX-unsigned
+        path: justex/Justex-Windows-AAX-unsigned.zip
+        if-no-files-found: error
+
+    - name: Gather files
+      run: |
+        cd justex
+        $out = "build\Justex_artefacts\Release"
+        New-Item -ItemType Directory -Force -Path windows-package\vst3 | Out-Null
+        Copy-Item "$out\VST3\Justex.vst3" windows-package\vst3\ -Recurse
+        Get-ChildItem windows-package -Recurse | Select-Object FullName, Length
+
+    # Authenticode signing (Azure Artifact Signing); unsigned on pull requests.
+    - name: Get ready to sign
+      id: sign
+      uses: ./.github/actions/windows-signing
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+        account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+        profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+
+    - name: Sign the VST3
+      if: steps.sign.outputs.enabled == 'true'
+      run: |
+        cd justex
+        [string[]]$files = @(Get-ChildItem windows-package\vst3 -Recurse -Filter *.vst3 -File | ForEach-Object { $_.FullName })
+        if ($files.Count -eq 0) { throw "No files found to sign" }
+        & ..\.github\actions\windows-signing\sign.ps1 -Description "Justex" @files
+
+    - name: Build installer
+      env:
+        SIGNED: ${{ steps.sign.outputs.enabled }}
+      run: |
+        cd justex
+        choco install innosetup -y --no-progress
+        $signArgs = @()
+        if ($env:SIGNED -eq 'true') { $signArgs = @('/DSigned', "/Ssammyj=$env:SAMMYJ_SIGN /d `$qJustex`$q `$f") }
+        & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DMyAppVersion=$env:VERSION @signArgs installer.iss
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Get-Item Justex_Installer.exe
+
+    - name: Check the signatures
+      if: steps.sign.outputs.enabled == 'true'
+      shell: pwsh
+      run: |
+        cd justex
+        $files = @('Justex_Installer.exe') + @(Get-ChildItem windows-package\vst3 -Recurse -Filter *.vst3 -File | ForEach-Object { $_.FullName })
+        foreach ($f in $files) {
+          $s = Get-AuthenticodeSignature $f
+          Write-Host "$f : $($s.Status) : $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw "$f is not validly signed" }
+        }
+
+    - name: Upload Windows installer
+      uses: actions/upload-artifact@v6
+      with:
+        name: windows-installer
+        path: justex/Justex_Installer.exe
+
+    - name: Upload Windows files
+      uses: actions/upload-artifact@v6
+      with:
+        name: windows-files
+        path: justex/windows-package/
+
+  build-macos:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 150 # notarisation can queue; fail fast instead of GitHub's 6 hours
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Setup JUCE
+      run: |
+        mkdir SDK
+        git clone --depth 1 --branch "$JUCE_VERSION" https://github.com/juce-framework/JUCE.git SDK/JUCE
+
+    - name: Get the AAX SDK
+      id: aax
+      uses: ./.github/actions/aax-sdk
+      with:
+        deploy-key: ${{ secrets.AAX_SDK_DEPLOY_KEY }}
+
+    - name: Configure CMake
+      run: |
+        cd justex
+        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" \
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+          -DJUSTEX_VERSION="$VERSION" \
+          -DJUSTEX_TESTS=ON \
+          -DBUILD_TIMESTAMP="$(date -u "+%Y-%m-%d %H:%M UTC")" \
+          -DSAMMYJ_AAX=ON -DAAX_SDK_PATH="${{ steps.aax.outputs.path }}"
+
+    - name: Build AU, VST3, AAX and tests
+      run: |
+        cd justex
+        # Bounded: a bare --parallel is "make -j" with no limit, which starts every JUCE module at once
+        # and can run the 3-core runner out of memory. One job per core.
+        cmake --build build --config Release --parallel "$(sysctl -n hw.ncpu)"
+
+    - name: Run tests
+      run: |
+        cd justex
+        ctest --test-dir build -C Release --output-on-failure
+
+    # Unsigned AAX, for testing in Pro Tools Developer only (PACE wraptool signing comes later).
+    # It is a build artifact: not signed, notarised, packaged or released with the VST3/AU.
+    # bundle/sign-aax.sh finds it by the "-macOS-AAX-unsigned" ending and expects Justex.aaxplugin at the top of the zip.
+    - name: Zip unsigned macOS AAX
+      run: |
+        cd justex
+        ditto -c -k --keepParent "build/Justex_artefacts/Release/AAX/Justex.aaxplugin" Justex-macOS-AAX-unsigned.zip
+
+    - name: Upload unsigned macOS AAX
+      uses: actions/upload-artifact@v6
+      with:
+        name: Justex-macOS-AAX-unsigned
+        path: justex/Justex-macOS-AAX-unsigned.zip
+        if-no-files-found: error
+
+    - name: Check for certificates
+      id: check_certs
+      run: |
+        if [[ -n "${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 }}" ]]; then
+          echo "has_certs=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "has_certs=false" >> "$GITHUB_OUTPUT"
+          echo "No certificates in secrets: the macOS build will be unsigned"
+        fi
+
+    - name: Import certificates
+      if: steps.check_certs.outputs.has_certs == 'true'
+      uses: apple-actions/import-codesign-certs@v6
+      with:
+        p12-file-base64: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12_BASE64 }}
+        p12-password: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}
+
+    - name: Verify certificates
+      if: steps.check_certs.outputs.has_certs == 'true'
+      run: |
+        grep -q "Developer ID Application" <<< "$(security find-identity -v -p codesigning)" || { echo "Developer ID Application certificate not found"; exit 1; }
+        grep -q "Developer ID Installer" <<< "$(security find-identity -v -p basic)" || { echo "Developer ID Installer certificate not found"; exit 1; }
+        echo "Both certificates imported"
+
+    - name: Gather bundles
+      run: |
+        cd justex
+        OUT=build/Justex_artefacts/Release
+        mkdir -p staging/vst3 staging/au
+        cp -R "$OUT/VST3/Justex.vst3" staging/vst3/
+        cp -R "$OUT/AU/Justex.component" staging/au/
+        /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" staging/vst3/Justex.vst3/Contents/Info.plist
+
+    - name: Sign bundles
+      if: steps.check_certs.outputs.has_certs == 'true'
+      run: |
+        cd justex
+        IDENTITY=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk -F'"' '{print $2}')
+        for b in staging/vst3/Justex.vst3 staging/au/Justex.component; do
+          echo "Signing $b"
+          codesign --force --sign "$IDENTITY" --timestamp --options runtime --entitlements entitlements.plist "$b"
+          codesign --verify --deep --strict --verbose=2 "$b"
+        done
+
+    - name: Notarise bundles
+      if: steps.check_certs.outputs.has_certs == 'true'
+      env:
+        APPLE_ID: ${{ secrets.APPLE_ID }}
+        APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      run: |
+        cd justex/staging
+        zip -qry ../notarise-plugins.zip vst3 au
+        ID=$(xcrun notarytool submit ../notarise-plugins.zip --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --output-format json | jq -r '.id')
+        xcrun notarytool wait "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+        STATUS=$(xcrun notarytool info "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --output-format json | jq -r '.status')
+        if [ "$STATUS" != "Accepted" ]; then
+          xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          exit 1
+        fi
+        # Staple notarisation. Fetching the ticket from Apple sometimes drops the connection
+        # (stapler error 68), at times for minutes, so retry with a growing pause (30 s, 60 s, ...,
+        # about 10 minutes in all) before failing the build.
+        staple() {
+          local delay=30
+          for attempt in 1 2 3 4 5 6 7; do
+            if xcrun stapler staple "$1"; then return 0; fi
+            echo "Stapling $1 failed (attempt $attempt of 7)"
+            if [ "$attempt" -lt 7 ]; then sleep "$delay"; delay=$((delay + 30)); fi
+          done
+          return 1
+        }
+        staple vst3/Justex.vst3
+        staple au/Justex.component
+
+    - name: Build installer package
+      run: |
+        cd justex
+        # Bundles are marked non-relocatable: otherwise Installer "updates" any other copy
+        # with the same bundle ID it finds on disk (the AU and VST3 share one) instead of
+        # installing into /Library/Audio/Plug-Ins.
+        for kind in vst3 au; do
+          if [ "$kind" = "vst3" ]; then location="/Library/Audio/Plug-Ins/VST3"; else location="/Library/Audio/Plug-Ins/Components"; fi
+          pkgbuild --analyze --root "staging/$kind" "$kind-components.plist"
+          /usr/libexec/PlistBuddy -c "Delete :0:BundleIsRelocatable" "$kind-components.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$kind-components.plist"
+          pkgbuild --identifier "com.samueljustice.justex.$kind" --version "$VERSION" \
+            --root "staging/$kind" --component-plist "$kind-components.plist" \
+            --install-location "$location" "$kind.pkg"
+        done
+
+        cat > distribution.xml << EOF
+        <?xml version="1.0" encoding="utf-8"?>
+        <installer-gui-script minSpecVersion="2.0">
+            <title>Justex $VERSION</title>
+            <organization>com.samueljustice</organization>
+            <domains enable_localSystem="true"/>
+            <options customize="always" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+            <choices-outline>
+                <line choice="vst3"/>
+                <line choice="au"/>
+            </choices-outline>
+            <choice id="vst3" title="VST3 plug-in">
+                <pkg-ref id="com.samueljustice.justex.vst3"/>
+            </choice>
+            <choice id="au" title="Audio Unit plug-in">
+                <pkg-ref id="com.samueljustice.justex.au"/>
+            </choice>
+            <pkg-ref id="com.samueljustice.justex.vst3">vst3.pkg</pkg-ref>
+            <pkg-ref id="com.samueljustice.justex.au">au.pkg</pkg-ref>
+        </installer-gui-script>
+        EOF
+        productbuild --distribution distribution.xml --package-path . --version "$VERSION" Justex_Installer.pkg
+
+    - name: Sign installer package
+      if: steps.check_certs.outputs.has_certs == 'true'
+      run: |
+        cd justex
+        INSTALLER_IDENTITY=$(security find-identity -v -p basic | grep "Developer ID Installer" | head -1 | awk -F'"' '{print $2}')
+        productsign --sign "$INSTALLER_IDENTITY" --timestamp Justex_Installer.pkg Justex_Installer_Signed.pkg
+        mv Justex_Installer_Signed.pkg Justex_Installer.pkg
+        pkgutil --check-signature Justex_Installer.pkg
+
+    - name: Notarise installer package
+      if: steps.check_certs.outputs.has_certs == 'true'
+      env:
+        APPLE_ID: ${{ secrets.APPLE_ID }}
+        APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      run: |
+        cd justex
+        f=Justex_Installer.pkg
+        ID=$(xcrun notarytool submit "$f" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --output-format json | jq -r '.id')
+        xcrun notarytool wait "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+        STATUS=$(xcrun notarytool info "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --output-format json | jq -r '.status')
+        if [ "$STATUS" != "Accepted" ]; then
+          xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          exit 1
+        fi
+        # Staple, retried with a growing pause as for the plug-ins (the ticket fetch
+        # sometimes drops the connection for minutes).
+        delay=30
+        for attempt in 1 2 3 4 5 6 7; do
+          if xcrun stapler staple "$f"; then break; fi
+          if [ "$attempt" -eq 7 ]; then exit 1; fi
+          echo "Stapling the installer failed (attempt $attempt of 7), retrying in $delay s"
+          sleep "$delay"
+          delay=$((delay + 30))
+        done
+        spctl --assess --type install -vv "$f"
+
+    - name: Zip plug-ins
+      run: |
+        cd justex/staging
+        ditto -c -k --keepParent vst3/Justex.vst3 ../Justex-macOS-VST3.zip
+        ditto -c -k --keepParent au/Justex.component ../Justex-macOS-AU.zip
+
+    - name: Upload macOS files
+      uses: actions/upload-artifact@v6
+      with:
+        name: macos
+        path: |
+          justex/Justex_Installer.pkg
+          justex/Justex-macOS-VST3.zip
+          justex/Justex-macOS-AU.zip
+
+  create-release:
+    needs: [version, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+
+    steps:
+    - name: Check out release notes
+      uses: actions/checkout@v5
+      with:
+        path: repo
+        fetch-depth: 0   # history and tags, for the changelog
+        sparse-checkout: justex/RELEASE_NOTES.md
+        sparse-checkout-cone-mode: false
+
+    - name: Changelog
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # This repository releases several plug-ins, so compare with Justex's own previous release
+        # and list only the pull requests that changed Justex. (GitHub's generated notes would use
+        # the newest release of any plug-in and list every plug-in's pull requests.) The base is the newest
+        # earlier tag that has a published release: a tag whose release run failed is skipped.
+        cd repo
+        current="$GITHUB_REF_NAME"
+        previous=
+        for t in $(git tag --list 'justex-v*' | sort -V); do
+          [ "$t" = "$current" ] && break
+          gh release view "$t" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 && previous=$t
+        done
+        cp justex/RELEASE_NOTES.md ../release_body.md
+        if [ -z "$previous" ]; then
+          echo "No earlier Justex release, so no changelog section"
+          exit 0
+        fi
+        prs=$(git log --first-parent --format='%s' "$previous..$current" -- justex .github/workflows/build-release_justex.yml \
+              | { grep -oE '#[0-9]+' || true; } | tr -d '#' | sort -un)
+        {
+          echo
+          if [ -n "$prs" ]; then
+            echo "## What's Changed"
+            for n in $prs; do
+              gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json title,url --jq '"* \(.title) in \(.url)"' || echo "* #$n"
+            done
+            echo
+          fi
+          echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$current"
+        } >> ../release_body.md
+        tail -n 8 ../release_body.md
+
+    - name: Download all artifacts
+      uses: actions/download-artifact@v7
+
+    - name: Name the files with the version
+      run: |
+        mkdir release
+        cp macos/Justex_Installer.pkg "release/Justex-$VERSION-macOS-Installer.pkg"
+        cp macos/Justex-macOS-VST3.zip "release/Justex-$VERSION-macOS-VST3.zip"
+        cp macos/Justex-macOS-AU.zip "release/Justex-$VERSION-macOS-AU.zip"
+        cp windows-installer/Justex_Installer.exe "release/Justex-$VERSION-Windows-Installer.exe"
+        (cd windows-files/vst3 && zip -qr "../../release/Justex-$VERSION-Windows-VST3.zip" Justex.vst3)
+        ls -la release
+
+    - name: Create release
+      uses: softprops/action-gh-release@v3
+      with:
+        # The combined Sammy J installer is the "Latest" release, so the README's download links keep working.
+        make_latest: false
+        # 0.0.x versions are test builds: published as pre-releases, which the update check skips.
+        prerelease: ${{ startsWith(env.VERSION, '0.0.') }}
+        name: Justex ${{ env.VERSION }}
+        files: release/*
+        body_path: release_body.md
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

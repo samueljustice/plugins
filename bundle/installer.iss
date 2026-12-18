@@ -4,8 +4,8 @@
 ; files out as windows-package\<id>\vst3\<Bundle>.vst3 and windows-package\<id>\app\<App>.exe and passes:
 ;   iscc /DBundleVersion=2026.11.7.1 /DSwooshbucklerVersion=1.0.0 /DSoundAdviceVersion=1.0.0
 ;        /DSubbertoneVersion=1.2.0 /DPitchFlattenerVersion=2.0.0 /DReversinatorVersion=2.0.0
-;        /DRoarschachVersion=1.0.0 /DTonalRecallVersion=1.0.0 installer.iss
-; A plug-in with no release yet gets no <Name>Version define and is left out (Tonal Recall is wrapped for that).
+;        /DRoarschachVersion=1.0.0 /DTonalRecallVersion=1.0.0 /DJustexVersion=1.0.0 installer.iss
+; A plug-in with no release yet gets no <Name>Version define and is left out (Tonal Recall and Justex are wrapped for that).
 ; plus /D<Name>AAX for each plug-in whose release has a signed AAX (windows-package\<id>\aax\<Bundle>.aaxplugin).
 ;
 ; Old versions: before installing a plug-in it silently runs that plug-in's own (stand-alone) uninstaller
@@ -118,6 +118,13 @@ Name: "tonalrecall\vst3"; Description: "VST3 plug-in"; Types: full
 Name: "tonalrecall\aax"; Description: "AAX plug-in (Pro Tools)"; Types: full
 #endif
 #endif
+#ifdef JustexVersion
+Name: "justex"; Description: "Justex {#JustexVersion}"; Types: full
+Name: "justex\vst3"; Description: "VST3 plug-in"; Types: full
+#ifdef JustexAAX
+Name: "justex\aax"; Description: "AAX plug-in (Pro Tools)"; Types: full
+#endif
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Components: swooshbuckler\app soundadvice\app; Flags: unchecked
@@ -141,6 +148,10 @@ Type: filesandordirs; Name: "{#UserVST3Dir}\Roarschach.vst3"; Components: roarsc
 Type: filesandordirs; Name: "{#VST3Dir}\SammyJs Tonal Recall.vst3"; Components: tonalrecall\vst3
 Type: filesandordirs; Name: "{#UserVST3Dir}\SammyJs Tonal Recall.vst3"; Components: tonalrecall\vst3
 #endif
+#ifdef JustexVersion
+Type: filesandordirs; Name: "{#VST3Dir}\Justex.vst3"; Components: justex\vst3
+Type: filesandordirs; Name: "{#UserVST3Dir}\Justex.vst3"; Components: justex\vst3
+#endif
 #ifdef SwooshbucklerAAX
 Type: filesandordirs; Name: "{#AAXDir}\Swooshbuckler.aaxplugin"; Components: swooshbuckler\aax
 #endif
@@ -162,6 +173,9 @@ Type: filesandordirs; Name: "{#AAXDir}\Roarschach.aaxplugin"; Components: roarsc
 #ifdef TonalRecallAAX
 Type: filesandordirs; Name: "{#AAXDir}\SammyJs Tonal Recall.aaxplugin"; Components: tonalrecall\aax
 #endif
+#ifdef JustexAAX
+Type: filesandordirs; Name: "{#AAXDir}\Justex.aaxplugin"; Components: justex\aax
+#endif
 
 [UninstallDelete]
 ; Per-user copies of the plug-ins (the installer removes these too, so hosts don't list them twice), and
@@ -174,6 +188,9 @@ Type: filesandordirs; Name: "{#UserVST3Dir}\SammyJs Reversinator.vst3"
 Type: filesandordirs; Name: "{#UserVST3Dir}\Roarschach.vst3"
 #ifdef TonalRecallVersion
 Type: filesandordirs; Name: "{#UserVST3Dir}\SammyJs Tonal Recall.vst3"
+#endif
+#ifdef JustexVersion
+Type: filesandordirs; Name: "{#UserVST3Dir}\Justex.vst3"
 #endif
 Type: dirifempty; Name: "{app}\Swooshbuckler"
 Type: dirifempty; Name: "{app}\Sound Advice"
@@ -190,6 +207,9 @@ Source: "windows-package\reversinator\vst3\SammyJs Reversinator.vst3\*"; DestDir
 Source: "windows-package\roarschach\vst3\Roarschach.vst3\*"; DestDir: "{#VST3Dir}\Roarschach.vst3"; Components: roarschach\vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef TonalRecallVersion
 Source: "windows-package\tonalrecall\vst3\SammyJs Tonal Recall.vst3\*"; DestDir: "{#VST3Dir}\SammyJs Tonal Recall.vst3"; Components: tonalrecall\vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+#ifdef JustexVersion
+Source: "windows-package\justex\vst3\Justex.vst3\*"; DestDir: "{#VST3Dir}\Justex.vst3"; Components: justex\vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 #ifdef SwooshbucklerAAX
 Source: "windows-package\swooshbuckler\aax\Swooshbuckler.aaxplugin\*"; DestDir: "{#AAXDir}\Swooshbuckler.aaxplugin"; Components: swooshbuckler\aax; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -211,6 +231,9 @@ Source: "windows-package\roarschach\aax\Roarschach.aaxplugin\*"; DestDir: "{#AAX
 #endif
 #ifdef TonalRecallAAX
 Source: "windows-package\tonalrecall\aax\SammyJs Tonal Recall.aaxplugin\*"; DestDir: "{#AAXDir}\SammyJs Tonal Recall.aaxplugin"; Components: tonalrecall\aax; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+#ifdef JustexAAX
+Source: "windows-package\justex\aax\Justex.aaxplugin\*"; DestDir: "{#AAXDir}\Justex.aaxplugin"; Components: justex\aax; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
 [Icons]
@@ -285,6 +308,12 @@ begin
     RemoveUserFile(Data + '\SammyJ\Logs\PitchFlattener.log');
     RemoveUserFolder(Data + '\SammyJ\Logs\PitchFlattener captures');
     RemoveUserFile(Data + '\SammyJ\Logs\TonalRecall.log');
+    RemoveUserFolder(Data + '\SammyJs\Justex');
+    { Where Justex's test builds kept presets. }
+    RemoveUserFolder(Data + '\Sammy J Plugins\Justex');
+    DeleteIfEmpty(Data + '\Sammy J Plugins');
+    RemoveUserFolder(Data + '\Sweet Justice Sound\Justex');
+    DeleteIfEmpty(Data + '\Sweet Justice Sound');
     DeleteIfEmpty(Data + '\SammyJ\Logs');
     DeleteIfEmpty(Data + '\SammyJ');
     { The vendor folders are shared with other plug-ins, so they go only when nothing is left in them. }
@@ -341,6 +370,14 @@ begin
   if WizardIsComponentSelected('tonalrecall\vst3') then
 #endif
     RunOldUninstaller('{EF1F4626-7D52-436E-8123-40DF1704FEA0}');
+#endif
+#ifdef JustexVersion
+#ifdef JustexAAX
+  if WizardIsComponentSelected('justex\vst3 or justex\aax') then
+#else
+  if WizardIsComponentSelected('justex\vst3') then
+#endif
+    RunOldUninstaller('{EE76D704-A6F5-436A-A770-8F9FB6A006BF}');
 #endif
   Result := '';
 end;
