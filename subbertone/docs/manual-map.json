@@ -1,0 +1,18 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/subbertone/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/screenshot.jpg, 1544 x 820); each section's mark sits just right of its name in the header, LEARN's and the presets' to the left of them, so no mark covers a name; About's sits on the ? button. The card text is the first sentence of the chapter the anchor names.",
+  "picture": "docs/screenshot.jpg",
+  "spots": [
+    { "mark": "1", "label": "LEARN", "anchor": "learn", "x": 0.4275, "y": 0.0329 },
+    { "mark": "2", "label": "Presets", "anchor": "presets", "x": 0.7047, "y": 0.0329 },
+    { "mark": "3", "label": "About and updates", "anchor": "about-and-updates", "x": 0.9812, "y": 0.0329 },
+    { "mark": "4", "label": "Visualiser", "anchor": "visualiser", "x": 0.0829, "y": 0.089 },
+    { "mark": "5", "label": "Harmonics", "anchor": "harmonics", "x": 0.1632, "y": 0.5537 },
+    { "mark": "6", "label": "Detect", "anchor": "detect", "x": 0.0972, "y": 0.6902 },
+    { "mark": "7", "label": "Drive", "anchor": "drive", "x": 0.2299, "y": 0.6902 },
+    { "mark": "8", "label": "Filter", "anchor": "filter", "x": 0.3867, "y": 0.6902 },
+    { "mark": "9", "label": "Overtones", "anchor": "overtones", "x": 0.5972, "y": 0.6902 },
+    { "mark": "10", "label": "Output", "anchor": "output", "x": 0.6839, "y": 0.6902 },
+    { "mark": "11", "label": "Master", "anchor": "master", "x": 0.8769, "y": 0.6902 },
+    { "mark": "12", "label": "WELD", "anchor": "weld", "x": 0.421, "y": 0.9476 }
+  ]
+}
