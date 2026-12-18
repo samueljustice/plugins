@@ -196,6 +196,8 @@ There is no latency. It runs mono or stereo at any sample rate.
 
 Hosts list the controls for automation as Effect Mode, Reverser, Time, Feedback Depth, Wet Mix and Dry Mix. Host bypass never clicks, and the effect keeps running underneath, so un-bypassing lands in a live effect.
 
+The full reference manual, with every control in depth, is a PDF: [Reversinator reference manual](docs/Reversinator-Reference-Manual.pdf).
+
 ## System requirements
 
 - macOS 11 or later: VST3, AU and AAX (Pro Tools)

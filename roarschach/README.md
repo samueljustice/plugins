@@ -688,6 +688,8 @@ It runs on mono or stereo tracks, with full automation. Every parameter, the mod
 
 **Names in the host.** Each parameter's name in the host starts with its module: PITCH Size, ROAR Drive, ENSEMBLE Width, OUTPUT Clip Shape, IN Gain. A host that shows short names gets the longest form that fits, such as PI Size.
 
+The full reference manual, with every control in depth, is a PDF: [Roarschach reference manual](docs/Roarschach-Reference-Manual.pdf).
+
 ## System requirements
 
 - macOS 11 or later (Apple Silicon and Intel): VST3 and AU

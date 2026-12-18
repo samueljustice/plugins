@@ -239,6 +239,8 @@ The VST3 and AU versions are the same offline tool for other hosts, not a live e
 - Stamp needs the session at the sample rate the effect was learned at, and the play buttons need it at the rate each clip was learned at.
 - Learn uses the selection's length to know when one pass is over. That is exact at a constant tempo.
 
+The full reference manual, with every control in depth, is a PDF: [Tonal Recall reference manual](docs/Tonal-Recall-Reference-Manual.pdf).
+
 ## System requirements
 
 - macOS 11 or later (Apple Silicon and Intel): AAX (Pro Tools AudioSuite), VST3 and AU
