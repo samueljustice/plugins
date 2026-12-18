@@ -1,6 +1,6 @@
 # Roarschach
 
-A modular voice processor by **Samuel Justice**, built for exploration and fun. One insert holds fifteen modules that run in any order, between an input stage and a level-matched output with a limiter and a clipper. Use a few lightly for a bigger, wider voice, or stack them into creatures, machines and anything in between.
+A modular voice processor by **Samuel Justice**, built for exploration and fun. One insert holds fifteen modules that run in any order, between an input stage and an output that keeps the level steady and can push it loud. Use a few lightly for a bigger, wider voice, or stack them into creatures, machines and anything in between.
 
 It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/releases/latest), one installer for all of these plug-ins.
 
@@ -74,9 +74,7 @@ The chain is mono up to the first module that makes stereo: ENSEMBLE, SHIMMER in
 - **The ••• menu** in the header: Move to Start, Move Earlier, Move Later, Move to End, Move After (any other module), Turn Off / Turn On, and Reset Chain Order (back to the default order above).
 - **The keyboard**: with one of a module's controls focused, Alt+Left moves it one place earlier and Alt+Right one place later.
 
-A move crossfades over 30 ms, so it is click-free while audio plays.
-
-The order is saved with the session and with presets, and the host can automate it. The fourteen modules other than CHAMBER each have a position parameter, 1st to 14th, that counts only those fourteen; CHAMBER's position parameter is the place it is inserted among them (before 1st, after 1st, ... after 14th). The tiles number all fifteen, so for a module after CHAMBER the host shows one place lower than its tile.
+Moving a module while audio plays never clicks. The order is saved with the session and with presets, and the host can automate it (see [In the host](#in-the-host)).
 
 <img src="docs/strip-dragging.png" alt="GROWL lifted out of the second row and carried into the first, with the space it will drop into outlined and the other tiles moved aside" width="1744">
 
@@ -94,7 +92,7 @@ A knob the current settings do not use is dimmed, and still turns (SHIMMER's Rat
 
 A module that is Off shows a hollow light, open knobs and OFF in its footer. The footer of each module shows what the module is doing right now (hover over it for an explanation). The die beside the mode chip rolls the module, and the ••• button moves it.
 
-**Knobs.** Drag a knob up and down; hold Shift while dragging for fine control (a tenth of the travel, and on PITCH under half a cent a pixel). Shift can be pressed or let go in the middle of a drag without a jump. The mouse wheel moves a knob in steps that land on round values:
+**Knobs.** Drag a knob up and down; hold Shift while dragging for fine control. Shift can be pressed or let go in the middle of a drag without a jump. The mouse wheel moves a knob in steps that land on round values:
 
 | Knob | Wheel step | With Shift |
 |---|---|---|
@@ -114,54 +112,60 @@ Right-click a knob for **Reset to Default** (it shows the default, and is greyed
 
 ## The modules
 
-The close-ups below are from the Kaiju preset; RING and OUTPUT are from Cyber Commander, and the CHAMBER tiles from the presets named under them. Every knob's travel was measured on real voice recordings and mapped so that all of it does something; the measurements are in [docs/parameter-audit.md](docs/parameter-audit.md).
+The close-ups below are from the Kaiju preset; RING and OUTPUT are from Cyber Commander, and the CHAMBER tiles from the presets named under them. Each chapter says what the module does to a voice and which factory presets lean on it, so you can load one and hear it.
 
 ### IN
 
-IN brings each take to one working level before the modules. It learns one gain for the take, holds it and keeps it with the session, so a bounce matches what you heard.
+IN brings every take to one working level before the modules, so a quiet take and a loud one drive the creature the same way.
 
 <img src="docs/panel-in.png" alt="The IN tile: the Input knob, the AUTO button, an input level meter and the voice's pitch" width="112">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
 | **Input** | −24 to +24 dB | 0 dB | Level into the plug-in, before everything else. With Auto on, it raises or lowers the levelled voice by half as much. |
-| **Auto** | on / off | On | Brings any voice to the same working level, so every module reacts the same way to a quiet or a loud take. It learns one gain per take from the performance itself (not from room tone, hum or noise before it) and holds it, so a whisper stays a whisper and a roar a roar; OUTPUT takes the same gain back. Turn it off and on again to learn a new take. |
+| **Auto** | on / off | On | Brings any voice to the same working level, so every module reacts the same way to a quiet or a loud take. It sets that level from the performance itself, not from room tone or noise, and keeps it for the take, so a whisper stays a whisper and a roar a roar; OUTPUT takes the same amount back. Turn it off and on again to set it afresh for a new take. |
 
 The meter shows the input level and the readout the voice's pitch. A stereo input is summed to mono here.
 
-Auto holds one working level per instance, set by the loud end of what it has heard: it turns down when a louder passage arrives, and once learnt it does not turn up again by itself.
+Auto settles on the loudest part it has heard: a louder passage turns it down, and it does not turn up again by itself.
 
-On a track that carries several takes at different levels, the loudest of them sets the gain for all; turn Auto off and on to learn again from the next one, or use one instance per take. A take heard only as unpitched sound (breath, hiss, a whispered rasp) is raised by at most 12 dB until some pitched voice comes in.
+On a track that carries several takes at different levels, the loudest of them sets the level for all; turn Auto off and on to start again from the next one, or use one instance per take. A take heard only as breath, hiss or a whispered rasp is raised by at most 12 dB until some pitched voice comes in.
 
 ### PITCH
 
-PITCH shifts the pitch of the voice and, separately, the size of the throat (the formants). Lower and bigger is a bigger creature. A tube drive after the shift adds warmth or grit.
+PITCH makes the voice lower or higher and, separately, the throat bigger or smaller. Lower and bigger is a bigger creature; a few semitones down is a bigger human. DRIVE adds warmth or grit after it.
 
 <img src="docs/panel-pitch.png" alt="The PITCH tile at -9 st with Size 60% and Drive 35%, in Shift and Follow" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
 | **Pitch** | −24 to +12 st | −2 st | How far the voice is shifted, in semitones. −2 to −4: a bigger human; −5 to −9: a creature; −10 to −14: a monster (add Size, or Formant Keep to hold the words). Below −15 the words blur with Follow; above +6 the throat stops following. In Mono mode it sets the note held (0 st = C3). |
-| **Size** | 0 to 100% | 0% | Makes the throat bigger: lowers the formants and adds body. With Pitch below −18 st and Follow, the throat is already at its lowest, so Size only adds body. |
+| **Size** | 0 to 100% | 0% | Makes the throat bigger: deeper, with more body. With Pitch below −18 st and Follow, the throat is already as big as it goes, so Size only adds body. |
 | **Drive** | 0 to 100% | 1% | Tube drive after the shift: up to about 25% warmth, 35–70% grit, 100% heavy. |
 | **Mode** | Shift / Snap / Mono | Shift | Shift moves the voice by the set interval. Snap also lands each note on the nearest semitone. Mono holds the voice on one note, set by Pitch (0 st = C3). |
-| **Formant** | Follow / Keep | Follow | Follow moves the throat with the pitch, for a bigger or smaller creature. Keep leaves the throat where it is, so only the pitch changes. |
+| **Formant** | Follow / Keep | Follow | Follow moves the throat with the pitch, for a bigger or smaller creature. Keep leaves the throat where it is, so only the pitch changes and the words hold. |
 
-PITCH moves each word start and plosive once, cleanly, and leaves silence silent after a start or a reset. In Keep, rough and breathy sound (growls, croaks, breath, weak consonants) moves with the pitch too, while esses stay where they are; at large shifts a rough voice can flutter in tone between its pitched and unpitched parts.
+Most creatures start here. Kaiju and Thing Next Door sit at −9 st and Use Your Words an octave down; Hoarse Hoarder goes to −8 st with Formant on Keep, so the words stay crisp. Simple Size uses only −1 st.
 
-Modules that follow the voice's pitch after PITCH (the VOCODER, RING Follow, SUB, OVERTONE Tracked and GROWL Throat) take each phrase's pitch in time with the shifted voice.
+Snap steps the voice to semitones like a played synth: Golem and Robot Ogre use it for a stepped, mechanical voice, and Ball Bearing an octave up for a chirpy machine. Mono holds the voice on one note, the monotone drone of Possessed.
 
-#### Native sample rate
+In Keep, rough and breathy sound (growls, croaks, breath, weak consonants) moves with the pitch too, while esses stay where they are; at large shifts a rough voice can flutter in tone between its pitched and unpitched parts.
 
-Roarschach runs at the host's sample rate and never resamples the audio. PITCH reads the input at that rate through a long, high-quality interpolator, and nothing before PITCH in the default order cuts the top end. So at 96 or 192 kHz, a −12 or −24 st shift with Formant on Follow brings the recording's ultrasonic content down into the audible band: at 192 kHz, a 40 kHz component lands at 10 kHz cleanly.
+The modules that follow the voice's pitch (the VOCODER, RING on Follow, SUB, OVERTONE on Tracked and GROWL's Throat shape) follow the shifted voice when they come after PITCH.
 
-This is the point of recording creature performances at high sample rates, and PITCH's range goes down to −24 st for it. OUTPUT's gentle low-pass at 18 kHz, after the chain, is the only fixed top cut.
+#### Recordings at high sample rates
+
+At 96 or 192 kHz, a −12 or −24 st shift with Formant on Follow brings the recording's ultrasonic content down into the audible band: at 192 kHz, a 40 kHz component lands at 10 kHz cleanly. Nothing before PITCH in the default order cuts that top end.
+
+This is the point of recording creature performances at high sample rates, and PITCH's range goes down to −24 st for it.
 
 ### CHAMBER
 
 CHAMBER plays the voice through a small speaker into a tight, resonant room, then blends it back under the untreated voice.
 
 A little gives a voice an edge and a sense of size; more puts it inside a box, a booth or a can. The rooms are small and ringing, not a hall reverb. CHAMBER is Off by default, and sits right after PITCH.
+
+Thirteen presets use it, from the touch of room in Simple Size to Thing Next Door heard through the wall of the next room; they are listed under [Presets](#presets).
 
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -196,20 +200,17 @@ The names in brackets are the ones the host shows. The mode chip shows the room;
 | **Party Wall** | A big concrete room heard through the wall: dark and booming | 0.8 s |
 | **Tower Block** | Further down the hall: darker still, a low body that hangs | 0.8 s |
 
-The decays are at Resonance 40%, which plays each room as captured; Resonance stretches them to about half or up to 1.6 times (as far as each room allows). The rooms are small: the ring ends within about 0.4 to 0.7 s. For a long space, follow the plug-in with a reverb.
+The decays are at TAIL 40%; TAIL shortens them to about half or stretches them up to 1.6 times. The rooms are small: the ring ends within about 0.4 to 0.7 s. For a long space, follow the plug-in with a reverb.
 
-Every room has headroom at every setting: each was measured at the extremes of every CHAMBER control, in every position in the chain and in every preset that uses it, and none clips or gets past OUTPUT's ceiling.
-
-Party Wall and Tower Block peak within about 0.5 dB of the other rooms, and from Resonance 40% up they peak lower than any of them. At Chamber 100% a room gives OUTPUT's limiter a few dB more to do, most with Resonance low and the Tiny or Horn speaker.
+No room clips or gets past OUTPUT's ceiling, at any setting or place in the chain. At AMT 100% a room gives OUTPUT's limiter a few dB more to do, most with TAIL low and the Tiny or Horn speaker.
 
 - **Where it sits** decides what goes into the room. After PITCH (the default) the pitched voice is in the room, and CLEAN's gate then trims its tail. After ROAR it is an amp into a cabinet: the speaker tames ROAR's fizz. Last, it puts the whole creature, SUB included, in the room.
 - **Boom** works after the whole chain wherever CHAMBER sits, so it also lifts SUB and the pitched voice. On presets that are already low and dense, keep it at Off or Light: Medium and Heavy make OUTPUT's limiter duck the voice's presence.
-- **Latency:** none, at any setting or position. Changing Room crossfades over 50 ms; the block where the change happens costs about three times a normal one (CHAMBER alone uses under 1% of a core at 48 kHz, about 4–7% at 192 kHz).
-- **The rooms** in release builds are captured rooms, bundled (encrypted) in the plug-in and licensed for use only within Roarschach (see [License](#license)). A build from source without them uses modelled rooms with the same names, voiced to match.
+- **The rooms** are captured rooms, licensed for use only within Roarschach (see [License](#license)).
 
 ### CLEAN
 
-CLEAN is a voice channel strip: a tone EQ, a gate that closes on room noise between words, and a leveller that evens out the level and catches peaks.
+CLEAN gets a voice ready for the creature stages: it shapes the tone, closes on room noise between words and evens out the level.
 
 <img src="docs/panel-clean.png" alt="The CLEAN tile with Contain 22% and Gate 40% and the Voice tone, the gate open" width="151">
 
@@ -219,11 +220,13 @@ CLEAN is a voice channel strip: a tone EQ, a gate that closes on room noise betw
 | **Gate** | 0 to 100% | 47% | Closes on room noise between words; higher settings close further and harder. 25–40% suits dialogue. |
 | **Tone** | Flat / Voice / Heavy / Radio | Voice | The voice EQ. Flat leaves the voice as it is, Voice cleans up the low mids, Heavy cuts the boom and low mids hard for a tight, forward chest (it thins the lows), Radio is a narrow, lo-fi band. |
 
+Most presets leave it at the Voice tone. Radio narrows the voice to a lo-fi band, as in Ogre Radio, Spore Throat, Rasp Machine and Tin Can Drone; Heavy gives the tight, forward chest of Cyber Commander, Angry Pepper Pot and Ball Bearing. Loud & Contained raises Contain to 60%.
+
 The gate closes on room tone that sits at least 30 dB under the loud part of the take. A noisier recording than that is only partly reduced at the default; raising Gate closes further but starts to take the quiet edges of words. Clean a very noisy recording before it reaches the plug-in.
 
 ### DE-ESS
 
-DE-ESS softens harsh S and T sounds.
+DE-ESS softens harsh S and T sounds and leaves a rasp or a hiss that belongs to the performance alone.
 
 <img src="docs/panel-deess.png" alt="The DE-ESS tile with Amount 54% in Split" width="151">
 
@@ -232,15 +235,15 @@ DE-ESS softens harsh S and T sounds.
 | **Amount** | 0 to 100% | 51% | How far sibilance is turned down: about 5 dB at 25%, 9 dB at 50%, 15 dB at 75% and 20 dB at 100% on a normal ess. It follows the voice: a steady rasp or hiss passes, an ess that jumps out is caught. |
 | **Mode** | Split / Wide | Split | Split dips only the top of the voice, from about 3 kHz up. Wide turns the whole voice down for the length of the ess, which also tames lisps and mouth noise but dips the words; if the sound lasts longer than a third of a second Wide lets go, so it never sits on a long hiss. |
 
-DE-ESS dips a shelf only while an ess sounds and lets go within about 20 ms, so the vowel after it keeps its brightness. It measures how bright the voice normally is over the last couple of seconds and acts on sounds that jump above that, so a breathy or rasping performance keeps its top end. A sound as bright as an ess is always treated as one, however long it lasts, so a pure hiss is turned down.
+It is on in nearly every preset at about 50%. The presets turn it down where hiss and mouth noise are the character: Ball Bearing at 9%, Spore Throat at 14%, Upside Down and Angry Pepper Pot at 19%. Rasp Machine uses Wide.
 
-Above about 75% it reaches into a steady rasp too (2 to 4 dB at 75%, 5 to 11 dB at 100%), and at 100% speech loses some vowel brightness above 3 kHz (3 to 6 dB).
+It acts only while an ess sounds, so the vowel after it keeps its brightness. It compares each sound with how bright the voice normally is, so a breathy or rasping performance keeps its top end. A sound as bright as an ess is always treated as one, however long it lasts, so a pure hiss is turned down.
 
-When a rasp follows speech with no pause, its first half second is dipped by about 4 to 5 dB at the top while DE-ESS learns that this is the voice now. An ess straight after a long rasp, or the first ess after playback starts, is reduced a little less than usual (7 to 8 dB instead of 9 to 10 at 50%).
+Above about 75% it reaches into a steady rasp too, and at 100% speech loses some of its brightness. When a rasp follows speech with no pause, or on the first ess after playback starts, it takes a moment to adjust.
 
 ### DETAIL
 
-DETAIL lifts the quiet parts (breaths, consonants, word endings) a long way while the loud syllables stay where they are, and pushes the loud parts into a soft ceiling.
+DETAIL brings up the small sounds of a performance: breaths, consonants, word endings. It holds the loud syllables where they are and pushes them into a soft ceiling, so under a big creature every word stays up front.
 
 <img src="docs/panel-detail.png" alt="The DETAIL tile with Low 30% and High 25% in Natural, showing the lift" width="151">
 
@@ -250,67 +253,85 @@ DETAIL lifts the quiet parts (breaths, consonants, word endings) a long way whil
 | **High** | 0 to 100% | 19% | Pushes the loud parts up into a soft ceiling: denser and more forward. 30–60% is a strong, even level. |
 | **Speed** | Natural / Snappy | Natural | How quickly the level follows the voice. Natural is smooth; Snappy recovers faster and sounds more lively. |
 
-DETAIL leaves the room tone between lines alone, so it lifts the voice, not the noise floor. On pitched sound it follows the syllable rather than each cycle of the voice, so low notes (and a voice after PITCH down or SUB) come through clean.
+Detail Only is DETAIL on its own on a natural voice, and Big Bad Narrator uses it at Low 60% to stay clear. Respirator Rasp, Iron Lung and Breathing Walls turn Low almost all the way up to bring breaths and wheezes forward; Demon Whisper lifts breath and spit into a hissing presence. Breathing Walls puts DETAIL last, so it lifts every tail and breath the other modules make.
+
+DETAIL leaves the room tone between lines alone, so it lifts the voice, not the noise floor. Low notes, and a voice after PITCH down or SUB, come through clean.
 
 ### VOCODER
 
-VOCODER is a 32-band vocoder whose carrier is a buzz one or two octaves below the voice: a gravelly machine voice under the words. Off by default.
+VOCODER puts a gravelly machine buzz under the words, one or two octaves down. The words stay clear. Off by default.
 
 <img src="docs/panel-vocoder.png" alt="The VOCODER tile with Gravel 35% at -2 Oct, its footer showing the level of each band" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Gravel** | 0 to 100% | 41% | How much of the pulse-carrier vocoder is heard. About 30% is gritty with the words fully intact; about 70% is a dominant buzz. |
-| **Octave** | −1 Oct / −2 Oct | −1 Oct | Register of the vocoder's pulse carrier: −1 Oct is low and buzzy, −2 Oct lower and rougher. The filter bank keeps its weight above the deepest bass. |
+| **Gravel** | 0 to 100% | 41% | How much of the buzzing machine voice is heard. About 30% is gritty with the words fully intact; about 70% is a dominant buzz. |
+| **Octave** | −1 Oct / −2 Oct | −1 Oct | How far below the voice the buzz sits: −1 Oct is low and buzzy, −2 Oct lower and rougher. Its weight stays above the deepest bass. |
 
-Esses and breath come out of the vocoder at the level they went in, level with the vowels, at every Gravel setting.
+It is the bed of the Vocoder presets: Gravel Pit at 88%, Two Octaves Down at 75% on −2 Oct, Pulse Choir and Iron Lung. Kaiju and Hoarse Hoarder lay a lighter two-octave bed (35% and 30%) under a big creature, and Gravel Throat sets it at 50% under a grinding chop for a dry, rasping throat.
+
+Its place changes it: after a hot ROAR, as in Vocoded Fire, it turns bright and gritty. Esses and breath keep their level at every Gravel setting.
 
 ### RING
 
-RING is a ring modulator: metallic sidebands from a carrier at a fixed frequency or at a ratio of the voice's pitch, with an optional small resonant box around it. Off by default.
+RING makes a voice metallic: robots, machine larynxes, bells. It can sit at one frequency or follow the voice's pitch, and it can put the voice inside a small metal box. Off by default.
 
 <img src="docs/panel-ring.png" alt="The RING tile with Amount 45% and Freq 150 Hz, Sine carrier, Fixed, Ring mode and the Box body" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Amount** | 0 to 100% | 40% | How much of the ring-modulated voice is heard. About 20% adds a metallic edge, 50% is an equal metallic blend, 100% is pure ring. |
-| **Freq** (Track Fixed) | 20 Hz to 4 kHz | 150 Hz | The carrier frequency. 110–450 Hz gives a metallic voice; below about 50 Hz it becomes a tremolo; above about 1.3 kHz it squeaks. |
+| **Amount** | 0 to 100% | 40% | How much of the metallic voice is heard. About 20% adds a metallic edge, 50% is an equal metallic blend, 100% is pure ring. |
+| **Freq** (Track Fixed) | 20 Hz to 4 kHz | 150 Hz | The carrier's frequency, which sets the metallic colour. 110–450 Hz gives a metallic voice; below about 50 Hz it becomes a tremolo; above about 1.3 kHz it squeaks. |
 | **Ratio** (Track Follow) | ×0.25 to ×4 | ×1.00 | The carrier as a multiple of the voice's pitch. Whole-number ratios stay in tune with the voice; in-between ratios clang; below ×0.35 it chops. |
 | **Carrier** | Sine / Triangle / Square | Sine | The carrier waveform. Sine is smooth, Triangle a softened sine, Square buzzy and hard. |
 | **Track** | Fixed / Follow | Fixed | Fixed holds the carrier at one frequency. Follow moves it with the voice's pitch. |
-| **Mode** | Ring / AM | Ring | Ring removes the original pitch and leaves only the metallic sidebands. AM keeps the original voice and adds the sidebands around it. |
+| **Mode** | Ring / AM | Ring | Ring leaves only the metallic tone: the voice loses its own pitch. AM keeps the voice and adds the metallic tone around it. |
 | **Body** | Off / Box / Can | Off | Puts the voice inside a small resonant box. Box is a hard, hollow enclosure; Can is smaller and more metallic. |
 
 The second knob is Freq when Track is Fixed and Ratio when Track is Follow.
 
+Cyber Commander sets it at 45% and 150 Hz in a Box, a voice pushed through a machine larynx; Robot Ogre adds a 20% metallic edge at 220 Hz.
+
+On Follow it stays in tune with the voice. Respirator Rasp's carrier at half the voice's pitch gurgles inside a Can, and Rasp Machine buzzes a fifth above the voice with a Square carrier.
+
+At 28 Hz and 100%, Angry Pepper Pot chops the whole voice into a staccato electronic stutter. After ENSEMBLE, as in Clanking Choir, each voice of the crowd rings like its own bell.
+
 ### SHIMMER
 
-SHIMMER adds a copy of the voice shifted by a few hertz, which beats against the voice: a liquid wobble.
+SHIMMER makes a voice liquid: a wobble that beats through it, from a slow swell to a fast warble.
 
 <img src="docs/panel-shimmer.png" alt="The SHIMMER tile with Amount 22% and Rate 11 Hz, Up" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Amount** | 0 to 100% | 18% | A liquid wobble: a copy of the voice moved a few hertz beats against the voice. 15–30% is a subtle layer; 90–100% a full wobble. |
+| **Amount** | 0 to 100% | 18% | A liquid wobble through the voice. 15–30% is a subtle layer; 90–100% a full wobble. |
 | **Rate** | 0.5 to 25 Hz | 11 Hz | How fast the wobble beats. 0.5–2 Hz is a liquid swell, 3–9 Hz a warble, 13 Hz and up rough. |
-| **Mode** | Up / Down / Up+Down / Stereo | Up | Which way the copy is moved. Up and Down wobble differently, Up+Down uses both, Stereo puts one on each side (summed to mono, Stereo wobbles less). |
+| **Mode** | Up / Down / Up+Down / Stereo | Up | Up and Down wobble differently, Up+Down uses both, Stereo puts one on each side (summed to mono, Stereo wobbles less). |
+
+Turned up and slow it sounds underwater: Kraken uses 92% at 3 Hz, Iron Lung 77% at 2 Hz, Liquid Beast 62% at 1.5 Hz. In Stereo it spreads around the listener, as in Demon Whisper and Chopped Space. Possessed runs it at 12 Hz; Stairwell Stalker and Respirator Rasp keep it low, around 20% on Down.
 
 ### GROWL
 
-GROWL chops the voice's level many times a second, the rough flutter of a growl.
+GROWL chops the voice many times a second, for a rough, fluttering throat. Low, it adds texture; high, it is an obvious growl; slow, it stutters.
 
 <img src="docs/panel-growl.png" alt="The GROWL tile with Depth 40% and Rate 24 Hz, Rattle and Warm" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
 | **Depth** | 0 to 100% | 25% | How deeply the voice is chopped. 15–35% adds texture; 45–100% is an obvious growl. |
-| **Rate** | 2 to 150 Hz | 27 Hz | The average rate of the pulses. 5–7 Hz stutters, 20–35 Hz growls, 60–100 Hz buzzes. Not used by the Throat shape. |
-| **Shape** | Sine / Opto / Square / Throat / Rattle | Sine | Sine is smooth, Opto pulses like a lamp, Square switches hard. From about 10 Hz up, each cycle of these three differs a little in length and depth, so the result is a rough voice rather than a steady chop; slower settings are a regular tremolo. Rattle speeds up as the voice gets louder. Throat locks to half the voice's pitch (Rate is not used). |
-| **Character** | Clean / Warm / Grind | Warm | How much the pulse distorts the tone. Clean only changes the level, Warm rounds the low end, Grind adds a gritty edge. Grind has a ceiling: at working level it is as loud as Warm, while a very hot voice comes out 3 to 5 dB under Warm and a very quiet one 1 to 2 dB over. |
+| **Rate** | 2 to 150 Hz | 27 Hz | How fast the chop goes. 5–7 Hz stutters, 20–35 Hz growls, 60–100 Hz buzzes. Not used by the Throat shape. |
+| **Shape** | Sine / Opto / Square / Throat / Rattle | Sine | Sine is smooth, Opto pulses like a lamp, Square switches hard. From about 10 Hz up these three are a little uneven, for a rough voice rather than a steady chop; slower, they are a regular tremolo. Rattle speeds up as the voice gets louder. Throat locks to half the voice's pitch (Rate is not used). |
+| **Character** | Clean / Warm / Grind | Warm | How much the chop roughens the tone. Clean only changes the level, Warm rounds the low end, Grind adds a gritty edge. Grind sits at about the level of Warm on a normal take. |
+
+Rattle is the bark: Hellhound uses it at 60% with Grind, a rattle that speeds up when it barks, and Kaiju, Spore Throat and Stairwell Stalker use it too. Grind adds the grit of Gravel Pit and Gravel Throat.
+
+Square switches hard, for a stomp or a stutter: Golem at 8 Hz, Robot Ogre at 11 Hz, Chopped Space at 6 Hz, late in its chain. Opto at 12–14 Hz is the heavy, slow chop of Cave Troll and Thing Next Door.
+
+Throat follows the voice and gives Throat Singer, Possessed, Use Your Words and Cyber Commander their throaty undertone.
 
 ### SWIRL
 
-SWIRL is a phaser that sweeps notches up and down the voice.
+SWIRL is a phaser: a hollow sweep through the voice. Slow, it is liquid; faster, it talks and warbles.
 
 <img src="docs/panel-swirl.png" alt="The SWIRL tile with Amount 21% and Rate 0.35 Hz, Liquid 4 and LFO+Level" width="151">
 
@@ -318,47 +339,59 @@ SWIRL is a phaser that sweeps notches up and down the voice.
 |---|---|---|---|
 | **Amount** | 0 to 100% | 21% | How much of the sweeping phaser is mixed in. |
 | **Rate** | 0.05 to 10 Hz | 0.35 Hz | How fast the phaser sweeps. 0.15–0.5 Hz is slow and liquid, 1–2.5 Hz animated, 4 Hz and up a warble. |
-| **Circuit** | Liquid 4 / Smooth 4 / Talky 4 / Deep 6 / Deep 12 / Dark 5 | Liquid 4 | The phaser's circuit: how many notches it has and how deep they cut, from a liquid four-stage to a dense twelve-stage sweep. Deep 6 holds its level over the whole Amount travel. |
+| **Circuit** | Liquid 4 / Smooth 4 / Talky 4 / Deep 6 / Deep 12 / Dark 5 | Liquid 4 | The phaser's character, from a liquid sweep (Liquid 4) to a dense, deep one (Deep 12). Deep 6 stays at the same level however far Amount goes. |
 | **Motion** | LFO / LFO+Level / Random | LFO+Level | What moves the sweep. LFO is steady, LFO+Level sweeps further on loud words, Random wanders. |
+
+Liquid Beast and Kraken sweep Deep 6 slowly, at 0.25 Hz, for a wet, rolling body. Gargoyle's Talky 4 gives a talking phaser; Stairwell Stalker uses a dark, slow Dark 5.
+
+After ROAR, as in Scorched Swirl, its notches cut through the grit instead of being blurred by it. Giant leaves it off, for a plain big human.
 
 ### ROAR
 
-ROAR is two-stage tube saturation with a tone stack between the stages: warm at first, gritty and dense when pushed.
+ROAR is a tube: warm when it is low, gritty and dense when it is pushed. Its Tone chooses whether the bass or the treble breaks up first.
 
 <img src="docs/panel-roar.png" alt="The ROAR tile with Drive 61% and Tone Bass 15%, Line" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Drive** | 0 to 100% | 45% | Tube saturation. 25–45% gives warmth and presence; 70–100% grit. Drive changes the tone, not the level: ROAR learns the level for each setting and holds it. |
+| **Drive** | 0 to 100% | 45% | Tube saturation. 25–45% gives warmth and presence; 70–100% grit. Drive changes the tone, not the level: turning it up does not make the voice louder. |
 | **Tone** | Bass 100% to Treble 100% | Treble 3% | Tilts what the tube drives harder: the bass or the treble. It works at any Drive. |
 | **Voicing** | Line / Mic | Line | Line drives the tube flat. Mic first trims the boom and the air, as from a close microphone. |
 
-ROAR learns one makeup gain for the setting it is on, from the loud end of the voice going in against what comes out, and then holds it. Within a line, loud words are still pushed harder into the tube than quiet ones. The learnt gain is saved with the session.
+Low, around 25–30%, it gives the voices presence, as in Big Bad Narrator, Giant and Subtle Size. Hellhound and Ogre Radio push it past 70% for a snarl. Mic voicing gives Ogre Radio, Vocoded Fire, Rasp Machine and Gargoyle a close-mic bite.
 
-The first time a take plays at a new Drive, Tone or Voicing, ROAR is learning: the level settles over the first seconds, and again when the take reaches a louder passage than it has shown so far. From the second pass the gain does not move, and a region, a punch-in or a bounce matches playback, so play the loudest part of the take once before committing.
+Within a line, loud words still drive it harder than quiet ones.
 
-Moving Drive by more than 2% (Tone by 4%) starts a new learn, and so does changing anything before ROAR in the chain (Input, Auto, or a module before it switched, edited or moved); it holds its current level while it learns. While Drive is automated the gain holds, and afterwards it settles over the following seconds of the take: a quick step of up to about 2.5 dB after a large move, then, on that pass only, a slow ride of up to about 2 dB.
+Tilted to the bass at low Drive it gives low-end girth without much grit, as in Upside Down and Hoarse Hoarder.
 
-At high Drive the tube compresses: quiet passages, breaths and room tone between loud words come up (a passage 20 dB down rises about 4 dB at 80% and 7 dB at 100%), so gate before ROAR if that matters. Through Push, a driven ROAR can read up to about 1 LU louder than the dry voice on dense material such as screams and rasp; the level match takes that up.
+Its place matters as much as its Drive: Scorched Swirl puts it before the modulation, Molten Chorus after ENSEMBLE so each side distorts differently, Sub Furnace after SUB so the rumble gets harmonics locked to the voice, and Ribcage after SUB and OVERTONE for a barrel-chested roar.
+
+The first time a take plays at a new Drive, Tone or Voicing, its level settles over the first seconds, and again when the take reaches a louder passage. From the second pass it does not move, so a bounce matches playback: play the loudest part of the take once before committing.
+
+At high Drive quiet passages, breaths and room tone between loud words come up, so put CLEAN's gate before ROAR if that matters.
 
 ### ENSEMBLE
 
-ENSEMBLE is a chorus of three or six voices that spreads to the sides. It makes the chain stereo.
+ENSEMBLE turns one voice into a crowd of three or six, spread to the sides. It makes the chain stereo.
 
 <img src="docs/panel-ensemble.png" alt="The ENSEMBLE tile, Off, with Amount 10% and Width 10%, 3 voices, Medium" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Amount** | 0 to 100% | 10% | How much of the chorus of voices is mixed in. The chorus works above about 120 Hz; below that the voice passes straight through, so the low end stays solid. |
-| **Width** | 0 to 150% | 10% | How far the chorus spreads to the sides. Past about 100% the chorus thins when the mix is summed to mono. Width is held back whenever the chorus's sides would outweigh the voice in the middle, so the image never turns out of phase. |
+| **Amount** | 0 to 100% | 10% | How much of the chorus of voices is mixed in. The chorus leaves the low end, below about 120 Hz, as it is, so it stays solid. |
+| **Width** | 0 to 150% | 10% | How far the chorus spreads to the sides. Past about 100% the chorus thins when the mix is summed to mono. Width is held back whenever the sides would outweigh the voice in the middle, so the image stays in phase. |
 | **Voices** | 3 / 6 | 3 | How many voices sing along: 3 is tight, 6 is a crowd. |
 | **Motion** | Slow / Medium / Fast / Vibrato | Medium | How the voices drift. Slow, Medium and Fast set the movement; Vibrato makes them waver in pitch. |
 
-Below about 60 Hz the voice stays mono, narrowing from 120 Hz down. The width is held back sooner at high Amount with wide settings, on bright or noisy voices and with Vibrato. Vibrato on a low voice can sit about 1 dB under the dry level. With six voices on a low sustained note (about 100 to 120 Hz), a mono fold can dip deeply for a moment as the voices sweep through the low crossover; three voices are steadier there.
+Kraken, Liquid Beast, Pulse Choir and Clanking Choir set it high, about 65–77% with six voices, for a choir or a body that fills the sides. Use Your Words and Stairwell Stalker keep it lower, with six slow voices, for a crowd behind the voice.
+
+Before ROAR, as in Molten Chorus, each side distorts differently; before RING, as in Clanking Choir, the crowd turns metallic.
+
+The low end stays in the middle. Vibrato on a low voice can sit about 1 dB under the dry level. With six voices on a low held note, a mono fold can dip for a moment; three voices are steadier there.
 
 ### TAME
 
-TAME holds back the harsh top end, only when it gets loud.
+TAME holds back harsh top end only when it jumps out: a scream's edge, harsh consonants, the fizz of a driven stage.
 
 <img src="docs/panel-tame.png" alt="The TAME tile with Amount 19%" width="151">
 
@@ -366,32 +399,34 @@ TAME holds back the harsh top end, only when it gets loud.
 |---|---|---|---|
 | **Amount** | 0 to 100% | 6% | Holds back harsh top end when it jumps out. Low settings leave a bright voice alone; higher settings hold back its loud moments, then its whole top end. |
 
-TAME watches the top two bands (2.5 to 6.5 kHz, and above 6.5 kHz) and holds them back when they jump out: harsh consonants, a scream's edge, the fizz of a driven stage. It compares each band with its usual share of the voice, so a performance that is bright all the way through keeps its top end at low settings, also when it gets louder.
+Most presets keep it at 6–10%. The harder ones raise it to 15–25%, among them Kaiju, Iron Lung, Gravel Pit, Two Octaves Down, Rasp Machine, Cyber Commander and Vocoded Fire; Use Your Words goes to 40%.
 
-Below about 7% it does not act on a voice simply because it is loud, so a screech keeps its edge there. From about 7% to 25% it turns to the voice's usual level as well, the loud moments first: a swell 10 dB above the usual level loses about 8 dB at 25%, the sound between swells about 3.
-
-Higher settings reach further in: a steady rasp is down 5 to 8 dB at 25%, 10 to 13 dB at 50% and 17 to 20 dB at 100%. To hold a scream's top back, use 15 to 25%.
+A performance that is bright all the way through keeps its top end at low settings. Below about 7% TAME never acts on a voice just because it is loud, so a screech keeps its edge. Higher settings reach further, into the loud moments and then a steady rasp. To hold a scream's top back, use 15 to 25%.
 
 ### SUB
 
-SUB adds an octave below the voice that follows its pitch.
+SUB adds an octave below the voice that follows its pitch: weight for a big human, or a deep rumble under a creature.
 
 <img src="docs/panel-sub.png" alt="The SUB tile with Level 75% and Drive 65%, Follow and Resonant, showing the octave's level and frequency" width="151">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Level** | 0 to 100% | 49% | How much of the octave layer is added. 40–65% is a solid octave. It follows the voice's own level: at the default it sits a little under the voice at most. With Overtone in Replace, Sub Level also adds weight through the overtones. |
+| **Level** | 0 to 100% | 49% | How much of the octave is added. 40–65% is a solid octave. It follows the voice's own level: at the default it sits a little under the voice at most. With Overtone in Replace, Sub Level also adds weight through the overtones. |
 | **Drive** | 0 to 100% | 20% | Drive on the octave. Up to about 20% it stays clean; above that it gets thicker and growlier. |
 | **Register** | Follow / Tight / Deep | Follow | Where the layer sits. Follow is one octave under the voice. Tight is one octave under, kept at 55 Hz or above. Deep goes as many octaves under the voice as it takes to land between about 46 and 131 Hz: a true sub under any voice, howls and screeches included. |
 | **Character** | Clean / Resonant / Thick | Clean | The octave's colour. Clean is a pure low tone, Resonant rings and drives harder, Thick adds a second, fuller layer. |
 
-The readout shows the layer's frequency. Each phrase after a pause (about 150 ms without a voiced pitch, breaths and noise included) picks its octave from its own pitch, so a line plays the same wherever playback starts from a pause.
+Giant and Big Bad Narrator add it for plain size. Deep puts a true sub under any voice, howls included: Cave Troll, Two Octaves Down and Thing Next Door use it. Tight keeps a light octave no lower than 55 Hz, as in Symbiote, Golem, Upside Down and Stairwell Stalker.
 
-The Level figure is for a phrase as a whole: the layer rings a little longer than the voice, so at the very start and end of a sound it can be the louder of the two for a moment, and with Drive turned up its added harmonics can lift it slightly past the voice. SUB followed by a strong OVERTONE can add up to slightly more than the voice, since each module limits its own layer.
+Kaiju and Hellhound drive it hard (65–70%) for a growling low end. Sub Furnace sends a Thick octave through ROAR, so the rumble gets harmonics locked to the voice.
+
+The readout shows the layer's frequency. Each phrase after a pause picks its octave from its own pitch, so a line plays the same wherever playback starts from a pause.
+
+The layer rings a little longer than the voice, so at the very start and end of a sound it can be the louder of the two for a moment, and with Drive turned up it can rise slightly past the voice. SUB followed by a strong OVERTONE can add up to slightly more than the voice.
 
 ### OVERTONE
 
-OVERTONE turns the low end into overtones, so its weight can be heard on speakers that cannot play it.
+OVERTONE lets a voice's weight be heard on speakers that cannot play its low end: phones, laptops, small radios.
 
 <img src="docs/panel-overtone.png" alt="The OVERTONE tile with Amount 35% and Freq +0.00 oct, Beast and Add, its bands at 45 and 90 Hz" width="151">
 
@@ -402,57 +437,55 @@ OVERTONE turns the low end into overtones, so its weight can be heard on speaker
 | **Pattern** | Chest / Throat / Beast / Speaker / Broad / Tracked | Chest | Which low regions are turned into overtones. Chest: body and octave. Throat: gruff upper growl. Beast: hollow, odd-heavy snarl. Speaker: high overtones for small or radio-like creatures. Broad: one wide low band. Tracked: follows the voice's pitch exactly. |
 | **Mode** | Add / Lean / Replace | Add | Add keeps the original low end. Lean lowers it. Replace removes it, so the low end is heard only through its overtones. |
 
-Chest, Throat, Beast, Speaker and Broad are fixed sets of bands. With a higher voice a set moves up by whole octaves (two at most), so it still has something to work on on howls and higher voices; the readout shows where the bands are.
+Phone Monster is built on it: Speaker in Replace, so the low end is heard only through its overtones. Beast gives the hollow snarl of Kaiju and Ribcage, Throat the gruff upper growl of Gravel Throat and Hellhound, Speaker the small, radio-like voices of Spore Throat and Ball Bearing. Chest, the default, is under Golem, Giant and Gargoyle. Throat Singer uses Tracked.
 
-The octave is chosen at the start of each phrase and moves inside a phrase only when the voice has clearly left it, so playing from the middle of a phrase can give a different octave from playing the whole line: bounce from a pause. Tracked follows the pitch itself and suits very high voices.
+On howls and higher voices a pattern moves up with the voice; the readout shows where it sits. The octave is chosen at the start of each phrase, so playing from the middle of a phrase can sound different from the whole line: bounce from a pause. Tracked follows the pitch itself and suits very high voices.
 
 Placed after SUB (the default), OVERTONE also makes SUB's octave audible on small speakers.
 
 ### OUTPUT
 
-OUTPUT matches the level of the processed voice back to the input, then Push drives a true-peak-safe limiter with a clipper after it. Mix blends in the dry voice, phase-matched to the processed one.
+OUTPUT keeps the processed voice at the level it came in, then pushes it loud and dense against a ceiling, from clean to crunched. Mix blends the untreated voice back in.
 
 <img src="docs/panel-out.png" alt="The OUTPUT tile with the MATCH switch on in its header, Push +8.0 dB, Ceiling -2.5 dB, Clip 3 dB, Shape Soft, Attack 2 ms, Release 60 ms, Auto on and Mix 100%, with the output, gain reduction and clip meters" width="292">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
 | **Push** | 0 to +24 dB | +6.5 dB | Drives the voice into the ceiling. Push 8–12 is clean and dense; for loud, Push 14–18 with Clip 6–9. The peaks never pass the ceiling. |
-| **Ceiling** | −12 to 0 dB | −1 dB | The highest level the output can reach, true-peak safe. It sets the output level only: Push decides how hard the limiter works. |
+| **Ceiling** | −12 to 0 dB | −1 dB | The highest level the output can reach; nothing passes it. It sets the output level only: Push decides how hard the limiter works. |
 | **Clip** | Off to 18 dB | Off | How many dB of each peak above the ceiling are clipped instead of limited. Raise Push to drive into it. |
 | **Shape** | Soft to Hard | Soft | Clip shape. Soft rounds the peaks gently; Hard clips them flat, which is brighter and more aggressive. |
 | **Attack** | 0.2 to 10 ms | 2 ms | How early the limiter starts turning down before a peak. With Auto off and a short Release, 0.3–3 ms crunches the low end. |
 | **Release** | 1 ms to 1 s | 60 ms | How fast the limiter recovers. With Auto off: 2–10 ms crunch, 25–60 ms grit, 200 ms and up clean. |
-| **Auto** | on / off | On | Auto release: adapts the recovery to the material and keeps the low end clean. Release sets how quickly it breathes. |
+| **Auto** | on / off | On | Keeps the low end clean whatever the material, by setting the recovery for you. Release sets how quickly it breathes. |
 | **Match** | on / off | On | Level match, the switch at the top of the tile: holds the processed voice at the level of the input (see [The output stage](#the-output-stage)). Off: the voice leaves at the level the modules give it, and Push still drives it into the ceiling. |
-| **Mix** | 0 to 100% | 100% | Blends the processed voice with the dry voice, which is delayed and phase-matched to line up with it. The two are matched in loudness, so Mix changes the character, not the level. |
+| **Mix** | 0 to 100% | 100% | Blends the processed voice with the untreated voice, lined up with it and at the same loudness, so Mix changes the character, not the level. |
 
-The meters show the output level (with the ceiling marked), the limiter's gain reduction (GR) and how much the clipper takes (CLIP). See [The output stage](#the-output-stage) for how Attack and Release shape the crunch.
+Loud & Contained, Crunch Lift and Smashed are built on it, and Hellhound and Rasp Machine crunch or clip their output.
+
+The meters show the output level (with the ceiling marked), how hard the limiter is working (GR) and how much the clipper takes (CLIP). See [The output stage](#the-output-stage) for how Attack and Release shape the crunch.
 
 #### The output stage
 
 OUTPUT always ends the chain. In order, it:
 
-1. **Matches the level** of the processed voice to the input, so turning modules on and off does not make the voice much louder or quieter. It learns what the modules do to the level of the voice and then holds that one gain: it does not ride the level, does not duck after a loud sound and leaves what CLEAN's leveller and the other dynamics do. After a settings change it follows only once the voice has shown a clear difference.
+1. **Matches the level** of the processed voice to the input, so turning modules on and off does not make the voice much louder or quieter. It does not ride the level or duck after a loud sound.
 
    The **MATCH** switch at the top of the OUTPUT tile (Level Match in the host, on by default) switches it off. The matching never drives the voice into the ceiling by itself: that is Push's job.
-2. **Pushes** the voice by up to +24 dB. Push is measured against the ceiling, so lowering the Ceiling lowers the output without driving the limiter harder.
-3. **Mixes** in the dry voice at the same loudness as the processed one (the dry is pushed too, and the blend follows how alike the two are, so a processed voice close to the dry adds no level at mid Mix), so the limiter and the clipper hold the ceiling at any Mix and Mix changes the character, not the level.
+2. **Pushes** the voice by up to +24 dB. Lowering the Ceiling lowers the output without driving the limiter harder.
+3. **Mixes** in the untreated voice at the same loudness as the processed one, so Mix changes the character, not the level, and the ceiling holds at any Mix.
+4. **Limits** at the **Ceiling**. More Push is louder and denser; the peaks never pass the ceiling.
+5. **Clips** what the limiter leaves for it. **Clip** sets how many dB of each peak above the ceiling are clipped instead of limited (Off by default), and **Shape** sets the clipper from Soft (rounded peaks) to Hard (flat peaks, brighter and more aggressive).
 
-   The blend is judged over the last 0.4 s, so on a chain that follows the dry on vowels but not on esses (heavy drive, the vocoder) an ess straight after a loud vowel can sit up to about 3 dB under at mid Mix: a mild de-essing.
-4. **Limits** at the **Ceiling** with a look-ahead limiter. More Push is louder and denser; the peaks never pass the ceiling, which is true-peak safe.
-5. **Clips** what the limiter leaves for it. **Clip** sets how many dB of each peak above the ceiling are clipped instead of limited (Off by default), and **Shape** sets the clipper from Soft (rounded peaks) to Hard (flat peaks, brighter and more aggressive). The clipper is oversampled, so it does not add aliasing.
+**Attack and Release decide whether the limiting is clean or crunchy.** A limiter that lets go fast enough follows the low end and adds a dense, buzzy distortion on top of the voice: maximizer crunch, which sounds big on roars and impacts.
 
-**Attack and Release decide whether the limiting is clean or crunchy.** When the limiter's gain recovers quickly enough to move between the peaks of a low note's waveform, it turns that waveform's every peak down a little and lets it back up in between. That reshapes the low end and adds a dense, buzzy distortion on top of the voice: maximizer crunch, which sounds big on roars and impacts.
-
-- **Release** sets how much crunch there is. Very short releases (2 to 10 ms) let the gain follow the bass and crunch clearly; 25 to 60 ms is gritty; from about 200 ms up it is clean.
-- **Attack** sets which frequencies can crunch. The limiter starts turning down this long before each peak, and only notes whose waveform peaks are further apart than that can crunch: roughly everything below 1 / (2 × Attack). At 2 ms (the default) that is everything below about 250 Hz, the whole low end of a creature voice; at 5 ms only the lowest notes; at 10 ms almost nothing. 0.3 to 3 ms is the crunchy range. Shorter attacks are also punchier on transients.
-- **Auto** (on by default) adapts the release to the material and holds the gain steady between bass peaks, so the low end stays clean whatever the Attack. Release still sets how quickly Auto breathes, across its whole range. Turn Auto off to use Release directly.
-
-**The learnt levels are kept.** What IN, ROAR and the level match have learnt is kept when playback stops and saved with the session, so a region plays the same from wherever playback starts and a bounce matches what you heard.
-
-They are learnt on the first play of a take: play it through once, loudest part included, before bouncing. A preset starts from a match measured on dialogue, so the first play is already close. A settings change during playback is heard as it is until the match has heard enough of the voice to weigh it.
+- **Release** sets how much crunch there is. Very short releases (2 to 10 ms) crunch clearly; 25 to 60 ms is gritty; from about 200 ms up it is clean.
+- **Attack** sets how low the crunch reaches. At 2 ms (the default) it is everything below about 250 Hz, the whole low end of a creature voice; at 5 ms only the lowest notes; at 10 ms almost nothing. 0.3 to 3 ms is the crunchy range. Shorter attacks are also punchier.
+- **Auto** (on by default) keeps the low end clean whatever the Attack. Release still sets how quickly Auto breathes. Turn Auto off to use Release directly.
 
 For crunch, turn Auto off, set Release to a few milliseconds, and raise Push until you hear it. Lower Mix to blend the crunched voice with the clean one. The Utility presets Crunch Lift and Smashed are starting points.
+
+**Play a take through once before bouncing.** IN, ROAR and the level match settle on the first play of a take, loudest part included, and the session keeps what they found, so a region plays the same from wherever playback starts and a bounce matches what you heard. A preset starts close on its first play.
 
 ## The dice
 
@@ -468,7 +501,7 @@ Each roll is one step you can take back: right-click any die for **Undo** and **
 
 Once you use another control, these keys go back to the host's own undo; some hosts keep them for themselves anyway, and the right-click menu always works. Undo takes back only what the roll changed, and a knob you turned afterwards stays where you put it, even one the roll had changed.
 
-A preset loaded from the preset bar (the list, the arrows or the preset die) is a step in the same history (see [Presets](#presets)); a preset or session loaded any other way, from the host's program list or a session recall, even the same one again, ends it. The host sees every control a roll changes, so it records the roll and its automation follows.
+A preset loaded from the preset bar (the list, the arrows or the preset die) is a step in the same history (see [Presets](#presets)); a preset or session loaded any other way, from the host's own preset list or a session recall, even the same one again, ends it. The host sees every control a roll changes, so it records the roll and its automation follows.
 
 - **Random preset** (the die beside the preset name): loads a random factory preset, never the one showing. Every factory preset comes up once before any comes up again.
 - **Randomise all** (the die after the last module): a new creature. It turns three to seven modules on and the rest off (at least two of them ones that change the voice, not only CLEAN, DE-ESS, DETAIL and TAME), and gives every module's knobs and modes new settings. A dot appears after the preset name, as for any edit. **Shift-click** it to roll new settings for the modules that are on only: every On switch, and every module that is off, stays as it is.
@@ -485,9 +518,9 @@ One RANDOMISE ALL roll from the Big Bad Narrator preset. Before, PITCH, CHAMBER,
 
 <img src="docs/roll-after.jpg" alt="The same window after one RANDOMISE ALL roll: a dot follows the name Big Bad Narrator, and CLEAN, VOCODER, RING, GROWL, ENSEMBLE and SUB are on with new settings while the other modules are off; the cloud has drifted to a clear blue lit with straw-yellow light, the sheet and the controls' accent have turned blue with it, and the blot has gathered into two broad, smoky wings either side of a small dark head" width="880">
 
-A roll only lands where a knob is useful: each knob rolls inside the range the [parameter audit](docs/parameter-audit.md) found usable, never into its dead or harmful ends (PITCH −14 to −2 st, Swirl up to 50% and its Deep 6 circuit up to 30%, Ring Freq 60–450 Hz, Chamber 15–65%, and so on), and each mode is picked evenly from its options (Boom leaves out Heavy).
+A roll only lands where a knob is useful, never in its dead or harsh corners, and each mode is picked evenly from its options (Boom leaves out Heavy).
 
-The dice never move a module or touch IN or OUTPUT, so the level stays safe: on five real voice takes, 200 rolls each, 993 of the 1,000 rolls played within 3 LU of Init (the other seven, all on one take, 3.0 to 4.0 LU louder), and none went over the ceiling. Knobs glide to their new values and modules fade in and out, so a roll does not click while audio plays.
+The dice never move a module or touch IN or OUTPUT, so the level stays about where it was and nothing passes the ceiling. Knobs glide to their new values and modules fade in and out, so a roll does not click while audio plays.
 
 ## Presets
 
@@ -533,9 +566,7 @@ A few contrasting presets, each playing the same voice, with the colour settled 
 <img src="docs/preset-upside-down.gif" alt="Upside Down: CLEAN, DE-ESS, DETAIL, PITCH at 0 st, ROAR, TAME, SUB at Tight, ENSEMBLE and CHAMBER last in Concrete Room; a body between two curling wings, in teal-grey cloud on a sea-green sheet" width="440"> <img src="docs/preset-spore-throat.gif" alt="Spore Throat: no pitch change and no room, with CLEAN on Radio, DE-ESS, DETAIL, GROWL on Rattle, ROAR on Mic and OVERTONE on Speaker, Lean; a wide blot on long legs that curl at their feet, in crimson rose cloud on a rose sheet" width="440">
 <img src="docs/preset-ball-bearing.gif" alt="Ball Bearing: PITCH at +12 st on Snap, CLEAN, VOCODER, RING, SHIMMER, DE-ESS, DETAIL, CHAMBER in Padded Cell with the Tiny speaker and OVERTONE on; a broad blot with two horned arms swept up, in pale sky-blue cloud" width="440"> <img src="docs/preset-stairwell-stalker.gif" alt="Stairwell Stalker: PITCH at -4 st, CLEAN, DE-ESS, DETAIL, SHIMMER, GROWL on Rattle, SWIRL, ROAR, ENSEMBLE, TAME, SUB and CHAMBER last in Tower Block at full width; a dense blot with feathered wings spread across its top, in slate-blue cloud" width="440">
 
-Each preset's settings sit in the useful part of every knob's travel, as measured in [docs/parameter-audit.md](docs/parameter-audit.md), and every preset except the deliberately loud Utility ones (Loud & Contained, Crunch Lift and Smashed) plays within about 0.6 LU of Init on dialogue once the level stages have learnt the take (measured as the median over seven dialogue takes, on the fourth play).
-
-Each preset also carries the level match measured for it on that dialogue, so its first play starts close.
+Every preset except the deliberately loud Utility ones (Loud & Contained, Crunch Lift and Smashed) plays at about the same loudness as Init, and starts close to it on its first play.
 
 Thirteen presets use CHAMBER:
 
@@ -557,9 +588,9 @@ Each preset is a small `.roarschachpreset` XML file, easy to back up and share. 
 
 ## Visualiser
 
-The view above the chain is drawn live in OpenGL from the audio and the controls: an abstract ink creature, a mirrored blot that the voice gathers out of a cloudy sky. It is not a face or a figure; what it looks like is left to you.
+The view above the chain is an ink creature: a mirrored blot that the voice gathers out of a cloudy sky. It moves with the voice and shows what the modules are doing; it does nothing to the sound. It is not a face or a figure; what it looks like is left to you.
 
-**Asleep**, the view is a slow sky of lit cloud in three layers, with banks, gaps and shaded undersides, a cool blue-grey at the default settings. The cloud is faintly grey because it carries a little ink everywhere.
+**Asleep**, the view is a slow sky of lit cloud, with banks, gaps and shaded undersides, a cool blue-grey at the default settings. The cloud is faintly grey because it carries a little ink everywhere.
 
 **When a voice comes in**, the cloud near the middle starts to turn, and the ink in it streams inwards along mirrored eddies, leaving the cloud it came from paler. It gathers first as dark shreds in several places, then they join into one folded mass: a body on the middle line, lobes and limbs to both sides, bays where the cloud shows through. Where the ink is densest the cloud in front of it parts.
 
@@ -575,13 +606,11 @@ Until a new instance first hears sound, one line of help appears at the bottom o
 
 **When the voice stops**, the ink lets go: its limbs tear into ribbons first, then smoke, then the grey of the cloud, and a few seconds later nothing of its outline is left. After 1.5 seconds of silence the label ASLEEP appears; the creature gathers itself again as soon as sound comes back.
 
-**While the host bypasses the plug-in**, the creature sleeps. The chain keeps running underneath so that leaving bypass is seamless, but the view treats what it does as silence: the ink lets go at once, nothing ripples it, the F0 and DETAIL readouts and the chain's meters rest, and the unheard sound does not grow the creature.
-
-It also goes to sleep at once when the host stops sending audio. As soon as the host processes sound again, the creature wakes with it.
+**While the host bypasses the plug-in**, or stops sending audio, the creature sleeps: the ink lets go at once, nothing ripples it, and the readouts and the chain's meters rest. It wakes as soon as the host plays sound through it again.
 
 <img src="docs/view-dissolving.gif" alt="The voice has stopped: the blot loosens, its middle clears unevenly and the ink tears into grey smoke that drifts back into the cloud" width="720">
 
-**Every blot is different.** Each instance grows its blot from its own seed, and each preset gives it a different one, so the same preset looks different in another session. The seed and how far the creature has evolved are saved with the session.
+**Every blot is different.** Each instance grows its blot from its own seed, and each preset gives it a different one, so the same preset looks different in another session. The session keeps the blot and how far it has grown.
 
 **It evolves.** Sustained intensity (loud, heated, growling, driven sound, not just high knob settings) slowly grows it: a young blot is a dense mass the eddies barely tear; as it grows, more lobes and limbs arrive one at a time, the eddies tear it into ribbons, and branches keep reaching outwards. The change takes minutes, not seconds, and never jumps.
 
@@ -600,7 +629,7 @@ Which modules carry the sound also leans its character: SHIMMER, SWIRL and ENSEM
 
 Mixed settings mix their colours: heavy drive with the vocoder is a rust, drive with SWIRL a crimson rose, the vocoder with SWIRL an indigo, drive in a big room a warm stone and the vocoder in one a teal. Only the modules that are on and how far their knobs are turned count, not where they sit in the chain. Init and light settings keep the pale blue-grey, and so does Mix at 0%.
 
-The dense ink stays near black in every colour; its thin edges and the loose ink in the cloud take a little of the hue, and the light in the rift keeps a warm glow of its own. The colour never jumps: after a preset change, a roll of the dice or a turned knob it drifts to the new colour over several seconds, turning round the colour wheel no faster than a twelfth of the way each second, through soft tones rather than grey.
+The dense ink stays near black in every colour; its thin edges and the loose ink in the cloud take a little of the hue, and the light in the rift keeps a warm glow of its own. The colour never jumps: after a preset change, a roll of the dice or a turned knob it drifts to the new colour over several seconds.
 
 The window follows the cloud too: its paper takes a pale wash of the same colour and the controls one deeper accent of it, always light enough that the near-black ink of the text, knobs and meters stays easy to read.
 
@@ -608,19 +637,17 @@ The window follows the cloud too: its paper takes a pale wash of the same colour
 
 Right-click the creature for **Evolution: Live** (it keeps evolving), **Evolution: Frozen** (it holds its current form and colour, also after the editor is closed or the project reloaded; it still moves with the voice) and **Reset creature** (it eases back to a young blot over a few seconds and grows a new one).
 
-Under **Visualiser**, **Full** draws the creature as smoothly as the graphics card allows, **Low** draws it at a lighter quality and at most 15 frames a second, and **Off** shows a still cloud and leaves the graphics card alone (the readouts and the ASLEEP label still follow the sound); the choice is kept on this computer and applies to every instance.
-
-The view draws nothing while it is hidden. On macOS it also stops while its window is minimised, and slows to two frames a second while its window is covered or on another desktop.
+Under **Visualiser** in the same menu, **Full** shows the creature at its best, **Low** is lighter on the computer, and **Off** shows a still cloud (the readouts and the ASLEEP label still follow the sound). The choice applies to every instance on this computer.
 
 <img src="docs/creature-menu.jpg" alt="The creature's right-click menu over the ember-tinted view: a CREATURE heading with Evolution: Live (ticked), Evolution: Frozen and Reset creature, then a VISUALISER heading with Full (ticked), Low and Off, each with a short description" width="445">
 
-Whatever form it has taken, every module leaves its own trace on it, each a different kind of change to the shape, the flow or the ink, and each as strong as the module is working (nothing while it is Off). The traces on the shape share one limit, so with many modules on at once they still bend one blot.
+**Each module leaves its own trace.** Whatever form the creature has taken, every module changes the shape, the flow or the ink in its own way, as strongly as the module is working (nothing while it is Off), so you can see which modules are doing the work. With many on at once they still bend one blot.
 
 - **PITCH** sets its weight: shifted down the mass is wider and lower and its loose ink sinks; shifted up it is taller and thinner and the ink rises. SIZE makes it larger.
 - **CLEAN** tidies it: the frayed edge pulls back to a clean one, and while the gate is shut the limbs draw back towards the body and the rift closes.
 - **DE-ESS**: each S throws a fine spray of ink off the rim round the rift, drawn back in as the de-esser acts.
 - **DETAIL** sets the edge's fingers: Low gives it broad scallops, High a hairline fringe.
-- **VOCODER** lays layers through the ink along the way it is carried, from its 32 bands; Gravel makes the ink clot.
+- **VOCODER** lays layers through the ink along the way it is carried; Gravel makes the ink clot.
 - **RING** sends ripples through the shape from the rift, spaced by the carrier.
 - **SHIMMER** sends small pale beads rising through the dark ink.
 - **GROWL** runs an uneven ruffle along the edge at the growl's own rate and depth.
@@ -643,19 +670,21 @@ A stronger hit makes a larger swell. A hit that follows close behind adds to the
 
 <img src="docs/view-ripple.gif" alt="A dark mirrored blot swirling in pale blue-grey cloud with a quiet voice; two heavy thumps each send one lit swell out from the blot's edge through the cloud, which heaves and settles" width="720">
 
-The top corners show the voice's pitch (F0) and how much DETAIL is lifting and holding. On slower graphics cards the creature lowers its own detail to stay smooth; without OpenGL the view shows a still cloud.
+The top corners show the voice's pitch (F0) and how much DETAIL is lifting and holding.
 
 ## About and updates
 
-Click **?** at the top right to open the About window, with the credits, a five-step quick start, the latency the plug-in reports to the host (in milliseconds and samples, at the current sample rate), the version and the license. CHECK FOR UPDATES asks GitHub for the latest Roarschach release and tells you if a newer one is out. Roarschach only checks when you click it.
+The About window, behind **?** at the top right, has the credits, a five-step quick start, the plug-in's latency, the version and the license. CHECK FOR UPDATES looks online for the latest Roarschach release and tells you if a newer one is out. Roarschach only checks when you click it.
 
 <img src="docs/about.png" alt="The About window: created by Samuel Justice, a five-step quick start with the latency the plug-in reports (45.7 ms, 2192 samples at 48 kHz), the CHECK FOR UPDATES button and the MIT license" width="500">
 
 ## In the host
 
-Latency is constant at about 46 ms (2192 samples at 48 kHz), the same for every setting and every module order, and is reported to the host so it is compensated. Host bypass stays in time and switches without clicks.
+Latency is about 46 ms. It is the same for every setting and every module order, and the host compensates for it. Host bypass stays in time and switches without clicks. The output rolls off gently above 18 kHz.
 
-It runs mono or stereo, with full DAW automation. Every parameter, the module order, the preset name and the window size are saved with your session, and the factory presets are exposed to the host as programs.
+It runs on mono or stereo tracks, with full automation. Every parameter, the module order, the preset name and the window size are saved with your session, and the factory presets also appear in the host's own preset list.
+
+**Automating the order.** The fourteen modules other than CHAMBER each have a position parameter, 1st to 14th, that counts only those fourteen; CHAMBER's position parameter is the place it is inserted among them (before 1st, after 1st, ... after 14th). The tiles number all fifteen, so for a module after CHAMBER the host shows one place lower than its tile.
 
 **Names in the host.** Each parameter's name in the host starts with its module: PITCH Size, ROAR Drive, ENSEMBLE Width, OUTPUT Clip Shape, IN Gain. A host that shows short names gets the longest form that fits, such as PI Size.
 
@@ -696,6 +725,10 @@ Options:
 - Copy the `.vst3` bundle to `~/Library/Audio/Plug-Ins/VST3/`
 - Copy the `.component` bundle to `~/Library/Audio/Plug-Ins/Components/`
 
+### Measurements
+
+Every knob's travel was measured on real voice recordings and mapped so that all of it does something, and the dice and the presets stay inside the useful part of it; the measurements are in [docs/parameter-audit.md](docs/parameter-audit.md).
+
 ## Credits
 
 Created by Samuel Justice, Creative Sound Supervisor at [Sweet Justice](https://www.sweetjusticesound.com).
@@ -708,5 +741,3 @@ Created by Samuel Justice, Creative Sound Supervisor at [Sweet Justice](https://
 The code is under the MIT License. See [LICENSE](LICENSE) for details.
 
 CHAMBER's bundled rooms (the room captures that release builds carry inside the plug-in) are not covered by the MIT License: they are © Samuel Justice, all rights reserved, and licensed for use only within Roarschach. See [LICENSE-IRS](LICENSE-IRS).
-
-The measurements behind every knob's range and taper are in [docs/parameter-audit.md](docs/parameter-audit.md).
