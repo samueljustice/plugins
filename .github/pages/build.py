@@ -224,6 +224,9 @@ m = re.search(r"<p[^>]*>\s*<strong>(.*?)</strong>\s*</p>", doc, re.S)
 tagline_html = m.group(1).strip() if m else "Some of the toys and utilities I've made for us at Sweet Justice Sound, given for free."
 tagline_html = re.sub(r'<a ([^>]*)>', lambda a: '<a ' + re.sub(r'\s*(target|rel)="[^"]*"', '', a.group(1)) + ' target="_blank" rel="noopener">', tagline_html)
 tagline = html.unescape(re.sub(r"<[^>]+>", "", tagline_html))
+# The paragraph straight after that line (how these came to be made), shown under it at the top of the page.
+m = re.search(r"<p[^>]*>\s*<strong>.*?</strong>\s*</p>\s*<p[^>]*>((?:(?!</p>).)*?)</p>", doc, re.S)
+about_html = m.group(1).strip() if m and "<img" not in m.group(1) else ""
 def _inside_item(v: str) -> str:
     m = re.match(r"(.+?)\s+(\d+(?:\.\d+)+)$", v)
     if not m:
@@ -348,6 +351,8 @@ page = f"""<!doctype html>
   .tagline {{ font-size: clamp(22px, 2.6vw, 30px); line-height: 1.25; margin: 0; max-width: 20em; }}
   .tagline a {{ color: inherit; text-decoration: none; border-bottom: 2px solid var(--red); }}
   .tagline a:hover {{ color: var(--red); }}
+  .about {{ font-size: 17px; line-height: 1.5; margin: 18px 0 22px; max-width: 34em; color: var(--dim); }}
+  .about a {{ color: var(--paper); }}
   .count {{ display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin: 30px 0 0; }}
   .count .n {{ font: 800 clamp(40px, 5.4vw, 64px)/1 var(--display); letter-spacing: -.035em; color: var(--red); font-variant-numeric: tabular-nums; }}
   .count .label {{ color: var(--dim); margin: 0; }}
@@ -474,6 +479,7 @@ page = f"""<!doctype html>
     <h1>Sammy J's<br><em>Plugins</em></h1>
     {wave}
     <p class="tagline">{tagline_html}</p>
+    {f'<p class="about">{fix_links(about_html)}</p>' if about_html else ''}
     <p class="tagline learn">Learn how they work below (turn the page on each one).</p>
     <p class="count{' ready' if downloads else ''}" id="count" data-retired="{retired}"><span class="n">{downloads}</span><span class="label">downloads so far</span></p>
   </div>
