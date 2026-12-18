@@ -1,0 +1,17 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/soundadvice/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/window.png, 1120 x 720, the paper half of docs/screenshot.png); each mark sits beside the part it names, never on its text. Cards without a lead take the first sentence of the chapter the anchor names.",
+  "picture": "docs/window.png",
+  "spots": [
+    { "mark": "1", "label": "Category", "anchor": "categories", "x": 0.5893, "y": 0.0833 },
+    { "mark": "2", "label": "Night and paper", "anchor": "night-and-paper", "x": 0.8929, "y": 0.0833 },
+    { "mark": "3", "label": "The entry", "anchor": "the-entries", "x": 0.6205, "y": 0.1764 },
+    { "mark": "4", "label": "Who said it", "anchor": "who-said-it-and-where", "x": 0.65, "y": 0.7819,
+      "lead": "Click a person's name to open their IMDb (or other profile) page." },
+    { "mark": "5", "label": "Where it came from", "anchor": "who-said-it-and-where", "x": 0.7054, "y": 0.9222,
+      "lead": "Click the source line at the foot of the page to read the original article." },
+    { "mark": "6", "label": "The one before", "anchor": "another-and-the-one-before", "x": 0.1071, "y": 0.9222,
+      "lead": "The ‹ at the bottom left brings back the one before." },
+    { "mark": "7", "label": "The die", "anchor": "another-and-the-one-before", "x": 0.8795, "y": 0.9222,
+      "lead": "The die deals another entry from the same category." }
+  ]
+}
