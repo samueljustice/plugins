@@ -1,0 +1,14 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/reversinator/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/screenshot.png, 1640 x 1224); each mark sits where docs/guide/overview.png prints the same number, beside the part's name. The card text is the first sentence of the chapter the anchor names.",
+  "picture": "docs/screenshot.png",
+  "spots": [
+    { "mark": "1", "label": "Snippet display", "anchor": "snippet-display", "x": 0.4994, "y": 0.1185 },
+    { "mark": "2", "label": "MODE", "anchor": "mode", "x": 0.2433, "y": 0.4322 },
+    { "mark": "3", "label": "REVERSER", "anchor": "reverser", "x": 0.6018, "y": 0.5319 },
+    { "mark": "4", "label": "TIME", "anchor": "time", "x": 0.3872, "y": 0.9469 },
+    { "mark": "5", "label": "FEEDBACK DEPTH", "anchor": "feedback-depth", "x": 0.5457, "y": 0.9469 },
+    { "mark": "6", "label": "VOLUME", "anchor": "volume", "x": 0.9213, "y": 0.4322 },
+    { "mark": "7", "label": "About and updates", "anchor": "about-and-updates", "x": 0.9262, "y": 0.0458 },
+    { "mark": "8", "label": "The window size", "anchor": "the-window-size", "x": 0.9555, "y": 0.9812 }
+  ]
+}

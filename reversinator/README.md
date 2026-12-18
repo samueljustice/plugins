@@ -1,55 +1,96 @@
 # SammyJs Reversinator
 
-A VST3/AU real-time reverser for macOS and Windows. Reversinator recreates **Backwards Machine** (The Sound Guy, 2007), a plugin that "reverses continuous audio in real time". Its three effects, Reverse Playback, Forward Backwards and Reverse Repeat, were rebuilt from a study of the original's signal flow, so they behave and sound like it. They run inside a new interface that shows the reverser at work.
+A real-time reverser by **Samuel Justice**: it plays the sound coming in backwards, snippet by snippet, as it arrives. Use it for reverse reverbs, backwards transitions, slowly breathing ambiences and echoes that alternate direction.
+
+Reversinator recreates **Backwards Machine** (The Sound Guy, 2007), a plugin that "reverses continuous audio in real time". Its three effects, Reverse Playback, Forward Backwards and Reverse Repeat, were rebuilt from a study of the original's signal flow, so they behave and sound like it. They run inside a new interface that shows the reverser at work.
 
 It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/releases/latest), one installer for all of these plug-ins.
 
-![Reversinator](docs/screenshot.png)
+## Start here
 
-## Overview
+1. Put it on a track and play. The road in the display fills with the sound as it comes in.
+2. Choose an effect with one of the three MODE keys. Reverse Playback, the default, gives a continuous backwards stream.
+3. Set the length of each backwards snippet with the hourglass, TIME. The default of 2 seconds tends to sound best.
+4. Press the big REVERSER key to switch between the effect and the forwards sound.
+5. Set the levels under VOLUME: WET MIX for the effect, DRY MIX to hear the original with it. FEEDBACK DEPTH, beside the hourglass, turns the effect into cascading echoes.
 
-Reversinator has the three Backwards Machine effects, with the original's sweeps, windows, vibrato, feedback routing, gain staging, parameter ranges and control tapers.
+### Starting points
 
-It was checked against the original. The vendor's dry demo clip, run through Reversinator, nulls against the vendor's own Backwards Machine renders of it:
+- **Reverse reverb.** Put Reversinator before a reverb, then print and reverse the result, or simply use Reverse Playback on a reverb return.
+- **Transitions.** Automate REVERSER to flip a phrase backwards and return cleanly on the downbeat.
+- **Ambience.** Forward Backwards with a long TIME and some DRY MIX turns a loop into a slowly breathing palindrome.
+- **Cascades.** Reverse Playback with 40–75% feedback builds layered, alternating-direction echoes.
+- **Matching the tempo.** The effect often sounds just as interesting out of time, but to get close use `TIME = N × 60 / BPM` with N = 1, 2, 4 and so on. For example, at 120 BPM, N = 4 gives 2 seconds, which is one bar of 4/4.
+  - At 44.1 and 48 kHz this is close but not exact: as on the original, over a long passage the effect slowly drifts off the grid. At 120 BPM with TIME at 2 s, that is about 40 ms per minute. At 88.2 kHz and above it stays on the grid.
 
-| Effect | Correlation | Residual |
-|---|---|---|
-| Reverse Playback | 0.9994 | 29 dB down |
-| Forward Backwards | 0.9995 | 30 dB down |
-| Reverse Repeat | 0.9990 | 27 dB down |
+## How it is laid out
 
-For comparison, a single 192 kbps MP3 round trip, the format the demos were published in, leaves about 33 dB. The renders match how the vendor made the demos: processed at 44.1 kHz with the snippet clock started 448 samples before the clip, and Reverse Repeat at the TIME its demo used (2.0047 s).
+The window follows the original's layout, built like hardware: the snippet display along the top, then three coloured mode keys, the big REVERSER key, an hourglass TIME control, a feedback loop and the VOLUME faders.
 
-Nothing clicks. REVERSER switches with a 10 ms crossfade, as on the original. TIME changes crossfade between the old and new read positions. Switching effects crossfades straight into the new one, because every effect shares the same input history. Host bypass crossfades too, and the effect keeps running underneath, so un-bypassing lands in a live effect. Wet, dry and feedback changes are smoothed. All of this is independent of the host's buffer size.
+<img src="docs/screenshot.png" width="820" alt="The Reversinator window: the snippet display along the top, with the road running back from NOW; under it the MODE panel with its three keys, the REVERSER panel with the big square key, the TIME hourglass and the FEEDBACK DEPTH loop, and the VOLUME panel with the WET MIX and DRY MIX faders; the ? button at the top right and the resize grip in the bottom-right corner">
 
-The display is an OpenGL scene: a road running from now into the past, as wide as the input was loud, with each read head drawn as a gate of light sweeping back along it, so you can see what each effect is doing. The interface follows the original's layout, built like hardware: three coloured mode keys, the big REVERSER key, an hourglass TIME control and a feedback loop. The window is resizable from 75% to 200%.
+- **1** [Snippet display](#snippet-display)
+- **2** [MODE](#mode)
+- **3** [REVERSER](#reverser)
+- **4** [TIME](#time)
+- **5** [FEEDBACK DEPTH](#feedback-depth)
+- **6** [VOLUME](#volume)
+- **7** [About and updates](#about-and-updates)
+- **8** [The window size](#the-window-size)
 
-It runs mono or stereo at any sample rate. The effect itself is a delay, so no latency is reported to the host.
+### The window size
 
-## A tour of the window
+Drag the grip in the bottom-right corner to resize the window, from 75% to 200% of its normal size. The proportions stay the same, and the size is saved with your session.
 
-<img src="docs/guide/overview.png" width="820" alt="The Reversinator window with its parts numbered: 1 snippet display, 2 MODE, 3 REVERSER, 4 TIME, 5 FEEDBACK DEPTH, 6 VOLUME, 7 the About button, 8 the resize grip">
+## Using the controls
 
-1. [Snippet display](#1-snippet-display)
-2. [MODE](#2-mode)
-3. [REVERSER](#3-reverser)
-4. [TIME](#4-time)
-5. [FEEDBACK DEPTH](#5-feedback-depth)
-6. [VOLUME](#6-volume)
-7. [About](#7-about)
-8. [Resizing](#8-resizing)
+Nothing clicks: you can switch and sweep every control while audio plays.
 
-### 1. Snippet display
+| To | Do this |
+|---|---|
+| Set TIME, FEEDBACK DEPTH, WET MIX or DRY MIX | Drag the control up or down. A click on it jumps straight to that point. |
+| Nudge one of them | Scroll the mouse wheel over it. |
+| Reset one of them to its default | Double-click it, or Alt-click it (Option-click on a Mac). |
+| Type a value | Click the value above the control (see below). |
+| Choose an effect | Click its key. |
+| Switch REVERSER | Click the big square key. |
+| See what a control does | Rest the mouse on it. |
 
-The display shows the last few seconds of input and where the effect is reading from it, as a road seen in perspective. **NOW** is the near edge at the bottom, and the past runs away to the horizon, with a line across for every second.
+### Typing a value
+
+Clicking a value opens it for typing with the text selected, so you can type straight over it. The unit is optional: `1.5` and `1.5 s` both work. A value outside the range is set to the nearest end of it.
+
+<img src="docs/guide/typing.png" width="344" alt="TIME's value box open for typing, its text selected"> <img src="docs/guide/edit-menu.png" width="344" alt="The right-click menu of a value box: Cut, Copy, Paste, Delete, Select All, Undo, Redo">
+
+Press Return to set the value, Tab to set it and move on to the next one, or Escape to leave it unchanged. Right-click while typing for Cut, Copy, Paste, Delete, Select All, Undo and Redo.
+
+### Tooltips
+
+Rest the mouse on any control for a moment and a tooltip says what it does.
+
+<img src="docs/guide/tooltip.png" width="560" alt="The tooltip for TIME, shown with the mouse resting on the hourglass">
+
+### Keyboard
+
+When the host passes keystrokes to the plugin window, Tab and Shift-Tab move the keyboard focus through the mode keys, REVERSER, the four value boxes and **?**. A blue ring shows which key has it, and Return presses that one. A value box opens for typing as soon as Tab reaches it.
+
+<img src="docs/guide/focus.png" width="248" alt="The MODE panel with Reverse Playback lit and the blue keyboard focus ring on Forward Backwards">
+
+The ring appears only once you press Tab, and a click hides it again. Above, Reverse Playback is playing and the ring is on Forward Backwards.
+
+## Snippet display
+
+The display shows what the reverser is doing: the last few seconds of input as a road, and where the effect is reading from it.
+
+The road is seen in perspective. **NOW** is the near edge at the bottom, and the past runs away to the horizon, with a line across for every second.
 
 - The road is the input's level: the louder the input was at a moment, the wider the road is there.
 - The amber line along the near edge is where new audio comes in.
 - Each gate of light across the road, with a post at each side, is a **read head**: the point in the input being played back. A head starts at NOW and sweeps back to 2 × TIME ago, playing what it passes backwards at normal speed. It brightens as its snippet fades in and dims as it fades out.
 - Stars stream out of the horizon while the effect is reversing.
-- Top left is the effect's name. Top right is **REVERSING** or **FORWARDS** (see [REVERSER](#3-reverser)) and the TIME setting.
+- Top left is the effect's name. Top right is **REVERSING** or **FORWARDS** (see [REVERSER](#reverser)) and the TIME setting.
 
-The road always shows enough history for every head, a little over twice TIME (two and a half times in Reverse Repeat). Seconds near the horizon are drawn closer together. If OpenGL is not available, the display falls back to a flat timeline with NOW at the right-hand edge. Each effect at TIME 2.00 s:
+The road always shows enough history for every head, a little over twice TIME (two and a half times in Reverse Repeat). Seconds near the horizon are drawn closer together. Each effect at TIME 2.00 s:
 
 <img src="docs/guide/display-reverse-playback.png" width="804" alt="The snippet display in Reverse Playback: two gates on the road, one and three seconds back, both half bright">
 
@@ -67,138 +108,98 @@ The road always shows enough history for every head, a little over twice TIME (t
 
 **REVERSER set to forwards**: the scene turns grey and the stars drift back slowly, but the heads keep moving. The effect keeps running, so switching back to reverse lands in it at once.
 
-### 2. MODE
+## MODE
+
+MODE chooses one of three effects: a continuous backwards stream, forwards turning into backwards, or each snippet backwards twice.
 
 <img src="docs/guide/mode.png" width="248" alt="The MODE panel with the Reverse Playback key lit">
 
-Click a key to choose one of the three effects. Each key has its own colour. The one playing stays pushed in and lit, and each key sums up its effect in a line:
+Click a key to choose one of the three effects; the default is Reverse Playback. Each key has its own colour. The one playing stays pushed in and lit, and each key sums up its effect in a line.
 
-- **Reverse Playback**: overlapping backward snippets, for a continuous backwards stream.
-- **Forward Backwards**: fades between the forwards sound and the backwards one.
-- **Reverse Repeat**: each snippet backwards twice, the second time with a slight vibrato.
+Every effect plays snippets of the input backwards at normal speed: each TIME period plays the previous TIME seconds of audio in reverse. Each snippet fades in and out, so there are no clicks where one snippet meets the next.
 
-Switching crossfades into the new effect over 30 ms. Every effect reads the same input history, so the new one is in full flow straight away. [The effects](#the-effects) explains how each one works.
+| Effect | What you hear |
+|---|---|
+| **Reverse Playback** | Two backwards snippets overlap, one fading in as the other fades out. You hear a continuous, overlapping backwards stream. |
+| **Forward Backwards** | The backwards sound and the forwards input take turns, each fading in as the other fades out. The sound smoothly alternates between playing forwards and backwards, once per TIME period. |
+| **Reverse Repeat** | Each backwards snippet is played again half a TIME period later, with a slight vibrato. Each snippet is heard backwards twice. |
 
-### 3. REVERSER
+Switching effects never clicks, and the new one is in full flow straight away, because every effect reads the same input history. The [snippet display](#snippet-display) shows each effect's read heads.
+
+## REVERSER
+
+The big square key switches between the effect and the forwards sound. Automate it to flip a phrase backwards and back on the beat.
 
 <img src="docs/guide/reverser-on.png" width="160" alt="The REVERSER key reversing: lit blue with a left arrow"> <img src="docs/guide/reverser-off.png" width="160" alt="The REVERSER key set to forwards: dark with a right arrow">
-
-The big square key chooses between the effect and the forwards input:
 
 - **Lit blue, arrow left** (the default): you hear the effect, and the display reads REVERSING.
 - **Dark, arrow right**: you hear the input forwards at the WET MIX level, with DRY MIX added, and the display reads FORWARDS.
 
-The switch crossfades over 10 ms, so it never clicks, and the effect keeps running underneath. Automate it to flip a phrase backwards and back on the beat. The label under the key reads REVƎRSƎЯ, partly backwards, as on Backwards Machine.
+The switch never clicks, and the effect keeps running underneath, so switching back lands in a live effect. The label under the key reads REVƎRSƎЯ, partly backwards, as on Backwards Machine.
 
-### 4. TIME
+## TIME
+
+The hourglass sets the length of each snippet that is played backwards, from 0.5 to 4 seconds. The default of 2 seconds tends to sound best.
 
 <img src="docs/guide/time-feedback-min.png" width="344" alt="The hourglass empty at 0.50 s, and the feedback loop dark at 0%"> <img src="docs/guide/time-feedback-max.png" width="344" alt="The hourglass full at 4.00 s, and the feedback loop lit at 75%">
 
 *TIME and FEEDBACK DEPTH at their minimum (left) and maximum (right).*
 
-The hourglass sets the length of each snippet that is played backwards, from 0.5 to 4 seconds. Sand fills it from the bottom as TIME gets longer. The default of 2 seconds tends to sound best. Short times get more of the control's travel: halfway up is about 1.4 s.
+Sand fills the hourglass from the bottom as TIME gets longer. Short times get more of the control's travel: halfway up is about 1.4 s.
 
-TIME changes crossfade over 20 ms from the old timing to the new, so you can sweep it while audio plays. The snippet display shows more or less of the past to match.
+You can sweep TIME while audio plays: it never clicks. The snippet display shows more or less of the past to match. To set TIME to the tempo, see [Starting points](#starting-points).
 
-### 5. FEEDBACK DEPTH
+## FEEDBACK DEPTH
 
-The loop, beside the hourglass, feeds the effect back into itself, from 0 to 75%. It lights up from the bottom as you raise it, and its arrowhead lights fully at the maximum. Each pass through the loop is reversed again, so feedback builds cascades of echoes that alternate direction. It is usually not needed, so the default is 0%. Even at 75% the feedback dies away rather than building up.
+The loop, beside the hourglass, feeds the effect back into itself for repeating, cascading reverses, from 0 to 75%.
 
-### 6. VOLUME
+Each pass through the loop is reversed again, so feedback builds cascades of echoes that alternate direction. It is usually not needed, so the default is 0%. Even at 75% the feedback dies away rather than building up.
+
+The loop lights up from the bottom as you raise it, and its arrowhead lights fully at the maximum.
+
+## VOLUME
+
+VOLUME sets how much you hear of the effect and of the original input.
 
 <img src="docs/guide/volume.png" width="200" alt="The VOLUME panel: WET MIX at 100% and DRY MIX at 25%">
 
-- **WET MIX**: the level of the effect, and of the forwards input when REVERSER is set to forwards. The default is 100%.
-- **DRY MIX**: mixes in the original input. Usually 0% (the default), but useful for hearing forwards and backwards together.
+- **WET MIX** (0 to 100%): the level of the effect, and of the forwards input when REVERSER is set to forwards. The default is 100%.
+- **DRY MIX** (0 to 100%): mixes in the original input. Usually 0% (the default), but useful for hearing forwards and backwards together.
 
-Both use the original's squared law, so 50% is -12 dB. The ticks mark every 25%.
+Both follow the original's curve, so 50% is -12 dB. The ticks mark every 25%.
 
-### 7. About
-
-<img src="docs/guide/about.png" width="464" alt="The About panel: version, build date, links, CHECK FOR UPDATES and the licence">
+## About and updates
 
 **?** at the top right opens the About panel: the version and build date, links to the website and email, and the licence. Close it with **×** or by clicking outside it. While it is open, Tab moves only between its own controls.
 
-**CHECK FOR UPDATES** asks GitHub for the latest Reversinator release and tells you whether you have it ("You have the latest version" or "Version x.y.z is available"), or why it could not check. The plugin contacts GitHub only when you click this button. New versions are on the [releases page](https://github.com/samueljustice/plugins/releases).
+<img src="docs/guide/about.png" width="464" alt="The About panel: version, build date, links, CHECK FOR UPDATES and the licence">
 
-### 8. Resizing
+**CHECK FOR UPDATES** looks online for the latest Reversinator release and tells you whether you have it ("You have the latest version" or "Version x.y.z is available"), or why it could not check. New versions are on the [releases page](https://github.com/samueljustice/plugins/releases).
 
-Drag the grip in the bottom-right corner to resize the window, from 75% to 200% of its normal size (615 × 459 to 1640 × 1224). The proportions stay the same, and the size is saved with your session.
+When you open the window and a newer release has been published, a small window offers **Download** (the Sammy J's Plugins page), **Later** or **Skip this version**. It looks at most once a day, and says nothing when you are offline.
 
-## Mouse and keyboard
+## Compared with Backwards Machine
 
-| To | Do this |
-|---|---|
-| Set TIME, FEEDBACK DEPTH, WET MIX or DRY MIX | Drag the control up or down. A click on it jumps straight to that point. |
-| Nudge one of them | Scroll the mouse wheel over it. |
-| Reset one of them to its default | Double-click it, or Alt-click it (Option-click on a Mac). |
-| Type a value | Click the value above the control (see below). |
-| Choose an effect | Click its key. |
-| Switch REVERSER | Click the big square key. |
-| See what a control does | Rest the mouse on it. |
+The sound is the original's: run through the same audio, Reversinator's three effects match the original's own renders closely. It deliberately differs only where Backwards Machine glitched:
 
-### Typing a value
+- **Moving TIME** never glitches. The original glitched, more or less depending on the host's buffer size.
+- **Switching effects** goes straight into the new effect, already in full flow. The original went silent while it filled up again.
+- **Long TIME settings** work across the whole range. In Reverse Playback and Reverse Repeat, the original played the wrong audio at the end of each snippet above about 3 s (at 44.1 kHz).
+- **REVERSER** always switches smoothly. The original's switch got shorter when the host's buffer was small.
+- **Tuning at high sample rates.** At 88.2 kHz and above, the reversed audio is exactly in tune and each snippet lasts exactly TIME.
+  - At 44.1 and 48 kHz, the original plays parts of each snippet a few cents sharp or flat (up to about a quarter of a semitone at some TIME settings), and there Reversinator keeps that, sample for sample.
+  - At higher rates the original's error grows: half a semitone at 96 kHz, and a whole semitone at 192 kHz.
 
-<img src="docs/guide/typing.png" width="344" alt="TIME's value box open for typing, its text selected"> <img src="docs/guide/edit-menu.png" width="344" alt="The right-click menu of a value box: Cut, Copy, Paste, Delete, Select All, Undo, Redo">
+## In the host
 
-Clicking a value opens it for typing with the text selected, so you can type straight over it. The unit is optional: `1.5` and `1.5 s` both work. A value outside the range is set to the nearest end of it. Press Return to set the value, Tab to set it and move on to the next one, or Escape to leave it unchanged. Right-click while typing for Cut, Copy, Paste, Delete, Select All, Undo and Redo.
+There is no latency. It runs mono or stereo at any sample rate.
 
-### Tooltips
+Hosts list the controls for automation as Effect Mode, Reverser, Time, Feedback Depth, Wet Mix and Dry Mix. Host bypass never clicks, and the effect keeps running underneath, so un-bypassing lands in a live effect.
 
-<img src="docs/guide/tooltip.png" width="560" alt="The tooltip for TIME, shown with the mouse resting on the hourglass">
+## System requirements
 
-Rest the mouse on any control for a moment and a tooltip says what it does.
-
-### Keyboard
-
-<img src="docs/guide/focus.png" width="248" alt="The MODE panel with Reverse Playback lit and the blue keyboard focus ring on Forward Backwards">
-
-When the host passes keystrokes to the plugin window, Tab and Shift-Tab move the keyboard focus through the mode keys, REVERSER, the four value boxes and **?**. A blue ring shows which key has it, and Return presses that one. A value box opens for typing as soon as Tab reaches it. The ring appears only once you press Tab, and a click hides it again. Above, Reverse Playback is playing and the ring is on Forward Backwards.
-
-## The effects
-
-Every effect is built from the same voice. A delay line's delay time is swept by a sawtooth from 0 up to 2 × TIME over each TIME period, so the read head runs backwards through the input at normal speed: each period plays the previous TIME seconds of audio in reverse. A `0.5 + 0.5·sin` window fades each snippet in and out, and is silent at the exact moment the sweep jumps back. That is why there are no clicks at the snippet boundaries.
-
-| Effect | What you hear |
-|---|---|
-| **Reverse Playback** | Two voices half a period apart, so their windows always add up to one. You hear a continuous, overlapping backwards stream. |
-| **Forward Backwards** | One backwards voice crossfaded against the dry input on the opposite window. The sound smoothly alternates between playing forwards and backwards, once per TIME period. |
-| **Reverse Repeat** | One backwards voice, plus a copy of it played again half a period later with a slight 5 Hz vibrato. Each snippet is heard backwards twice. |
-
-The [snippet display](#1-snippet-display) draws each voice as a read head.
-
-**Feedback** sends each voice's output back into its own delay line, so repeats are re-reversed into cascades that alternate direction. As on the original, each delay line's input is halved and the output doubled, so FEEDBACK DEPTH is the true loop gain. At the 75% maximum, the feedback dies away rather than running away.
-
-### Differences from the original
-
-The sound is the original's. Reversinator deliberately differs only where Backwards Machine glitched:
-
-- **Moving TIME** crossfades over 20 ms from read heads still running on the old timing to heads on the new timing. The original crossfaded over one host buffer from a frozen read head, so how much it glitched depended on the buffer size.
-- **Switching effects** crossfades over 30 ms into the new effect, which starts with the input history already in place. The original cut to silence and refilled its buffers.
-- **Long TIME settings** work across the whole range. In Reverse Playback and Reverse Repeat, the original's delay memory wrapped above about 3 s (at 44.1 kHz), so the end of each snippet read the wrong audio.
-- **REVERSER** always crossfades over a full 10 ms. The original's crossfade was shortened when the host buffer was smaller than 10 ms.
-- **Sample rates above 50 kHz** (88.2 kHz and up) use a double-precision snippet clock, so the reversed audio is exactly in tune and each snippet lasts exactly TIME. The original's float32 clock loses precision as the sample rate rises. Up to 50 kHz, which includes 44.1 and 48 kHz, it makes parts of each snippet play a few cents sharp or flat (up to about a quarter of a semitone at some TIME settings), and there Reversinator keeps it, sample for sample. At 96 kHz the error would reach half a semitone, and at 192 kHz a whole semitone.
-
-## Controls
-
-| Control | Range | Default | Description |
-|---|---|---|---|
-| **Mode** | 3 effects | Reverse Playback | Reverse Playback, Forward Backwards or Reverse Repeat. |
-| **REVERSER** | Reverse / Forward | Reverse | Whether you hear the effect or the original forwards audio, at the wet level. The effect keeps running either way, so switching back lands in a live effect. |
-| **TIME** | 0.5 – 4 s | 2.00 s | The length of each snippet that is played backwards. 2 seconds tends to sound best. Same square-law taper as the original. |
-| **FEEDBACK DEPTH** | 0 – 75 % | 0 % | How much of the effect is fed back into itself. Usually not needed. |
-| **WET MIX** | 0 – 100 % | 100 % | Level of the effect. Squared law: 50% is -12 dB. |
-| **DRY MIX** | 0 – 100 % | 0 % | Mixes in the original input. Usually 0%, but useful for hearing forwards and backwards together. |
-
-Hosts list these for automation as Effect Mode, Reverser, Time, Feedback Depth, Wet Mix and Dry Mix.
-
-## Tips
-
-- **Matching the tempo.** The effect often sounds just as interesting out of time, but to get close use `TIME = N × 60 / BPM` with N = 1, 2, 4 and so on. For example, at 120 BPM, N = 4 gives 2 seconds, which is one bar of 4/4. At 44.1 and 48 kHz this is approximate: as on the original, the snippet clock runs up to about 0.25% fast or slow depending on TIME, so over a long passage it slowly drifts off the grid. At 120 BPM and 44.1 kHz, with TIME at 2 s, that is about 40 ms per minute. Above 50 kHz (88.2 kHz and up) the clock is exact.
-- **Reverse reverb.** Put Reversinator before a reverb, then print and reverse the result, or simply use Reverse Playback on a reverb return.
-- **Transitions.** Automate REVERSER to flip a phrase backwards and return cleanly on the downbeat.
-- **Ambience.** Forward Backwards with a long TIME and some DRY MIX turns a loop into a slowly breathing palindrome.
-- **Cascades.** Reverse Playback with 40–75% feedback builds layered, alternating-direction echoes.
+- macOS 11 or later: VST3, AU and AAX (Pro Tools)
+- Windows: VST3 and AAX (Pro Tools)
 
 ## Upgrading from 1.x
 
@@ -211,7 +212,6 @@ Version 2 rebuilds the effect to match Backwards Machine, so some settings chang
 - **Saved settings:** sessions saved with 1.x still open. TIME and FEEDBACK values outside the new ranges are clamped, and the removed controls are ignored.
 - **Automation:** hosts that identify parameters by ID store automation as positions along each control's range, so TIME and FEEDBACK DEPTH lanes recorded in 1.x replay rescaled onto the new ranges. For example, a 1.x TIME point at 2.00 s now plays at about 1.89 s, and FEEDBACK at 50% plays at 37.5%.
 - **Automation in Logic Pro and GarageBand:** these identify Audio Unit parameters by their position in the list, and removing Envelope and Crossfade moved them. Only the Mode and TIME lanes carry over (TIME rescaled as above). The 1.x Envelope, Dry Mix, Wet Mix and Crossfade lanes now drive DRY MIX, WET MIX, REVERSER and FEEDBACK DEPTH, and the 1.x Reverser and Feedback lanes are lost. Delete those lanes and redraw them.
-- **macOS:** builds now run on macOS 11 and later. Previous builds required the macOS version they were built on.
 
 ## Building
 
