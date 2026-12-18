@@ -46,7 +46,7 @@ Built 15 Dec 2026, 21:37 UTC. Older versions are on the <a href="https://github.
 
 Ben Minto and I modelled the input limiter and converter of a Fostex FR-2 field recorder from measurements of a real unit. Its limiter is slow to grab and quick to let go. Drive it hard and the front of a sound clips flat on the converter, the limiter catches up and holds the body, then lets go and the tail rushes back. Recordists have been overloading these recorders on purpose for years to get that.
 
-It has the unit's own controls behind a copy of its panel, and a few the unit never had: slower or quicker timing, a limiter for each channel, a second pass through the unit, de-crackle to take out the clicks hard clipping leaves, and MATCH to keep the level fair while you compare. It is free.
+It has the unit's own controls behind a copy of its panel, and a few the unit never had: slower or quicker timing, a limiter for each channel, a second pass through the unit, de-crackle to take out the clicks hard clipping leaves, and MATCH to keep the level fair while you compare.
 
 **VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
 [Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/justex/)
