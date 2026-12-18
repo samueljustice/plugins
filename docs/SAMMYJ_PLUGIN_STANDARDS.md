@@ -130,6 +130,46 @@ The released plug-ins with an About window (Subbertone, Pitch Flattener, Roarsch
 - [ ] No version history in the UI or feature descriptions: tooltips, labels, menus and READMEs explain a control on its own terms, never "the 1.2.0 sound" or an internal mode name like "Classic". History belongs in release notes and code comments.
 - [ ] Credit Samuel Justice in READMEs, release notes and pages; never title anything "Sweet Justice …".
 
+### Writing a manual
+
+The manual is for a sound designer who has just opened the plug-in, not for someone reading a specification. Roarschach's (`roarschach/README.md`, https://sammyjplugins.com/roarschach/) is the model for a manual built from a README; Justex's (`justex/manual/`, https://sammyjplugins.com/justex/) for one made by hand.
+
+- [ ] **Order.** Two or three sentences on what it is and what it is for. Then `## Start here`: five or so numbered steps to a first sound, and a short list of starting points by result ("Gravelly throat: ..."). Then how the window is laid out, then the controls in the order they sit in the window, then presets, the visualiser, About and updates. Host and reference matter (`## In the host`, `## System requirements`) comes last. A fact appears once, where a reader would look for it; no overview that repeats the chapters.
+- [ ] **Each chapter opens with what the thing is for.** One or two plain sentences: what it does to the sound and what you would make with it. Then the picture and the control table. Then which factory presets lean on it and how ("Rattle is the bark: Hellhound uses it at 60% with Grind"), checked against the preset definitions in the source.
+- [ ] **Creative, not technical.** Say what the user sees, hears or can do. Leave out how it is built or drawn: graphics APIs, algorithm names, crossfade times, band counts and filter orders nobody chooses, oversampling, look-ahead, "phase-matched", sample counts, test measurements. Keep a number only where the user sets it or needs it to choose (a knob's range, a mode's name, "two octaves down"). In a control table, a cell says what turning the control does to the sound, not the mechanism. (Sam, 2026-12-18: "why do we need to mention OpenGL etc, just ... make it about the creative stuff".)
+- [ ] **Nothing invented.** Every explanation comes from the plug-in itself: tooltips and labels, preset definitions and descriptions, the About window's quick start, the landing page walkthrough. If nothing says when you would reach for a control, say what the presets do with it and stop there. Ask Sam for the rest; do not make up advice or figures.
+- [ ] **Short blocks.** No paragraph over about five lines on a desktop page. Split by idea; use a list where the text is a list. Tables stay.
+- [ ] **The few host facts people need** stay, once, in plain words at the end: the latency and that it is constant and compensated, mono and stereo, automation names, formats, requirements, where presets are kept. Building from source goes under `## Building`; the site folds it into a closed "For developers" box, GitHub shows it as usual.
+- [ ] The README is read on GitHub too, where scripts and most HTML attributes are stripped. Everything interactive must fall back to a normal picture and a normal list there.
+- [ ] The rules in the list above still hold: plain writing, no version history, credit Samuel Justice. No names of people, clients, projects or sound libraries.
+
+### What the manual page does for you
+
+`.github/pages/manuals.py` adds these to every manual it builds from a README, so write the README to suit them:
+
+- [ ] A chapter titled `Start here` or `Quick start` is set in a box. If it is not one of the first two chapters, a "New here? Quick start" link goes above the first.
+- [ ] The first paragraph under each `##` and `###` is set a little larger as its lead, so make it the sentence that says what the chapter is for.
+- [ ] A long chapter ends with a link to the next. The contents column marks where you are.
+- [ ] Chapters titled `Building`, `Building from source`, `Build` or `For developers` fold into one closed box at the end.
+- [ ] **The numbered picture.** `<id>/docs/manual-map.json` turns one still of the whole window into a picture with a mark on each area. Hovering, focusing or tapping a mark shows a card and lights its line in the list beside the picture; a click goes to the chapter. The file gives `picture` (a still used once in the README, not an animation) and `spots`: for each, `mark` (a number or letter; use the numbers printed in the window itself if it has them), `label`, `anchor` (the chapter's heading id), `x` and `y` as fractions of the picture, and optionally `lead` (otherwise the card shows the chapter's first sentence). Under the picture the README needs a plain linked list of the same parts for GitHub readers. Measure the positions on the picture and check them by rendering at desktop and phone width; marks must not cover the names they point at.
+- [ ] A manual made by hand (an entry in `HANDMADE` in `manuals.py`, copied to the site as it is) follows the same rules: one scrolling page, not sheets of paper; a contents column that marks the place; numbered marks on its pictures with cards on hover, tap and keyboard; readable with JavaScript off; no libraries; nothing that moves by itself; `prefers-reduced-motion` respected. Its facts are then in two places (page and README), so both change together.
+- [ ] Check before publishing: build with `.github/pages/preview.sh`, look at the page at 1440 and 390 pixels wide in a headless browser (never a window on screen), try every mark by mouse, keyboard and tap, check every link and contents anchor, and run `bundle/check-release-docs.sh <id> <version>`. Show Sam a local preview before a manual's shape changes.
+- [ ] A change to a manual, its pictures or other Markdown alone should not start a plug-in build. The workflow's `pull_request` paths need `'!<id>/manual/**'`, `'!<id>/docs/**'` and `'!<id>/**/*.md'` after `'<id>/**'` (Justex has this; the older plug-ins do not yet).
+
+### The landing page walkthrough
+
+Each plug-in's picture on the landing page peels back to a step-by-step walkthrough (`.github/pages/explainers/`: the words in `explainers.json`, the drawing in `<id>.js` on the small frame in `core.js`, joined by `explainers.py`). Justex's (`justex.js`) is a recent one to copy from.
+
+- [ ] **Silent and drawn.** No audio. Design it as an illustrated scene from the start (a door slammed in front of a microphone, a car passing one), not a signal plot that assumes you can hear something.
+- [ ] **Four to six steps**, each with a short title, a few sentences, one drawing and one or two things to press or drag. Each step teaches one idea behind the plug-in and why it was built that way.
+- [ ] **Words in Sam's first person** ("Ben Minto and I spent three days measuring..."), for professionals: do not explain basics, explain the design decisions. Reasons come from the README and the code; no invented backstory. Read each step aloud before showing it.
+- [ ] **True to the plug-in.** Use its real control names, presets and figures; if the drawing simulates the sound, use the model's own numbers and say in a comment where they come from.
+- [ ] It wears the plug-in's manual theme (the `THEMES` entry's colours and fonts); use `x.col('a1')` and friends, not fixed colours.
+- [ ] Anything animated varies from one run to the next, stops by itself, and is still for people who ask for less motion (`x.reduced`). Chain timed movement from one clock: a `tween`'s `done` callback cannot start another tween.
+- [ ] Works at phone width (the stage is narrower than 520 pixels there: drop labels that do not fit) and by keyboard. Look at every step on screen, at both widths, before showing it.
+- [ ] Not every plug-in gets one: ask before adding one to something that is not an effect (Sound Advice has none, on purpose).
+- [ ] Sam sees a local preview (`.github/pages/preview.sh <port>`) before a walkthrough is published. The hero picture loads from `main`, so it is missing in a preview until the pull request is merged.
+
 ## 8. Code, tests and process
 
 ### UI
