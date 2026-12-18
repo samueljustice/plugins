@@ -152,6 +152,9 @@ def link(folder: str, url: str) -> str:
     path, _, frag = url.partition("#")
     path = resolve(folder, path) if folder else path.strip("/")
     frag = "#" + frag if frag else ""
+    m = re.match(r"^(.+)/docs/([^/]+\.pdf)$", path, re.I)
+    if m and m.group(1) in pages and (root / path).is_file():
+        return f"../{pages[m.group(1)]}/{m.group(2)}{frag}"   # a PDF in a plug-in's docs: copied beside its page
     if path in ("", "README.md"):
         return "../" + frag                   # the landing page
     m = re.match(r"^(.+?)(?:/README\.md)?$", path)
@@ -531,6 +534,7 @@ BASE = """
   .toc a { display: block; padding: 5px 0 5px 12px; color: var(--dim); text-decoration: none; border-left: 2px solid var(--line); line-height: 1.35; }
   .toc a:hover { color: var(--ink); }
   .toc a.on { color: var(--ink); border-color: var(--a1); }
+  .toc .ref { margin: 14px 0 0; }
   .doc { min-width: 0; max-width: 46rem; }
   .doc > :first-child { margin-top: 0; }
   .doc p, .doc ul, .doc ol, .doc table, .doc pre, .doc blockquote, .doc details { margin: 0 0 1.05em; }
@@ -676,7 +680,7 @@ SCRIPT = """
 })();
 // Marks, in the contents list, the part of the manual you are reading.
 (function () {
-  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
   if (!links.length || !('IntersectionObserver' in window)) return;
   var heads = links.map(function (a) { return document.getElementById(decodeURIComponent(a.hash.slice(1))); });
   function mark() {
@@ -910,6 +914,10 @@ def build(pid: str, name: str, folder: str) -> str:
     toc = "".join(f'<li><a href="#{a}">{html.escape(text_of(t))}</a></li>'
                   for a, t in re.findall(r'<h2 id="([^"]*)"[^>]*>(.*?)</h2>', doc, re.S))
     title = re.sub(r"^SammyJs\s+", "", name)
+    # The in-depth reference manual, a PDF kept in the plug-in's docs (reference_pdf.py makes it): copied beside
+    # the page by the loop at the end, and linked from the header and the foot of the contents list.
+    ref = None if SINGLE else next(iter(sorted((root / folder / "docs").glob("*-Reference-Manual.pdf"))), None)
+    ref_link = f'<a class="ref-pdf" href="{html.escape(ref.name)}">Reference manual (PDF)</a>' if ref else ""
     version = versions.get(name, "")
     fonts = "&".join("family=" + f for f in theme["fonts"])
     # A theme with no web fonts (the system's own) loads none.
@@ -934,7 +942,7 @@ def build(pid: str, name: str, folder: str) -> str:
         get_link = "#download"
     else:
         get_it = (f'<a class="button" href="../#get">Get it in the installer</a>'
-                  + (f"<span>Version {html.escape(version)} in the installer</span>" if version else "") + "<span>The manual</span>")
+                  + (f"<span>Version {html.escape(version)} in the installer</span>" if version else "") + "<span>The manual</span>" + ref_link)
         get_link = "../#get"
     dark = theme.get("dark", "")
     # A paid plug-in listed in shop.json: its price and Buy button under the title (shop.py).
@@ -971,7 +979,7 @@ def build(pid: str, name: str, folder: str) -> str:
     <h1>{html.escape(title)}</h1>
     <p class="version">{get_it}</p>{chr(10) + '    ' + shop.buy(pid, sale) if sale else ''}
   </header>
-  <nav class="toc" aria-label="Contents"><ol>{toc}</ol></nav>
+  <nav class="toc" aria-label="Contents"><ol>{toc}</ol>{f'<p class="ref">{ref_link}</p>' if ref_link else ""}</nav>
   <main class="doc">
 {doc}
   </main>
@@ -1018,5 +1026,7 @@ for pid, name, folder in plugins:
         continue
     page = build(pid, name, folder)
     (outdir / pid).mkdir(parents=True, exist_ok=True)
+    for pdf in sorted((root / folder / "docs").glob("*.pdf")):   # the reference manual, and any PDF a README links
+        shutil.copyfile(pdf, outdir / pid / pdf.name)
     (outdir / pid / "index.html").write_text(page, encoding="utf-8")
     print(f"Wrote {outdir / pid / 'index.html'} ({len(page) // 1024} KB)")

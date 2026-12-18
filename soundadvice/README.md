@@ -122,6 +122,8 @@ It's a VST3 / AU / AAX plug-in (audio passes straight through, untouched) and a 
 
 The category and theme are saved with your session; every time you open it (or reopen the window) it deals a fresh entry.
 
+The full reference manual, with every control in depth, is a PDF: [Sound Advice reference manual](docs/Sound-Advice-Reference-Manual.pdf).
+
 ## System requirements
 
 On macOS the app, VST3, AU and AAX (signed and notarised, universal, macOS 11+); on Windows the app, VST3 and AAX.

@@ -348,6 +348,8 @@ When the window opens, Pitch Flattener asks GitHub, at most once a day, whether 
 
 **Loud sounds stay under full scale.** If the flattened version would peak over -0.1 dBFS, it is turned down as a whole to fit.
 
+The full reference manual, with every control in depth, is a PDF: [Pitch Flattener reference manual](docs/Pitch-Flattener-Reference-Manual.pdf).
+
 ## The diagnostic log
 
 Pitch Flattener writes what the host asks of it, and how each pass went, to a text file:
