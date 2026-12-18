@@ -109,7 +109,7 @@ XP.scene('justex', function (x) {
         var p = st.ring - k * 0.13; if (p <= 0 || p >= 1) continue;
         var rx = XP.lerp(dx + dw + 4, micX - 10, p), rr = 10 + 22 * p;
         g.beginPath(); g.arc(rx - rr * 0.6, base - dh * 0.5, rr, -0.75, 0.75);
-        g.strokeStyle = x.col('a1'); g.globalAlpha = (1 - p) * (1 - k * 0.2); g.lineWidth = 2.5 - k * 0.4; g.stroke(); g.globalAlpha = 1;
+        g.strokeStyle = x.col('a2'); g.globalAlpha = (1 - p) * (1 - k * 0.2); g.lineWidth = 2.5 - k * 0.4; g.stroke(); g.globalAlpha = 1;
       }
     }
     // the microphone on its stand, and its lead to the recorder
@@ -125,12 +125,12 @@ XP.scene('justex', function (x) {
     g.fillRect(recX, ry, recW, recH); g.strokeRect(recX, ry, recW, recH);
     g.strokeStyle = x.col('line'); g.lineWidth = 1; g.strokeRect(recX + 8.5, ry + 8.5, recW * 0.46, recH - 17);
     var i = Math.round((N - 1) * st.play), now = st.play < 1 && sim ? sim.red[i] : 0, clipping = st.play < 1 && sim && sim.clip[i] > 0.3;
-    g.fillStyle = x.col('a1'); g.fillRect(recX + 11, ry + 11, (recW * 0.46 - 5) * XP.clamp(now / 15, 0, 1), 5);          // reduction, as a bar
-    g.fillStyle = clipping ? x.col('a2') : x.col('line'); g.fillRect(recX + 11, ry + recH - 16, 9, 5);                    // the converter's clip
+    g.fillStyle = x.col('a2'); g.fillRect(recX + 11, ry + 11, (recW * 0.46 - 5) * XP.clamp(now / 15, 0, 1), 5);          // reduction, as a bar
+    g.fillStyle = clipping ? x.col('a1') : x.col('line'); g.fillRect(recX + 11, ry + recH - 16, 9, 5);                    // the converter's clip
     var kx = recX + recW * 0.76, ky = ry + recH * 0.5, kr = small ? 11 : 14, ang = (-0.75 + 1.5 * st.level / 10) * Math.PI;
     g.beginPath(); g.arc(kx, ky, kr, 0, Math.PI * 2); g.fillStyle = x.col('bg'); g.fill(); g.strokeStyle = x.col('ink'); g.lineWidth = 2; g.stroke();
     g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx + Math.sin(ang) * kr, ky - Math.cos(ang) * kr); g.stroke();
-    g.beginPath(); g.arc(recX + recW - 9, ry + 9, 3, 0, Math.PI * 2); g.fillStyle = now > 0.5 ? x.col('a1') : x.col('line'); g.fill();
+    g.beginPath(); g.arc(recX + recW - 9, ry + 9, 3, 0, Math.PI * 2); g.fillStyle = now > 0.5 ? x.col('a2') : x.col('line'); g.fill();
     g.font = x.font(9, 'mono', 500); g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillStyle = x.col('dim');
     g.fillText('LEVEL ' + (Math.round(st.level * 10) / 10) + (st.trim ? ', TRIM UP' : ''), kx - (st.trim ? 14 : 0), base + 12);
     if (st.twice) { g.textAlign = 'left'; g.fillText('x2', recX + 2, base + 12); }
@@ -160,20 +160,20 @@ XP.scene('justex', function (x) {
     g.beginPath(); g.moveTo(l, mid + 0.5); g.lineTo(r, mid + 0.5); g.stroke();
     [1, -1].forEach(function (sgn) {
       var fy = Math.round(mid - sgn * unit) + 0.5;
-      g.strokeStyle = x.col('a2'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(l, fy); g.lineTo(r, fy); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = x.col('a1'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(l, fy); g.lineTo(r, fy); g.stroke(); g.setLineDash([]);
     });
-    g.font = x.font(10, 'mono'); g.textBaseline = 'middle'; g.textAlign = 'right'; g.fillStyle = x.col('a2');
+    g.font = x.font(10, 'mono'); g.textBaseline = 'middle'; g.textAlign = 'right'; g.fillStyle = x.col('a1');
     g.fillText('FS', l - 6, mid - unit); g.fillText('FS', l - 6, mid + unit);
     g.save(); g.beginPath(); g.rect(l, t, r - l, bt - t); g.clip();
     line(inp, x.col('dim'), 1, [2, 4]);                                   // what went in
-    if (st.plain) line(dig, x.col('a2'), 1.5);                            // a plain digital clip
+    if (st.plain) line(dig, x.col('a1'), 1.5);                            // a plain digital clip
     line(rec, x.col('ink'), 2.5);                                         // the recorder
     g.restore();
     g.font = x.font(10, 'mono'); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = x.col('dim'); g.fillText('A 40 Hz TONE, CLOSE UP. DOTTED: WHAT WENT IN', l, t - 12);
     g.fillStyle = x.col('ink'); g.fillText('THE RECORDER', l, bt + 16);
-    if (st.plain) { g.fillStyle = x.col('a2'); g.fillText('A PLAIN DIGITAL CLIP', l + 108, bt + 16); }
-    g.textAlign = 'right'; g.fillStyle = lean ? x.col('a1') : x.col('dim');
+    if (st.plain) { g.fillStyle = x.col('a1'); g.fillText('A PLAIN DIGITAL CLIP', l + 108, bt + 16); }
+    g.textAlign = 'right'; g.fillStyle = lean ? x.col('a2') : x.col('dim');
     if (x.w >= 520) g.fillText(st.past < 0.5 ? 'NOTHING CLIPS YET' : lean ? 'TOPS LEAN OVER, AND ONE HALF GIVES WAY FIRST' : 'THE FLAT TOPS LEAN OVER', r, bt + 16);
   }
 
@@ -191,32 +191,32 @@ XP.scene('justex', function (x) {
     g.beginPath(); g.moveTo(b.l, b.traceT);
     for (i = 0; i <= n; i++) { deepest = Math.max(deepest, sim.red[i]); g.lineTo(xOf(b, i), b.traceT + (b.traceB - b.traceT - 2) * XP.clamp(sim.red[i] / scale, 0, 1)); }
     g.lineTo(xOf(b, n), b.traceT); g.closePath();
-    g.fillStyle = x.col('a1'); g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = x.col('a2'); g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1;
     g.font = x.font(10, 'mono'); g.textBaseline = 'middle'; g.textAlign = 'right'; g.fillStyle = x.col('dim');
     g.fillText('GR', b.l - 6, (b.traceT + b.traceB) / 2);
-    g.textAlign = 'right'; g.fillStyle = x.col('a1'); g.textBaseline = 'alphabetic';
+    g.textAlign = 'right'; g.fillStyle = x.col('a2'); g.textBaseline = 'alphabetic';
     g.fillText(st.limiter ? (deepest < 0.3 ? 'THE LIMITER HARDLY MOVES' : 'REDUCTION, ' + deepest.toFixed(1) + ' dB AT ITS DEEPEST') : 'LIMITER OFF', b.r - 6, b.traceB - 6);
 
     // the recording: full scale, where the limiter starts, and the sound
     g.strokeStyle = x.col('line'); g.lineWidth = 1; g.strokeRect(b.l + 0.5, b.t + 0.5, b.r - b.l, b.b - b.t);
     [true, false].forEach(function (up) {
       var fy = Math.round(yOf(b, 0, up)) + 0.5;
-      g.strokeStyle = x.col('a2'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(b.l, fy); g.lineTo(b.r, fy); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = x.col('a1'); g.setLineDash([5, 4]); g.beginPath(); g.moveTo(b.l, fy); g.lineTo(b.r, fy); g.stroke(); g.setLineDash([]);
     });
     g.font = x.font(10, 'mono'); g.textBaseline = 'middle'; g.textAlign = 'right';
-    g.fillStyle = x.col('a2'); g.fillText('FS', b.l - 6, yOf(b, 0, true));
+    g.fillStyle = x.col('a1'); g.fillText('FS', b.l - 6, yOf(b, 0, true));
     g.fillStyle = x.col('dim'); g.fillText('T', b.l - 6, yOf(b, THRESHOLD, true) + 9);
 
     if (st.delta) {
       // only what the plug-in changed: the driven sound with the recorded one taken away
       var gone = sim.driven.map(function (v, k) { return db(Math.max(lin(Math.min(v, TOP + 6)) - lin(sim.wet[k]), 0)); });
-      body(b, gone, st.play, x.col('a2'), 0.55, 1);
+      body(b, gone, st.play, x.col('a1'), 0.55, 1);
     } else {
       body(b, compare() ? sim.input : sim.driven, st.play, x.col('dim'), 0.22, 0);   // what came in: after LEVEL, or untouched when the two are being compared
       body(b, sim.out, st.play, x.col('ink'), 0.3, 2);                // what was recorded
       // where the converter clipped: the flat top, with the spikes de-crackle is there to take out
       var r = XP.rng(st.take * 131 + 7), keep = 1 - st.amount / 10;
-      g.strokeStyle = x.col('a2'); g.lineWidth = 2; g.beginPath();
+      g.strokeStyle = x.col('a1'); g.lineWidth = 2; g.beginPath();
       for (i = 1; i <= n; i++) {
         if (sim.clip[i] <= 0.3 || st.mix < 100) { r(); r(); continue; }
         var top = yOf(b, sim.out[i], true), bot = yOf(b, sim.out[i], false), spike = r() < 0.34 * keep ? 3 + r() * 7 * keep : (r(), 0);
@@ -234,7 +234,7 @@ XP.scene('justex', function (x) {
       }
       for (i = deep; i < N && gone2 < 0; i++) if (sim.red[i] < 0.4) gone2 = i;
       g.font = x.font(9, 'mono', 700); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-      [[first, 'CLIPS', x.col('a2')], [deep, 'HELD DOWN', x.col('a1')], [gone2, 'LET GO', x.col('ink')]].forEach(function (m) {
+      [[first, 'CLIPS', x.col('a1')], [deep, 'HELD DOWN', x.col('a2')], [gone2, 'LET GO', x.col('ink')]].forEach(function (m) {
         if (m[0] < 0 || m[0] > n) return;
         var mx = Math.round(xOf(b, m[0])) + 0.5;
         g.strokeStyle = m[2]; g.lineWidth = 1; g.beginPath(); g.moveTo(mx, b.t + 4); g.lineTo(mx, b.t + 20); g.stroke();
@@ -248,7 +248,7 @@ XP.scene('justex', function (x) {
     g.font = x.font(10, 'mono'); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = x.col('dim');
     var left = st.delta ? 'DELTA: ONLY WHAT WAS TAKEN OFF' : x.w < 520 ? 'IN (GREY)  OUT (LIGHT)' : compare() ? 'THE UNTOUCHED SOUND (GREY) AND WHAT COMES OUT (LIGHT)' : 'WHAT CAME IN AFTER LEVEL (GREY) AND WHAT WAS RECORDED (LIGHT)';
     g.fillText(left, b.l, b.b + 15);
-    g.textAlign = 'right'; g.fillStyle = clipped && !st.delta ? x.col('a2') : x.col('dim');
+    g.textAlign = 'right'; g.fillStyle = clipped && !st.delta ? x.col('a1') : x.col('dim');
     var right = st.delta ? '' : st.mix < 100 ? 'MIX ' + Math.round(st.mix) + '%' : clipped ? (st.amount > 0 ? 'CLIPPED, DE-CRACKLE ' + st.amount : 'THE CONVERTER CLIPS') : 'NOTHING CLIPS';
     if (st.match && !st.delta && x.w >= 520) right += (right ? ',  ' : '') + 'MATCH ' + (sim.match >= 0 ? '+' : '') + sim.match.toFixed(1) + ' dB';
     g.fillText(right, b.r, b.b + 15);
