@@ -1,0 +1,20 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/tonalrecall/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/screenshot.png, 1960 x 1412); each mark sits beside the name it points to, not on it. The card text is the first sentence of the chapter the anchor names, or the lead given here.",
+  "picture": "docs/screenshot.png",
+  "spots": [
+    {"mark": "A", "label": "About and updates", "anchor": "about-and-updates", "x": 0.9184, "y": 0.0552},
+    {"mark": "01", "label": "01 MUSIC", "anchor": "01-music", "x": 0.148, "y": 0.1388},
+    {"mark": "B", "label": "LEARN", "anchor": "learn-and-render", "x": 0.2959, "y": 0.1388},
+    {"mark": "C", "label": "Target note", "anchor": "target-note", "x": 0.1352, "y": 0.6091},
+    {"mark": "02", "label": "02 SOUND EFFECT", "anchor": "02-sound-effect", "x": 0.6862, "y": 0.1388},
+    {"mark": "D", "label": "Zooming in time", "anchor": "zooming-in-time", "x": 0.898, "y": 0.2443},
+    {"mark": "E", "label": "The three curves", "anchor": "the-three-curves", "x": 0.6403, "y": 0.2337},
+    {"mark": "F", "label": "The play buttons", "anchor": "playing-it-back", "x": 0.8469, "y": 0.4929},
+    {"mark": "G", "label": "Pitch tracking", "anchor": "pitch-tracking", "x": 0.8418, "y": 0.6402},
+    {"mark": "H", "label": "Editing the curve", "anchor": "editing-the-curve", "x": 0.8673, "y": 0.5595},
+    {"mark": "I", "label": "The strip", "anchor": "the-strip", "x": 0.6633, "y": 0.7309},
+    {"mark": "J", "label": "The shift", "anchor": "the-shift-and-stamp", "x": 0.1684, "y": 0.7932},
+    {"mark": "K", "label": "STAMP, TRIM and COPY VALUES", "anchor": "the-shift-and-stamp", "x": 0.7372, "y": 0.8357, "lead": "STAMP on: Preview plays the effect with the shift applied, and Render writes it to the clip; TRIM keeps the stamp under full scale, and COPY VALUES copies the shift as text."},
+    {"mark": "L", "label": "The log", "anchor": "the-log", "x": 0.148, "y": 0.9816}
+  ]
+}
