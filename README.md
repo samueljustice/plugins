@@ -38,6 +38,19 @@ Built 15 Dec 2026, 21:37 UTC. Older versions are on the <a href="https://github.
 
 </div>
 
+## Justex
+
+<p align="center">
+  <img src="justex/docs/screenshot.jpg" alt="Justex" width="1040">
+</p>
+
+Ben Minto and I modelled the input limiter and converter of a Fostex FR-2 field recorder from measurements of a real unit. Its limiter is slow to grab and quick to let go. Drive it hard and the front of a sound clips flat on the converter, the limiter catches up and holds the body, then lets go and the tail rushes back. Recordists have been overloading these recorders on purpose for years to get that.
+
+It has the unit's own controls behind a copy of its panel, and a few the unit never had: slower or quicker timing, a limiter for each channel, a second pass through the unit, de-crackle to take out the clicks hard clipping leaves, and MATCH to keep the level fair while you compare. It is free.
+
+**VST3** (macOS, Windows) · **AU** (macOS) · **AAX**<br>
+[Get it in the installer](https://github.com/samueljustice/plugins/releases/latest) · [Read the manual →](https://sammyjplugins.com/justex/)
+
 ## Roarschach
 
 <p align="center">
@@ -218,7 +231,7 @@ Every project builds with CMake and expects its dependencies in `SDK/` at the ro
 
 | Dependency | Used by |
 |---|---|
-| [JUCE](https://github.com/juce-framework/JUCE) 8.0.8, at `SDK/JUCE` | Swooshbuckler, Sound Advice, Subbertone, Pitch Flattener, Reversinator, Roarschach, Tonal Recall, Stretch Armstrong |
+| [JUCE](https://github.com/juce-framework/JUCE) 8.0.8, at `SDK/JUCE` | Swooshbuckler, Sound Advice, Subbertone, Pitch Flattener, Reversinator, Roarschach, Tonal Recall, Justex, Stretch Armstrong |
 | [RubberBand](https://breakfastquay.com/rubberband/) 4.0.0, at `SDK/rubberband-4.0.0` | Pitch Flattener, Tonal Recall, Stretch Armstrong |
 
 Then, from a project's folder:
@@ -245,7 +258,7 @@ git tag swooshbuckler-v1.0.0
 git push origin swooshbuckler-v1.0.0
 ```
 
-The tag prefixes are `swooshbuckler-v`, `soundadvice-v`, `subbertone-v`, `pitchflattener-v`, `reversinator-v`, `roarschach-v`, `tonalrecall-v` and `stretcharmstrong-v`.
+The tag prefixes are `swooshbuckler-v`, `soundadvice-v`, `subbertone-v`, `pitchflattener-v`, `reversinator-v`, `roarschach-v`, `tonalrecall-v`, `justex-v` and `stretcharmstrong-v`.
 
 **Every update, before tagging:**
 

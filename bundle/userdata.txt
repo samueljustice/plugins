@@ -13,4 +13,7 @@ roarschach|Library/Audio/Presets/SammyJs/Roarschach|Library/Audio/Presets/SammyJ
 pitchflattener|Library/Logs/SammyJ/PitchFlattener.log|Library/Logs/SammyJ
 pitchflattener|Library/Logs/SammyJ/PitchFlattener captures|Library/Logs/SammyJ
 tonalrecall|Library/Logs/SammyJ/TonalRecall.log|Library/Logs/SammyJ
+justex|Library/Audio/Presets/SammyJs/Justex|Library/Audio/Presets/SammyJs
+justex|Library/Application Support/Sammy J Plugins/Justex|Library/Application Support/Sammy J Plugins
+justex|Library/Application Support/Sweet Justice Sound/Justex|Library/Application Support/Sweet Justice Sound
 updates|Library/Application Support/Sammy J/Updates.settings|Library/Application Support/Sammy J

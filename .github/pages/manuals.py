@@ -29,6 +29,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import sys
 import urllib.request
 
@@ -320,6 +321,23 @@ THEMES = {
   .doc th { font: 400 11px/1.4 var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
   .button { background: var(--a1); border-color: var(--a1); color: #04201d; font: 700 12px/1 var(--display); letter-spacing: .2em; text-transform: uppercase;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+""",
+    },
+    "justex": {
+        "fonts": ["Archivo+Black", "IBM+Plex+Sans+Condensed:ital,wght@0,400;0,500;0,600;1,400"],
+        "strap": "Sammy J / SJ-2 field memory limiter",
+        "vars": "--bg:#161617; --panel:#222224; --ink:#e9e6dc; --dim:#9c9c98; --line:#3c3c40; --a1:#f26a2b; --a2:#f4aa34; --a3:#f26a2b; --a4:#f4aa34; --link:#f4aa34;"
+                " --display:'Archivo Black', 'IBM Plex Sans Condensed', sans-serif; --body:'IBM Plex Sans Condensed', system-ui, sans-serif; --mono:ui-monospace, Menlo, Consolas, monospace; --radius:3px; --size:18px;",
+        "css": """
+  .bar, .toc, .title .strap, .title .version, .foot { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; font-weight: 600; }
+  .mark, .title h1 { font-family: var(--display); font-weight: 400; color: var(--a1); }
+  .title h1 { font-size: clamp(48px, 8vw, 96px); letter-spacing: -.01em; }
+  .doc h2 { font: 600 17px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
+  .doc h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 12px; border-radius: 50%; background: var(--k); box-shadow: 0 0 8px var(--k); vertical-align: 2px; }
+  .k1, .k3, .k5 { --k: var(--a2); } .k2, .k4, .k6 { --k: var(--a1); }
+  .doc h3 { font: 600 14px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--a2); }
+  .doc th { font: 600 12px/1.4 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .button { background: linear-gradient(90deg, #f4aa34, #dc8e1a); border-color: #dc8e1a; color: #140800; font: 600 13px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; }
 """,
     },
     "doomeq": {
@@ -759,8 +777,18 @@ if SINGLE:
     (outdir / "index.html").write_text(page, encoding="utf-8")
     print(f"Wrote {outdir / 'index.html'} ({len(page) // 1024} KB)")
     sys.exit(0)
+# Manuals made by hand as pages of their own, not built from the README: id -> the folder in this repository
+# holding its index.html and pictures, copied to <out>/<id>/ as they are. The plug-in still has a THEMES entry:
+# its section on the landing page and its walkthrough wear it.
+HANDMADE = {"justex": "justex/manual"}
 RELEASES = releases.all_releases(repo) if TOYS else None
 for pid, name, folder in plugins:
+    if pid in HANDMADE:
+        src = root / HANDMADE[pid]
+        if (src / "index.html").exists():
+            shutil.copytree(src, outdir / pid, dirs_exist_ok=True)
+            print(f"Copied {HANDMADE[pid]} to {outdir / pid} (made by hand)")
+        continue
     if not (root / folder / "README.md").exists():
         continue
     page = build(pid, name, folder)

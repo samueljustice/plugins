@@ -30,6 +30,7 @@ on:
       - Build and Release Reversinator
       - Build and Release Roarschach
       - Build and Release Tonal Recall
+      - Build and Release Justex
       # And once a release's AAX are signed, so the installer picks them up.
       - AAX signing
     types: [completed]
