@@ -421,8 +421,8 @@ PHASE ALIGN uses about 30% more processing while it's on. With WELD on, Subberto
 
 ## System requirements
 
-- macOS 11 or later (Apple Silicon and Intel): VST3 and AU
-- Windows 10 or later (64-bit): VST3
+- macOS 11 or later (Apple Silicon and Intel): VST3, AU and AAX (Pro Tools)
+- Windows 10 or later (64-bit): VST3 and AAX (Pro Tools)
 
 ## Building
 
