@@ -1,0 +1,20 @@
+{
+  "about": "The numbered picture on the manual page (sammyjplugins.com/pitchflattener/), read by .github/pages/manuals.py. x and y are fractions of the picture's width and height (docs/screenshot.png, 1960 x 1320); the numbers follow the README's tour of the window. Each panel's mark sits on its left edge, level with its heading, so it covers no name; DRAW and SNAP's and the zoom buttons' marks sit just right of them, FLIGHT's above its tab, the guidance bar's in the empty right half of the bar and the banners' in the middle of the display. The card text is the first sentence of the chapter the anchor names.",
+  "picture": "docs/screenshot.png",
+  "spots": [
+    { "mark": "1", "label": "LEARN, CLEAR and the readouts", "anchor": "learn-clear-and-the-readouts", "x": 0.0179, "y": 0.1606 },
+    { "mark": "2", "label": "SCOPE", "anchor": "scope", "x": 0.0179, "y": 0.2470 },
+    { "mark": "3", "label": "Correcting the line", "anchor": "correcting-the-line", "x": 0.2350, "y": 0.2470 },
+    { "mark": "4", "label": "Zooming in", "anchor": "zooming-in", "x": 0.5550, "y": 0.2470 },
+    { "mark": "5", "label": "FLIGHT", "anchor": "flight", "x": 0.9449, "y": 0.2120 },
+    { "mark": "6", "label": "The guidance bar", "anchor": "the-guidance-bar", "x": 0.6500, "y": 0.7061 },
+    { "mark": "7", "label": "Banners", "anchor": "banners", "x": 0.5510, "y": 0.4848 },
+    { "mark": "8", "label": "TARGET", "anchor": "target", "x": 0.0179, "y": 0.7727 },
+    { "mark": "9", "label": "NOTE", "anchor": "note", "x": 0.2832, "y": 0.7727 },
+    { "mark": "10", "label": "AMOUNT", "anchor": "amount", "x": 0.4097, "y": 0.7727 },
+    { "mark": "11", "label": "SOURCE", "anchor": "source", "x": 0.5357, "y": 0.7727 },
+    { "mark": "12", "label": "LENGTH", "anchor": "length", "x": 0.7194, "y": 0.7727 },
+    { "mark": "13", "label": "CHARACTER", "anchor": "character", "x": 0.8622, "y": 0.7727 },
+    { "mark": "A", "label": "About and updates", "anchor": "about-and-updates", "x": 0.9622, "y": 0.0985 }
+  ]
+}
