@@ -143,6 +143,15 @@ The manual is for a sound designer who has just opened the plug-in, not for some
 - [ ] The README is read on GitHub too, where scripts and most HTML attributes are stripped. Everything interactive must fall back to a normal picture and a normal list there.
 - [ ] The rules in the list above still hold: plain writing, no version history, credit Samuel Justice. No names of people, clients, projects or sound libraries.
 
+### The reference manual (PDF)
+
+The manual on the site is the creative one. The in-depth one, with every control, figure and edge case, is kept as a PDF reference manual, so nothing is lost when the web manual is kept short (Sam, 2026-12-18).
+
+- [ ] Each plug-in with a manual built from its README has `<id>/docs/reference-manual.md` (the in-depth text) and `<id>/docs/<Name>-Reference-Manual.pdf` made from it. Technical detail that the web manual leaves out goes here, not in the bin.
+- [ ] The manual page links it as "Reference manual (PDF)"; `manuals.py` copies the PDF to `https://sammyjplugins.com/<id>/`.
+- [ ] It ships with the plug-in: the installers put the PDF on the user's machine, and the About window has a "Reference manual" link that opens that copy, or the one on the site if the file is not there. A plug-in gains this at its next release; do not cut a release only for it.
+- [ ] When a release changes how something works, the reference manual changes in the same pull request as the README, and the PDF is made again. It follows the same writing rules (plain, no version history, credit Samuel Justice, no names of clients, projects or sound libraries) but may be as technical as it needs to be.
+
 ### What the manual page does for you
 
 `.github/pages/manuals.py` adds these to every manual it builds from a README, so write the README to suit them:
