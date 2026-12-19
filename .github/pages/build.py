@@ -20,6 +20,7 @@ import urllib.request
 import explainers
 import releases
 import shop
+import videos
 
 rendered, out, repo = sys.argv[1:4]
 doc = pathlib.Path(rendered).read_text(encoding="utf-8")
@@ -157,7 +158,7 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
     <p class="formats">{html.escape(formats)}</p>
     <p class="links"><a href="#get">Get it</a>{links}</p>{shop_buy(name)}
   </header>
-  <div class="body">{explainers.cover(name, hero)}
+  <div class="body">{explainers.cover(name, hero)}{videos.block(name)}
     <div class="prose">{''.join(prose)}</div>
     {f'<div class="gallery">{gallery}</div>' if gallery else ''}
   </div>
@@ -279,6 +280,7 @@ wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria
 outdir = pathlib.Path(out)
 outdir.mkdir(parents=True, exist_ok=True)
 explainer_files = explainers.write(outdir)
+video_files = videos.write(outdir)   # the overview videos' player (videos.py), when a plug-in has one
 shop.copy_config(outdir)   # /shop/shop.json, read by the shop's script and the Licences page
 _families = {}
 for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts():
@@ -470,7 +472,7 @@ page = f"""<!doctype html>
     footer h3 {{ margin-bottom: 18px; }}
   }}
 </style>
-{explainer_files}{shop.head('', shop.HOME_CSS) if shop.LISTED else ''}
+{explainer_files}{video_files}{shop.head('', shop.HOME_CSS) if shop.LISTED else ''}
 </head>
 <body>
 <div class="wrap">
