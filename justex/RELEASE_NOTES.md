@@ -1,10 +1,8 @@
-## Justex 1.0.1
+## Justex 1.0.2
 
-Three more presets from Ben Minto. Bigganizer Ltd is Bigganizer with the limiter on: the body is held and the tail pumps back. Smashanizer is Bigganizer Ltd through the unit twice, smashed but not yet a brick. Slamanizer is one pass at full drive with de-crackle, hard and loud with the front still on it.
+The box that asks before deleting or replacing a preset now shows the whole question. With a long preset name it was cut off at the right edge; now the question wraps onto more lines and the box grows to fit.
 
-They sit with the other big ones at the end of the list, so stepping back from Absolute unit goes Bigganizer, Bigganizer Ltd, Smashanizer, Slamanizer, Brickanizer, Sausaganizer. That makes 20 presets.
-
-Nothing else changes: the sound, the other 17 presets and saved sessions are exactly as in 1.0.0.
+Nothing else changes: the sound, the 20 presets and saved sessions are exactly as in 1.0.1.
 
 The manual: https://sammyjplugins.com/justex/
 

@@ -96,19 +96,28 @@ void NameBox::ask(const juce::String& title, const juce::String& start, const ju
 }
 void NameBox::done(bool ok) { setVisible(false); auto f = std::move(onDone); onDone = nullptr; if (ok && f && (!text || box.getText().trim().isNotEmpty())) f(box.getText().trim()); }
 bool NameBox::keyPressed(const juce::KeyPress& k) { if (k == juce::KeyPress::escapeKey) { done(false); return true; } if (k == juce::KeyPress::returnKey) { done(true); return true; } return false; }
+juce::TextLayout NameBox::headingLayout() const {
+    juce::AttributedString s; s.append(heading.toUpperCase(), look::label(13.0f * scale), ink); s.setWordWrap(juce::AttributedString::byWord);
+    juce::TextLayout t; t.createLayout(s, (360 - 28 - 18) * scale); return t;
+}
+float NameBox::headingBand() const { return juce::jmax(24.0f * scale, headingLayout().getHeight() + 8.0f * scale); }
+juce::Rectangle<float> NameBox::card() const {
+    return getLocalBounds().toFloat().withSizeKeepingCentre(360 * scale, (text ? 150 : 112) * scale + headingBand() - 24.0f * scale);
+}
 void NameBox::resized() {
-    const auto p = getLocalBounds().toFloat().withSizeKeepingCentre(360 * scale, (text ? 150 : 112) * scale);
+    const auto p = card();
     box.applyFontToAllText(look::label(15.0f * scale).withExtraKerningFactor(0.03f)); box.setFont(look::label(15.0f * scale).withExtraKerningFactor(0.03f)); box.setIndents(juce::roundToInt(8 * scale), juce::roundToInt(7 * scale));
-    box.setBounds(p.withTrimmedTop(46 * scale).withHeight(32 * scale).reduced(18 * scale, 0).toNearestInt());
+    box.setBounds(p.withTrimmedTop(22 * scale + headingBand()).withHeight(32 * scale).reduced(18 * scale, 0).toNearestInt());
     auto row = p.withTop(p.getBottom() - 50 * scale).withHeight(32 * scale).reduced(18 * scale, 0);
     okay.setBounds(row.removeFromRight(110 * scale).toNearestInt()); row.removeFromRight(10 * scale); cancel.setBounds(row.removeFromRight(110 * scale).toNearestInt());
 }
 void NameBox::paint(juce::Graphics& g) {
     g.fillAll(juce::Colour(0xb0000000));
-    const auto p = getLocalBounds().toFloat().withSizeKeepingCentre(360 * scale, (text ? 150 : 112) * scale);
+    const auto p = card();
     g.setColour(juce::Colour(0xff161617)); g.fillRoundedRectangle(p, 7 * scale); g.setColour(juce::Colour(0xff3c3c40)); g.drawRoundedRectangle(p, 7 * scale, 1.2f);
     g.setColour(orange); g.fillRect(p.getX() + 18 * scale, p.getY() + 16 * scale, 2.5f * scale, 16 * scale);
-    g.setColour(ink); g.setFont(look::label(13.0f * scale)); g.drawText(heading.toUpperCase(), p.withTrimmedLeft(28 * scale).withTrimmedTop(12 * scale).withHeight(24 * scale), juce::Justification::centredLeft, false);
+    const auto t = headingLayout(); const float band = headingBand();   // a long question wraps, and the card grows to fit it
+    t.draw(g, { p.getX() + 28 * scale, p.getY() + 12 * scale + (band - t.getHeight()) * 0.5f, (360 - 28 - 18) * scale, t.getHeight() });
 }
 
 // ---- the update box ----

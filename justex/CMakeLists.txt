@@ -12,7 +12,7 @@ set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "Build architectures for
 
 # The one place the version lives. Release builds pass -DJUSTEX_VERSION=x.y.z (from the
 # justex-vx.y.z tag); it ends up in the About panel, the bundles and the installers.
-set(JUSTEX_VERSION "1.0.1" CACHE STRING "Justex version (major.minor.patch)")
+set(JUSTEX_VERSION "1.0.2" CACHE STRING "Justex version (major.minor.patch)")
 project(Justex VERSION ${JUSTEX_VERSION})
 
 # The copyright year is the year it was built, so it never goes stale.
