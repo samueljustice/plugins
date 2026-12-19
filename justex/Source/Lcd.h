@@ -225,7 +225,7 @@ public:
         if (len > room && messageFor <= 0) { const int over = len - room; const float cyc = std::fmod(crawl * 14.0f, (float) (over + 60)); px = 5 - juce::jlimit(0, over, (int) cyc - 20); }
         else if (messageFor > 0) px = juce::jmax(5, (W - len) / 2);
         for (const char* q = t.toRawUTF8(); *q; ++q, px += 6) if (px >= 4 && px <= 143) { const char one[2] = { *q, 0 }; text5(px, 123, one); }
-        // inverted: lit letters on dark. The three big presets sit that way; Low Battery!! flashes between the two.
+        // inverted: lit letters on dark. The six big presets sit that way; Low Battery!! flashes between the two.
         if (messageFor <= 0 && (invert != (warn && std::fmod(crawl, 0.9f) < 0.45f))) for (int y = 121; y < 131; ++y) for (int x2 = 3; x2 < 149; ++x2) set(x2, y, !target[(size_t) (y * W + x2)]);
     }
 };

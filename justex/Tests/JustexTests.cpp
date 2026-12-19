@@ -9,6 +9,8 @@
 //     the limiter working where the preset says it should
 //   - the same settings render the same samples twice over, and after the state is saved and loaded into a new
 //     instance; a preset loaded by name and the same preset restored from a saved state sound the same
+//   - the three presets added after the first release: their settings, their tooltips, where they sit when stepping
+//     back from Absolute unit; and the earlier presets render as they did before those were added
 //   - mono, reset() between blocks, A / B
 //   - presets on disk: the folder, saving and reading back, and the one-time move from the older test folders
 //     (macOS only, inside a made-up home folder; on Windows the preset folder can't be pointed elsewhere, so
@@ -150,7 +152,7 @@ void testPresets() {
     section("every built-in preset, three rates, several block sizes");
     JustexProcessor names;
     const auto presets = names.factoryPresets();
-    check(presets.size() == 17, "17 built-in presets, got " + juce::String(presets.size()));
+    check(presets.size() == 20, "20 built-in presets, got " + juce::String(presets.size()));
     for (double rate : { 44100.0, 48000.0, 96000.0 }) {
         const auto in = testSound(rate, 2.5);
         for (const auto& name : presets) {
@@ -206,6 +208,90 @@ void testSameSamples() {
     }
 }
 
+void testBigOnes() {
+    section("Bigganizer Ltd, Smashanizer and Slamanizer");
+    struct Expected { const char* name; std::vector<std::pair<const char*, float>> set; const char* about; };
+    const Expected added[] = {
+        { "Bigganizer Ltd", { { "decrackle", 1.0f }, { "decrackleAmount", 3.5f }, { "match", 1.0f } },
+          "Bigganizer with the limiter on: the body held, the tail pumping back." },
+        { "Smashanizer", { { "twice", 1.0f }, { "decrackle", 1.0f }, { "decrackleAmount", 6.0f }, { "match", 1.0f } },
+          "Bigganizer Ltd twice through. Smashed, not yet a brick." },
+        { "Slamanizer", { { "level", 10.0f }, { "trimL", 0.827f }, { "trimR", 0.827f }, { "decrackle", 1.0f }, { "decrackleAmount", 4.5f }, { "match", 1.0f } },
+          "One pass at full drive with de-crackle. Hard and loud, with the front still on it." },
+    };
+    const char* const ids[] = { "level", "levelOffset", "output", "mix", "limiter", "link", "attack", "release", "micL", "micR", "trimL", "trimR", "hpfL", "hpfR", "match", "decrackle", "decrackleAmount", "starve", "twice" };
+    const double rate = 48000.0; const int block = 480;
+    const auto in = testSound(rate, 3.0);
+    JustexProcessor names;
+    for (const auto& e : added) {
+        const juce::String name(e.name);
+        check(names.factoryPresets().contains(name), name + ": is a built-in preset");
+        check(names.presetAbout(name) == e.about, name + ": its tooltip is the agreed line");
+        auto p = fresh(rate, block); p->loadPreset(name);
+        check(p->currentPreset() == name && !p->presetModified(), name + ": loads by name, unmodified");
+        for (auto* id : ids) {
+            auto* prm = p->apvts.getParameter(id);
+            float want = prm->convertFrom0to1(prm->getDefaultValue());
+            for (auto& [sid, v] : e.set) if (juce::String(sid) == id) want = v;
+            const float got = p->apvts.getRawParameterValue(id)->load();
+            check(std::abs(got - want) < 1e-4f, name + ": " + id + " is " + juce::String(want, 3) + ", got " + juce::String(got, 3));
+        }
+        const auto o = render(*p, in, block);
+        check(finite(o), name + ": no NaN or infinity");
+        check(peak(o, o.getNumSamples() / 2) > 1e-2f, name + ": not silent");
+    }
+    {
+        // Slamanizer's TRIM reads +17.0 dB (+36.0 with MIC's 19 dB on the panel)
+        auto p = fresh(rate, block); p->loadPreset("Slamanizer");
+        check(p->apvts.getParameter("trimL")->getCurrentValueAsText() == "17.0 dB", "Slamanizer: TRIM reads 17.0 dB, got " + p->apvts.getParameter("trimL")->getCurrentValueAsText());
+    }
+    {
+        // stepping back (left) from Absolute unit meets the big ones in this order
+        const char* const back[] = { "Bigganizer", "Bigganizer Ltd", "Smashanizer", "Slamanizer", "Brickanizer", "Sausaganizer", "Low Battery!!" };
+        auto p = fresh(rate, block); p->loadPreset("Absolute unit");
+        for (auto* n : back) { p->stepPreset(-1); check(p->currentPreset() == n, "stepping back: " + juce::String(n) + ", got " + p->currentPreset()); }
+        for (int i = 5; i >= 0; --i) { p->stepPreset(1); check(p->currentPreset() == back[i], "stepping on: " + juce::String(back[i]) + ", got " + p->currentPreset()); }
+        p->stepPreset(1); check(p->currentPreset() == "Absolute unit", "stepping on from Bigganizer: Absolute unit, got " + p->currentPreset());
+    }
+}
+
+// The presets that were there before the three above still render as they did: the energy and the peak of each one's
+// render of the test sound (48 kHz, blocks of 480), as measured from the build before they were added. The margin is
+// far under anything audible and wide enough for another compiler or processor.
+void testExistingPresetsUnchanged() {
+    section("the earlier presets sound as they did");
+    struct Golden { const char* name; double energyDb, peakDb; };
+    const Golden golden[] = {
+        { "Absolute unit", 57.4462, 10.7678 },
+        { "Bigganizer", 57.8759, 11.7271 },
+        { "Brickanizer", 57.9503, 10.2701 },
+        { "Converter only", 56.9670, 11.3317 },
+        { "Door slam", 57.4280, 10.5614 },
+        { "Door slam smooth", 57.4421, 10.5824 },
+        { "Engine hot", 57.3767, 11.4833 },
+        { "Gun punch", 57.3745, 11.7760 },
+        { "Half and half", 57.7344, 14.6737 },
+        { "Limiter rides", 57.2631, 12.7704 },
+        { "Low Battery!!", 57.6681, 10.5366 },
+        { "Quick grab", 57.4441, 11.6910 },
+        { "Sausaganizer", 57.9488, 10.4986 },
+        { "Slow hands", 57.3774, 11.5250 },
+        { "Trim wide open", 57.6412, 11.5035 },
+        { "Two limiters", 57.3934, 11.6358 },
+        { "Wind cut hot", 57.3755, 12.1233 },
+    };
+    const double rate = 48000.0; const int block = 480;
+    const auto in = testSound(rate, 3.0);
+    for (const auto& g : golden) {
+        auto p = fresh(rate, block); p->loadPreset(g.name);
+        const auto o = render(*p, in, block);
+        double e = 0.0; for (int c = 0; c < o.getNumChannels(); ++c) for (int i = 0; i < o.getNumSamples(); ++i) e += (double) o.getSample(c, i) * o.getSample(c, i);
+        const double eDb = 10.0 * std::log10(e + 1e-30), pDb = 20.0 * std::log10((double) peak(o) + 1e-30);
+        check(std::abs(eDb - g.energyDb) < 0.01 && std::abs(pDb - g.peakDb) < 0.01,
+              juce::String(g.name) + ": energy " + juce::String(eDb, 4) + " dB (was " + juce::String(g.energyDb, 4) + "), peak " + juce::String(pDb, 4) + " dB (was " + juce::String(g.peakDb, 4) + ")");
+    }
+}
+
 void testMonoAndReset() {
     section("mono, and reset() between blocks");
     const double rate = 48000.0; const int block = 256;
@@ -248,7 +334,8 @@ void testPresetFiles(const juce::File& home) {
           "a new instance loads it with the same settings");
     check(p->renameUserPreset("My test", "Renamed") && folder.getChildFile("Renamed.justex").existsAsFile(), "it can be renamed");
     const auto order = p->orderedPresets();
-    check(order[0] == "Absolute unit" && order[order.size() - 1] == "Bigganizer" && order[order.size() - 4] == "Low Battery!!", "the list starts with Absolute unit and ends Low Battery!!, Sausaganizer, Brickanizer, Bigganizer");
+    check(order[0] == "Absolute unit" && order[order.size() - 1] == "Bigganizer" && order[order.size() - 7] == "Low Battery!!",
+          "the list starts with Absolute unit and ends Low Battery!!, Sausaganizer, Brickanizer, Slamanizer, Smashanizer, Bigganizer Ltd, Bigganizer");
    #else
     juce::ignoreUnused(home);
     std::printf("   (skipped: on Windows the preset folder is the real one)\n");
@@ -315,6 +402,8 @@ int main() {
         testBasics();
         testPresets();
         testSameSamples();
+        testBigOnes();
+        testExistingPresetsUnchanged();
         testMonoAndReset();
         testEditor(home);
         std::printf("\n%d checks, %d failed\n", checks, failures);
