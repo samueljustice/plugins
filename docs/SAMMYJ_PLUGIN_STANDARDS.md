@@ -186,6 +186,7 @@ Each plug-in's picture on the landing page peels back to a step-by-step walkthro
 - [ ] Every control has a tooltip in plain words saying what it does (Swooshbuckler's tests check that its newest parameters each have one, with no "new", "now", "classic", "today" or "Sweet Justice" in it).
 - [ ] A `TooltipWindow` with a parent component is an opaque child: call `setOpaque(false)` if its tips have rounded corners.
 - [ ] Editors are resizable in most plug-ins (`setResizable(true, true)`; Tonal Recall is not). About windows are not.
+- [ ] A face rendered in Blender (Justex's panel): follow the Blender interface guide before starting. It is kept privately, not in this repository; ask Sam or the release manager for it.
 
 ### Parameters and state
 
