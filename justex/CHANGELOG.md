@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+The box that asks before deleting or replacing a preset now shows the whole question. A long preset name was cut off at the right edge; the question now wraps onto more lines and the box grows to fit. Nothing else changes.
+
 ## 1.0.1
 
 Three more presets from Ben Minto, with the big ones at the end of the list: Bigganizer Ltd (Bigganizer with the limiter on), Smashanizer (Bigganizer Ltd through the unit twice) and Slamanizer (one pass at full drive with de-crackle). Stepping back from Absolute unit now goes Bigganizer, Bigganizer Ltd, Smashanizer, Slamanizer, Brickanizer, Sausaganizer. There are 20 presets in all. The other 17 and the sound are unchanged.

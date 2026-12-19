@@ -90,6 +90,9 @@ public:
     float scale = 1.0f;
 private:
     void done(bool ok);
+    juce::TextLayout headingLayout() const;   // the question, wrapped to the card's width
+    float headingBand() const;                // the height the question needs (one line: 24)
+    juce::Rectangle<float> card() const;      // grows downwards for a long question
     juce::String heading; juce::TextEditor box; TextKey cancel { "Cancel", false }, okay { "Save", true }; std::function<void(juce::String)> onDone; bool text = true;
 };
 
