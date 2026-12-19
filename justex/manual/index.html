@@ -898,6 +898,46 @@ find.addEventListener("input", () => {
   $("pnone").hidden = n > 0;
 });
 })();
+
+// A link to a chapter lands on the chapter. Pictures further up the page load as the page scrolls past them and
+// push the chapter down, so after the jump the place is held until the page stops moving or the reader scrolls.
+(function () {
+  var stop = null;
+  function go(id) {
+    var el = document.getElementById(id);
+    if (!el) return false;
+    if (stop) stop();
+    var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    var until = Date.now() + 6000, last = null, still = 0;
+    var timer = setInterval(function () {
+      var y = el.getBoundingClientRect().top;
+      if (last !== null && Math.abs(y - last) < 1) {
+        // The page has stopped: put the chapter where the browser itself would, and see whether that moved it.
+        el.scrollIntoView({ behavior: 'instant', block: 'start' });
+        var now = el.getBoundingClientRect().top;
+        still = Math.abs(now - y) < 1 ? still + 1 : 0;
+        y = now;
+      } else still = 0;
+      last = y;
+      if (Date.now() > until || still > 12) end();
+    }, 100);
+    var events = ['wheel', 'touchstart', 'keydown'];
+    function end() { clearInterval(timer); events.forEach(function (n) { removeEventListener(n, end); }); stop = null; }
+    events.forEach(function (n) { addEventListener(n, end, { passive: true }); });
+    stop = end;
+    return true;
+  }
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || a.hash.length < 2) return;
+    var id = decodeURIComponent(a.hash.slice(1));
+    if (go(id)) { e.preventDefault(); if (location.hash !== a.hash) history.pushState(null, '', a.hash); }
+  });
+  addEventListener('popstate', function () { if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); });
+  if (location.hash.length > 1) addEventListener('load', function () { go(decodeURIComponent(location.hash.slice(1))); });
+})();
 </script>
 </body>
 </html>
