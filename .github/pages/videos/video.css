@@ -1,0 +1,83 @@
+/* The overview video players on the landing page (see videos.py and video.js). Each sits in its plug-in's own
+   colours, which videos.py sets on the .vp element from that plug-in's manual theme. Without JavaScript the
+   browser's own controls show and the deck below stays hidden. */
+.vp { margin: 0 0 34px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  font: 400 15px/1.4 var(--body); letter-spacing: 0; text-transform: none; }
+.vp [hidden] { display: none !important; }
+.vp button { font: inherit; color: inherit; cursor: pointer; }
+.vp button:focus-visible, .vp input:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+
+/* The heading: a label between two rules, as on a panel. */
+.vp-head { display: flex; align-items: center; gap: 14px; padding: 11px 16px 10px;
+  font: 600 12px/1.3 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink); }
+.vp-head::before, .vp-head::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+
+.vp-stage { position: relative; background: #000; aspect-ratio: var(--vp-aspect, 16/9); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.vp-stage video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+.vp.live .vp-stage video { cursor: pointer; }
+.vp-big { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; padding: 0; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 50%, transparent); border-radius: var(--radius, 3px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.vp-big svg { width: 34px; height: 34px; fill: var(--a1); }
+.vp-big .vp-i-pause { display: none; }
+.vp-big:hover { border-color: var(--a1); }
+.vp.loading .vp-big { display: grid !important; pointer-events: none; }
+.vp.loading .vp-big svg { animation: vp-wait 1s steps(2, jump-none) infinite; }
+@keyframes vp-wait { to { opacity: .25; } }
+.vp-note { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 10px 16px; background: color-mix(in srgb, var(--bg) 90%, transparent); color: var(--ink); font-size: 14px; }
+.vp-note a { color: var(--link, var(--a1)); }
+
+/* The deck: keys, a lamp, a readout and the position. */
+.vp-deck { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bg); }
+.vp-key { flex: none; width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
+  background: linear-gradient(color-mix(in srgb, var(--ink) 16%, var(--panel)), color-mix(in srgb, var(--ink) 7%, var(--panel)));
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--radius, 3px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .07);
+  font: 600 12px/1 var(--body) !important; letter-spacing: .08em; }
+.vp-key:hover { border-color: var(--a1); }
+.vp-key:active, .vp-key[aria-pressed="true"] { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0, 0, 0, .5), inset 0 1px 3px rgba(0, 0, 0, .45); }
+.vp-key[aria-pressed="true"] { color: var(--a1); border-color: var(--a1); }
+.vp-key svg { width: 16px; height: 16px; fill: currentColor; }
+.vp-play { width: 52px; }
+.vp-i-pause { display: none; }
+.vp.playing .vp-play .vp-i-play { display: none; }
+.vp.playing .vp-play .vp-i-pause { display: block; }
+.vp-mute[aria-pressed="true"] .vp-wave { display: none; }
+.vp-mute[aria-pressed="false"] .vp-x { display: none; }
+.vp-led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--a1) 28%, var(--bg)); }
+.vp.playing .vp-led { background: var(--a1); box-shadow: 0 0 8px var(--a1); }
+.vp-time { flex: none; min-width: 9.5ch; padding: 6px 9px; text-align: center; white-space: nowrap;
+  background: color-mix(in srgb, var(--a2) 12%, var(--bg)); color: var(--a2); border: 1px solid var(--line); border-radius: 2px;
+  font: 500 13px/1.2 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+
+.vp input[type="range"] { -webkit-appearance: none; appearance: none; margin: 0; height: 40px; background: transparent; cursor: pointer; --p: 0%; --b: 0%; }
+.vp input[type="range"]:disabled { cursor: default; opacity: .5; }
+.vp-seek { flex: 1; min-width: 60px; }
+.vp-vol { flex: none; width: 76px; --p: 100%; }
+.vp input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--a1) 0 var(--p), color-mix(in srgb, var(--ink) 42%, transparent) var(--p) var(--b), color-mix(in srgb, var(--ink) 18%, transparent) var(--b)); }
+.vp input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--a1) 0 var(--p), color-mix(in srgb, var(--ink) 42%, transparent) var(--p) var(--b), color-mix(in srgb, var(--ink) 18%, transparent) var(--b)); }
+.vp input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 22px; margin-top: -8px; border-radius: 2px;
+  background: var(--ink); border: 1px solid var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.vp input[type="range"]::-moz-range-thumb { width: 10px; height: 20px; border-radius: 2px; background: var(--ink); border: 1px solid var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+
+.vp:fullscreen { display: flex; flex-direction: column; border: 0; border-radius: 0; margin: 0; }
+.vp:fullscreen .vp-head { display: none; }
+.vp:fullscreen .vp-stage { flex: 1; aspect-ratio: auto; }
+.vp:-webkit-full-screen { display: flex; flex-direction: column; border: 0; border-radius: 0; margin: 0; width: 100%; height: 100%; }
+.vp:-webkit-full-screen .vp-head { display: none; }
+.vp:-webkit-full-screen .vp-stage { flex: 1; aspect-ratio: auto; }
+
+/* Phones set their own volume, so the slider goes; on a narrow screen the position takes a row of its own. */
+@media (pointer: coarse) { .vp-vol { display: none; } }
+@media (max-width: 560px) {
+  .vp { margin-left: -8px; margin-right: -8px; }
+  .vp-deck { flex-wrap: wrap; gap: 8px 10px; padding: 4px 12px 10px; }
+  .vp-seek { order: -1; flex: 0 0 100%; }
+  .vp-vol { display: none; }
+  .vp-time { margin-right: auto; }
+  .vp-key { width: 44px; height: 44px; }
+  .vp-play { width: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .vp.loading .vp-big svg { animation: none; } }

@@ -1,0 +1,11 @@
+{
+  "about": "One entry per plug-in with an overview video on the landing page (see videos.py and docs/VIDEOS.md). 'id' is the stream's path under 'base' without an extension: the player loads <id>.m3u8, shows <id>_poster.jpg and falls back to <id>_h264.mp4. Optional: 'title', 'aspect' (default 16/9), 'captions' (a list of {src, lang, label}; src is under 'base' unless it is a full address), 'stream', 'poster' and 'fallback' to name those addresses outright, and 'draft': true to keep the video off the published site until its files are uploaded.",
+  "base": "https://serve.sweejstream.tv/mediaconvert/public/sammyjplugins/",
+  "videos": {
+    "justex": {
+      "id": "justex/overview",
+      "title": "Overview",
+      "draft": true
+    }
+  }
+}
