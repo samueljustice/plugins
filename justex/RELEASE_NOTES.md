@@ -1,10 +1,10 @@
-## Justex 1.0.0
+## Justex 1.0.1
 
-The first release of Justex, by Ben Minto and Samuel Justice: the input limiter and converter of a Fostex FR-2 field recorder, modelled from measurements of a real unit. Drive it hard and the front of a sound clips flat on the converter, the limiter catches up and holds the body, then lets go and the tail rushes back.
+Three more presets from Ben Minto. Bigganizer Ltd is Bigganizer with the limiter on: the body is held and the tail pumps back. Smashanizer is Bigganizer Ltd through the unit twice, smashed but not yet a brick. Slamanizer is one pass at full drive with de-crackle, hard and loud with the front still on it.
 
-It has the unit's own controls (LEVEL, TRIM, LINE / MIC, the 100 Hz high-pass, the limiter switch), a few it doesn't have (attack and release, de-crackle, a second pass through the unit, a limiter for each channel, MIX, MATCH, DELTA), 17 presets, and A / B.
+They sit with the other big ones at the end of the list, so stepping back from Absolute unit goes Bigganizer, Bigganizer Ltd, Smashanizer, Slamanizer, Brickanizer, Sausaganizer. That makes 20 presets.
 
-VST3 and AU on macOS, VST3 on Windows, and AAX for Pro Tools on both. It is free.
+Nothing else changes: the sound, the other 17 presets and saved sessions are exactly as in 1.0.0.
 
 The manual: https://sammyjplugins.com/justex/
 

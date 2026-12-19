@@ -243,6 +243,9 @@ namespace {
         // Dave Farmer's trick, as Ben has it: clip a sound some 20 dB over, then take the crackle out, and it reads as big rather than broken
         { "Low Battery!!", { { "starve", 1.0f }, { "match", 1.0f } } },   // as the unit on a starved supply (invented: the real one holds steady, then switches off); displays dimmed, name flashing
         { "Bigganizer",    { { "limiter", 0.0f }, { "decrackle", 1.0f }, { "decrackleAmount", 3.5f }, { "match", 1.0f } } },   // MIC's 19 dB straight into the converter
+        { "Bigganizer Ltd", { { "decrackle", 1.0f }, { "decrackleAmount", 3.5f }, { "match", 1.0f } } },   // Bigganizer with the limiter on (Ben, 19 Dec)
+        { "Smashanizer",   { { "twice", 1.0f }, { "decrackle", 1.0f }, { "decrackleAmount", 6.0f }, { "match", 1.0f } } },   // Bigganizer Ltd through the unit twice (Ben, 19 Dec)
+        { "Slamanizer",    { { "level", 10.0f }, { "trimL", 0.827f }, { "trimR", 0.827f }, { "decrackle", 1.0f }, { "decrackleAmount", 4.5f }, { "match", 1.0f } } },   // one pass, LEVEL 10 and TRIM +17 dB (Ben, 19 Dec)
         { "Brickanizer",   { { "twice", 1.0f }, { "level", 10.0f }, { "trimL", 0.62f }, { "trimR", 0.62f }, { "decrackle", 1.0f }, { "decrackleAmount", 8.0f }, { "match", 1.0f } } },   // even bigger: 35 dB of drive, the limiter fighting it, then the converter
         { "Sausaganizer",  { { "twice", 1.0f }, { "level", 10.0f }, { "trimL", 0.62f }, { "trimR", 0.62f }, { "decrackle", 1.0f }, { "decrackleAmount", 10.0f }, { "match", 1.0f } } },   // Brickanizer with the notches in its flat tops filled: fewer clicks, smoother (Ben, 18 Dec)
     };
@@ -293,6 +296,9 @@ juce::String JustexProcessor::presetAbout(const juce::String& name) const {
         { "Two limiters",     "Each channel limited on its own. The unit itself cannot do this." },
         { "Low Battery!!",    "The unit on a dying battery, as we imagine it: sagging and unsteady." },
         { "Bigganizer",       "MIC gain straight into the converter with the limiter off, then de-crackle. Big, not broken." },
+        { "Bigganizer Ltd",   "Bigganizer with the limiter on: the body held, the tail pumping back." },
+        { "Smashanizer",      "Bigganizer Ltd twice through. Smashed, not yet a brick." },
+        { "Slamanizer",       "One pass at full drive with de-crackle. Hard and loud, with the front still on it." },
         { "Brickanizer",      "Through the unit twice at full drive, with de-crackle taking out the digital clicks. A brick." },
         { "Sausaganizer",     "Brickanizer with de-crackle at full: smoother and rounder." },
     };
@@ -343,10 +349,10 @@ bool JustexProcessor::renameUserPreset(const juce::String& from, const juce::Str
     if (presetName == from) presetName = clean; return true;
 }
 // The order the presets are listed and stepped in (Ben, 18 Dec): Absolute unit first, then the rest alphabetically with
-// your own among them, then Low Battery!! and the three big ones last, so that stepping back from Absolute unit goes Bigganizer,
-// Brickanizer, Sausaganizer. Sensible to the right, silly to the left.
+// your own among them, then Low Battery!! and the six big ones last, so that stepping back from Absolute unit goes Bigganizer,
+// Bigganizer Ltd, Smashanizer, Slamanizer, Brickanizer, Sausaganizer. Sensible to the right, silly to the left.
 juce::StringArray JustexProcessor::orderedPresets() const {
-    static const char* const last[] = { "Low Battery!!", "Sausaganizer", "Brickanizer", "Bigganizer" };   // Low Battery!! just before Sausaganizer (Ben, 18 Dec)
+    static const char* const last[] = { "Low Battery!!", "Sausaganizer", "Brickanizer", "Slamanizer", "Smashanizer", "Bigganizer Ltd", "Bigganizer" };   // Low Battery!! just before Sausaganizer (Ben, 18 Dec); Slamanizer, Smashanizer and Bigganizer Ltd (Ben, 19 Dec)
     auto mid = factoryPresets(); mid.addArray(userPresets()); mid.removeString("Absolute unit"); for (auto* n : last) mid.removeString(n); mid.sort(true);
     juce::StringArray a; a.add("Absolute unit"); a.addArray(mid); for (auto* n : last) a.add(n); return a;
 }

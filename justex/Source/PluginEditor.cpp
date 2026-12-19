@@ -431,10 +431,12 @@ void JustexEditor::say(const char* id) {
 }
 
 static juce::StringArray allPresets(JustexProcessor& p) { return p.orderedPresets(); }
-static bool bigOne(const juce::String& n) { return n == "Bigganizer" || n == "Brickanizer" || n == "Sausaganizer"; }   // shown lit on dark (Ben, 18 Dec)
+static bool bigOne(const juce::String& n) {   // shown lit on dark (Ben, 18 and 19 Dec)
+    return n == "Bigganizer" || n == "Bigganizer Ltd" || n == "Smashanizer" || n == "Slamanizer" || n == "Brickanizer" || n == "Sausaganizer";
+}
 
 // The list that opens from the display is drawn as the display is: the same dots and letters on the same amber.
-// The preset in use has an arrow, the three big ones are lit on dark, and Low Battery!! flashes as it does above.
+// The preset in use has an arrow, the six big ones are lit on dark, and Low Battery!! flashes as it does above.
 namespace {
     const juce::Colour lcdDark(0xff3a2810), lcdAmber(0xfff0a22c);
     class LcdItem : public juce::PopupMenu::CustomComponent, private juce::Timer {

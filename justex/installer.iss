@@ -2,7 +2,7 @@
 ; Built by .github/workflows/build-release_justex.yml, which passes the version:
 ;   iscc /DMyAppVersion=1.2.3 installer.iss
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.0.1"
 #endif
 #define MyAppName "Justex"
 #define MyAppPublisher "Sammy J"
