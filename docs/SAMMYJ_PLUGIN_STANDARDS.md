@@ -179,9 +179,9 @@ Each plug-in's picture on the landing page peels back to a step-by-step walkthro
 - [ ] Not every plug-in gets one: ask before adding one to something that is not an effect (Sound Advice has none, on purpose).
 - [ ] Sam sees a local preview (`.github/pages/preview.sh <port>`) before a walkthrough is published. The hero picture loads from `main`, so it is missing in a preview until the pull request is merged.
 
-### The overview video
+### The quick start video
 
-- [ ] A plug-in overview video follows the video guide and its kit, which are kept privately, not in this repository; ask Sam or the release manager for them.
+- [ ] A plug-in's video is a quick start: 3 to 5 minutes that get someone going, not a full tour. It follows the video guide and its kit, which are kept privately, not in this repository; ask Sam or the release manager for them.
 
 ## 8. Code, tests and process
 
