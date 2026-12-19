@@ -22,6 +22,9 @@ on:
   pull_request:
     paths:
       - 'swooshbuckler/**'
+      # The manual's words and pictures are not built: a change to those alone starts no build.
+      - '!swooshbuckler/docs/**'
+      - '!swooshbuckler/**/*.md'
       - '.github/workflows/build-release_swooshbuckler.yml'
   workflow_dispatch:
 
