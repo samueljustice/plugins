@@ -289,19 +289,19 @@ Sub Only plays the generated sound alone (Mix 100%) with Hi Cut at 300 Hz; Kick 
 
 ### Master
 
-MASTER finishes the output: Inflate makes it louder and denser, and the limiter keeps its peaks under a ceiling.
+MASTER finishes the output: Density makes it louder and denser, and the limiter keeps its peaks under a ceiling.
 
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Inflate** | 0 to 100% | 0% | Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter. At 0 it leaves the sound untouched. |
-| **Curve** | -100 to +100 | 0 | Fine-tunes Inflate: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible with Inflate set high on loud material. |
+| **Density** | 0 to 100% | 0% | Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter. At 0 it leaves the sound untouched. |
+| **Shape** | -100 to +100 | 0 | Fine-tunes Density: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible with Density set high on loud material. |
 | **LIMIT** | on / off | off | Brickwall limiter on the final output. Its gain reduction is shown in the MASTER header. |
 | **Ceiling** | -12 to 0 dB | -1.0 dB | Highest sample peak the limiter lets out. It doesn't push the sound into the limiter: raise Output for that. Bright sounds can read up to about 1 dB higher on a true-peak meter, so leave a margin for true-peak limits. |
 | **Release** | 1 ms to 1 s | 150 ms | How quickly the limiter lets go after a peak. Short times are louder but distort bass (below about 30 ms on subs); long times stay clean on bass but duck the tails of 808s and hits. 100–300 ms suits most bass. |
 
 <img src="docs/output-master.jpg" alt="The OUTPUT and MASTER sections, with LO CUT on and the limiter taking off 4.3 dB" width="626">
 
-Phantom Sub is the only factory preset with LIMIT on (Ceiling -1.0 dB). None uses Inflate.
+Phantom Sub is the only factory preset with LIMIT on (Ceiling -1.0 dB). None uses Density.
 
 ### WELD
 
@@ -313,7 +313,7 @@ The saturation follows the sound's own level, so a quiet passage and a loud one 
 
 The saturated sound is then brought back to the level of what went in, so on most material AMOUNT changes how dense the sound is and the loudness stays about the same. Loud material comes out quieter as it is held in, mostly through HEAT, and some through SQUEEZE.
 
-<img src="docs/weld.png" alt="The WELD strip with TUNE open: ON, AMOUNT, SPLIT, FLARE and WARM, the SHAPING meters for the low and high band, TUNE, and the push, level, Squeeze, Heat, Sub Glue and Slope controls" width="1568">
+<img src="docs/weld.png" alt="The WELD strip with TUNE open: ON, AMOUNT, SPLIT, FLARE and WARM, the SHAPING meters for the low and high band, TUNE, and LOW DRIVE, HIGH DRIVE, LOW TRIM, HIGH TRIM, SQUEEZE, HEAT, SUB GLUE and CROSSOVER" width="1568">
 
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -322,9 +322,9 @@ The saturated sound is then brought back to the level of what went in, so on mos
 | **SPLIT** | 40 Hz to 8 kHz | 400 Hz | Where the low band ends and the high band starts. Each band is saturated on its own; lower it to saturate more of the body together with the top. |
 | **FLARE / WARM** | two-way | FLARE | FLARE: loud peaks pass, the hottest high-band peaks are thrown further out, a slightly brighter top: the heavier sound. WARM: peaks rounded off, a slightly darker top: the smoother one. About the same loudness, so the switch changes the character, not the level. |
 | **TUNE** | open / closed | closed | Shows or hides the controls below. They keep their settings while they are hidden, and whether TUNE is open is saved with the session. |
-| **PUSH LO / PUSH HI** | 0 to 48 dB | 48 dB | How hard the low or high band is driven into the saturation. Less push gives fewer, softer harmonics; the level stays matched. |
-| **LEVEL LO / LEVEL HI** | -12 to +12 dB | 0 dB | Each band's level as it leaves WELD, its clean and saturated sound together. |
-| **SLOPE** | 6 / 12 / 24 dB/oct | 12 dB/oct | How steeply the bands part at SPLIT. 6 overlaps them the most; 24 keeps each band to itself. A change is heard without a click. |
+| **LOW DRIVE / HIGH DRIVE** | 0 to 48 dB | 48 dB | How hard the low or high band is driven into the saturation. Less drive gives fewer, softer harmonics; the level stays matched. |
+| **LOW TRIM / HIGH TRIM** | -12 to +12 dB | 0 dB | Each band's level as it leaves WELD, its clean and saturated sound together. |
+| **CROSSOVER** | GENTLE / MEDIUM / STEEP | MEDIUM | How steeply the bands part at SPLIT: GENTLE is 6 dB per octave and overlaps them the most, MEDIUM is 12, and STEEP is 24 and keeps each band to itself. A change is heard without a click. |
 | **SQUEEZE** | 0 to 100% | 100% | At 100% the saturated sound rises 0.8 dB for each dB the input rises, so a run-up builds a little less; at 0% it follows the input's level exactly. |
 | **HEAT** | 0 to 100% | 100% | Flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in (it comes out a little quieter). Quieter material doesn't reach it. 0% is off. |
 | **SUB GLUE** | 0 to 100% | 100% | How much of the generated sub goes through the saturation with the source. At 0% the sub passes WELD clean. |
@@ -460,8 +460,7 @@ cmake -B build-standalone -DCMAKE_BUILD_TYPE=Release -DSUBBERTONE_FORMATS=Standa
 Created by Samuel Justice, Creative Sound Supervisor at [Sweet Justice](https://www.sweetjusticesound.com).
 
 - UI font: [Azeret Mono](https://github.com/displaay/Azeret), SIL Open Font License 1.1.
-- The filter section is inspired by the distortion-filter concept of effects such as Native Instruments Driver. No code from it is used.
-- Inflate and the limiter are original designs in the spirit of Sonnox Oxford Inflator and Waves L2. No code from either is used.
+- The filter, Density and the limiter are original designs.
 
 ## License
 

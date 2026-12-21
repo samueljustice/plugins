@@ -10,7 +10,7 @@
 #include <memory>
 
 /**
- * A row of labelled choices drawn as one pill (FLARE / WARM, the slope's 6 / 12 / 24), bound to a choice parameter.
+ * A row of labelled choices drawn as one pill (FLARE / WARM; GENTLE / MEDIUM / STEEP), bound to a choice parameter.
  * A click picks a choice; the host hears it as one gesture. With the keyboard focus, Left and Right step through
  * the choices and Space moves to the next one (round to the first); screen readers see it as a combo box whose
  * value is the chosen label.
@@ -30,6 +30,9 @@ public:
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
     int getIndex() const noexcept { return m_index; }
+    /** A choice's share of the switch (equal shares), and the font its label is drawn in. */
+    juce::Rectangle<float> getSegment(int index) const;
+    juce::Font getLabelFont() const { return m_fonts.label(10.0f); }
     const juce::StringArray& getLabels() const noexcept { return m_labels; }
     /** Picks a choice as a click would (one gesture); out-of-range indices are ignored. */
     void choose(int index);
@@ -105,9 +108,11 @@ private:
         juce::Label label;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
         juce::String paramId;
+        int width = 0;   // at design size: the knob, then its name above its value
     };
 
-    void setupKnob(Knob& knob, const juce::String& name, const juce::String& paramId, const juce::String& tooltip);
+    void setupKnob(Knob& knob, const juce::String& name, const juce::String& paramId, const juce::String& tooltip,
+                   int width = 0);   // 0: the usual width
     void setupCaption(juce::Label& label, const juce::String& text);
     void layoutKnob(Knob& knob, juce::Rectangle<int> cell);
     void tuneChanged();             // a click on TUNE: shows or hides, keeps the state, tells the owner

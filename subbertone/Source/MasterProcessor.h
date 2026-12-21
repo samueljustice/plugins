@@ -26,7 +26,7 @@
  * while the limiter is not fully on, the inflate clip holds every inflated sample to the
  * larger of 0 dBFS and the input's own peak around it (the 2K - 1 samples either side;
  * K below):
- *   - material within 0 dBFS stays within 0 dBFS (like Inflator's "Clip 0 dB"),
+ *   - material within 0 dBFS stays within 0 dBFS (a clip at 0 dBFS),
  *   - overs that were already in the input pass as they were: the clip never holds a
  *     sample below its own input level, and Inflate cannot raise their peak,
  *   - it only acts on what Inflate adds, so nothing changes at Effect 0 (still bit-exact)

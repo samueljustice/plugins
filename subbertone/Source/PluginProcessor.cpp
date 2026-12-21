@@ -193,9 +193,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubbertoneAudioProcessor::cr
                                                     k == 1 ? juce::String("Sub Level (H1)") : "Harmonic H" + juce::String(k),
                                                     Range(0.0f, 100.0f, 0.1f), defaults[k], percent()));
 
-    // Master output stage: Inflator-style density, then a look-ahead brickwall limiter.
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("inflateEffect", 2), "Inflate", Range(0.0f, 100.0f, 0.1f), 0.0f, percent()));
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("inflateCurve", 2), "Inflate Curve", Range(-100.0f, 100.0f, 0.1f), 0.0f,
+    // Master output stage: Density (a loudness and density shaper), then a look-ahead brickwall limiter.
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("inflateEffect", 2), "Density", Range(0.0f, 100.0f, 0.1f), 0.0f, percent()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("inflateCurve", 2), "Density Shape", Range(-100.0f, 100.0f, 0.1f), 0.0f,
                                                 juce::AudioParameterFloatAttributes()
                                                     .withStringFromValueFunction([](float v, int) { const int i = juce::roundToInt(v); return (i > 0 ? "+" : "") + juce::String(i); })
                                                     .withValueFromStringFunction(parseNumber)));
@@ -228,11 +228,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout SubbertoneAudioProcessor::cr
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldAmount", 5), "WELD Amount", Range(0.0f, 100.0f, 0.1f), 35.0f, percent()));
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSplit", 5), "WELD Split", Range(40.0f, 8000.0f, 0.1f, 0.3f), 400.0f, hertz()));
     parameterLayout.add(std::make_unique<Choice>(juce::ParameterID("weldCharacter", 5), "WELD Character", juce::StringArray { "FLARE", "WARM" }, 0));
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushLow", 5), "WELD Push Low", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushHigh", 5), "WELD Push High", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelLow", 5), "WELD Level Low", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
-    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelHigh", 5), "WELD Level High", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
-    parameterLayout.add(std::make_unique<Choice>(juce::ParameterID("weldSlope", 5), "WELD Slope", juce::StringArray { "6 dB/oct", "12 dB/oct", "24 dB/oct" }, 1));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushLow", 5), "WELD Low Drive", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldPushHigh", 5), "WELD High Drive", Range(0.0f, 48.0f, 0.1f), 48.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelLow", 5), "WELD Low Trim", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
+    parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldLevelHigh", 5), "WELD High Trim", Range(-12.0f, 12.0f, 0.1f), 0.0f, decibels()));
+    parameterLayout.add(std::make_unique<Choice>(juce::ParameterID("weldSlope", 5), "WELD Crossover", juce::StringArray { "GENTLE", "MEDIUM", "STEEP" }, 1));
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSqueeze", 5), "WELD Squeeze", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldHeat", 5), "WELD Heat", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));
     parameterLayout.add(std::make_unique<Float>(juce::ParameterID("weldSubGlue", 5), "WELD Sub Glue", Range(0.0f, 100.0f, 0.1f), 100.0f, percent()));

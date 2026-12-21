@@ -2270,8 +2270,8 @@ int SubharmonicEngine::processSamples(const float* in, float* out, float* residu
         // Equal-power crossfade: sine and harmonics are uncorrelated.
         const float cleanWeight = std::cos(m_distortion * c_pi * 0.5f);
         const float harmWeight  = std::sin(m_distortion * c_pi * 0.5f);
-        // H1 sets how much of the clean sub itself is heard (0 = overtones only, the
-        // MaxxBass "replace" trick for small speakers).
+        // H1 sets how much of the clean sub itself is heard (0 = overtones only: the
+        // harmonics stand in for the sub on small speakers).
         float wet = level * (cleanWeight * m_subLevel * s + harmWeight * harmFiltered + overtones);
 
         if constexpr (aligned)

@@ -171,7 +171,7 @@ namespace
               withHarmonics({ { "mix", 45.0f }, { "distortion", 30.0f }, { "distortionType", 1.0f }, { "overtoneAmount", 60.0f } },
                             { { 5, 30.0f }, { 6, 25.0f }, { 7, 21.0f }, { 8, 19.0f }, { 9, 17.0f }, { 10, 15.0f } }) },
 
-            // TRANSLATION: MaxxBass-style overtones so the sub reads on small speakers
+            // TRANSLATION: overtones that let a small speaker suggest the sub
             { "Small Speaker", "Translation",
               withHarmonics({ { "mix", 40.0f }, { "distortion", 0.0f }, { "overtoneAmount", 70.0f } },
                             { { 2, 60.0f }, { 3, 40.0f }, { 4, 30.0f }, { 5, 24.0f }, { 6, 20.0f } }) },
