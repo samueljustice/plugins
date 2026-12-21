@@ -12,7 +12,8 @@ namespace
     constexpr int c_knobHeight = 46;
     constexpr int c_knobGap = 6;
     constexpr int c_choiceWidth = 120;
-    constexpr int c_slopeWidth = 104;
+    constexpr int c_crossoverWidth = 148;     // GENTLE / MEDIUM / STEEP, each in a third
+    constexpr int c_tuneGap = 4;              // between the TUNE controls, before any extra width is shared out
     constexpr int c_meterWidth = 60;
     constexpr int c_tuneWidth = 60;
     constexpr int c_groupGap = 14;
@@ -29,9 +30,16 @@ namespace
              + c_groupGap + c_meterWidth + c_groupGap + c_tuneWidth + c_pad;
     }
 
+    // The TUNE knobs, left to right: LOW DRIVE, HIGH DRIVE, LOW TRIM, HIGH TRIM, SQUEEZE, HEAT, SUB GLUE. Each is as
+    // wide as the knob plus the longer of its name and its widest value, and a few pixels, so the row fits the editor.
+    constexpr std::array<int, 7> c_tuneKnobWidths { 112, 118, 104, 112, 98, 84, 106 };
+
     int tuneWidth()
     {
-        return c_groupGap + 1 + c_groupGap + 7 * c_knobWidth + 6 * c_knobGap + 10 + c_slopeWidth;
+        int knobs = 0;
+        for (const int w : c_tuneKnobWidths)
+            knobs += w;
+        return c_groupGap + 1 + c_groupGap + knobs + 7 * c_tuneGap + c_crossoverWidth;
     }
 
     juce::String formatHertz(double v)
@@ -119,6 +127,13 @@ std::unique_ptr<juce::AccessibilityHandler> WeldChoiceSwitch::createAccessibilit
         juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press,
                                                [this] { choose((m_index + 1) % std::max(1, m_labels.size())); }),
         juce::AccessibilityHandler::Interfaces { std::make_unique<Value>(*this) });
+}
+
+juce::Rectangle<float> WeldChoiceSwitch::getSegment(int index) const
+{
+    const auto r = getLocalBounds().toFloat().reduced(0.5f);
+    const float segment = r.getWidth() / static_cast<float>(std::max(1, m_labels.size()));
+    return { r.getX() + segment * static_cast<float>(index), r.getY(), segment, r.getHeight() };
 }
 
 int WeldChoiceSwitch::indexAt(juce::Point<float> position) const
@@ -272,7 +287,7 @@ WeldStrip::WeldStrip(juce::AudioProcessorValueTreeState& parameters, const Theme
 
     m_tuneButton.setButtonText("TUNE");
     m_tuneButton.setClickingTogglesState(true);
-    m_tuneButton.setTooltip("Shows the finer controls to the right: how hard each band is pushed, each band's level, how "
+    m_tuneButton.setTooltip("Shows the finer controls to the right: how hard each band is driven, each band's trim, how "
                             "steeply the bands part at SPLIT, Squeeze, Heat and Sub Glue. Click again to hide them; they "
                             "keep their settings.");
     m_tuneButton.setColour(juce::TextButton::buttonOnColourId, weld.withAlpha(0.18f));
@@ -282,42 +297,43 @@ WeldStrip::WeldStrip(juce::AudioProcessorValueTreeState& parameters, const Theme
     addAndMakeVisible(m_tuneButton);
 
     // TUNE
-    setupKnob(m_pushLow, "PUSH LO", "weldPushLow",
-              "How hard the band below SPLIT is driven into the saturation. Less push gives fewer, softer harmonics; the "
-              "level stays matched either way.");
-    setupKnob(m_pushHigh, "PUSH HI", "weldPushHigh",
-              "How hard the band above SPLIT is driven into the saturation. Less push gives fewer, softer harmonics; the "
-              "level stays matched either way.");
-    setupKnob(m_levelLow, "LEVEL LO", "weldLevelLow",
-              "Level of the band below SPLIT as it leaves WELD, the clean and the saturated sound in it together.");
-    setupKnob(m_levelHigh, "LEVEL HI", "weldLevelHigh",
-              "Level of the band above SPLIT as it leaves WELD, the clean and the saturated sound in it together.");
+    setupKnob(m_pushLow, "LOW DRIVE", "weldPushLow",
+              "How hard the band below SPLIT is driven into the saturation. Less drive gives fewer, softer harmonics; the "
+              "level stays matched either way.", c_tuneKnobWidths[0]);
+    setupKnob(m_pushHigh, "HIGH DRIVE", "weldPushHigh",
+              "How hard the band above SPLIT is driven into the saturation. Less drive gives fewer, softer harmonics; the "
+              "level stays matched either way.", c_tuneKnobWidths[1]);
+    setupKnob(m_levelLow, "LOW TRIM", "weldLevelLow",
+              "Level of the band below SPLIT as it leaves WELD, the clean and the saturated sound in it together.", c_tuneKnobWidths[2]);
+    setupKnob(m_levelHigh, "HIGH TRIM", "weldLevelHigh",
+              "Level of the band above SPLIT as it leaves WELD, the clean and the saturated sound in it together.", c_tuneKnobWidths[3]);
     setupKnob(m_squeeze, "SQUEEZE", "weldSqueeze",
               "Holds back how much the saturated sound grows as the input gets louder: at 100% it rises 0.8 dB for every "
-              "dB the input rises, so a run-up builds a little less. At 0% it follows the input's level exactly.");
+              "dB the input rises, so a run-up builds a little less. At 0% it follows the input's level exactly.", c_tuneKnobWidths[4]);
     setupKnob(m_heat, "HEAT", "weldHeat",
               "Flattens the band below SPLIT where it runs louder than about -12 dBFS, which adds rasp and holds loud "
-              "material in, so it comes out a little quieter. Quieter material does not reach it. At 0% it is off.");
+              "material in, so it comes out a little quieter. Quieter material does not reach it. At 0% it is off.", c_tuneKnobWidths[5]);
     setupKnob(m_subGlue, "SUB GLUE", "weldSubGlue",
               "How much of the generated sub goes through the saturation together with the source. At 100% the two are "
-              "thickened as one sound; at 0% the sub passes WELD clean.");
+              "thickened as one sound; at 0% the sub passes WELD clean.", c_tuneKnobWidths[6]);
 
     if (auto* slope = m_parameters.getParameter("weldSlope"))
     {
-        m_slope = std::make_unique<WeldChoiceSwitch>(*slope, juce::StringArray { "6", "12", "24" }, m_fonts, weld);
-        m_slope->setTooltip("How steeply the two bands part at SPLIT, in dB per octave. 6 overlaps them the most and "
-                            "blends the smoothest; 24 keeps each band to itself. A change crossfades over about 30 ms.");
+        m_slope = std::make_unique<WeldChoiceSwitch>(*slope, juce::StringArray { "GENTLE", "MEDIUM", "STEEP" }, m_fonts, weld);
+        m_slope->setTooltip("How steeply the two bands part at SPLIT. GENTLE (6 dB per octave) overlaps them the most "
+                            "and blends the smoothest; MEDIUM is 12 dB per octave; STEEP (24 dB per octave) keeps each "
+                            "band to itself. A change crossfades over about 30 ms.");
         addChildComponent(*m_slope);
     }
 
-    setupCaption(m_slopeCaption, "SLOPE");
+    setupCaption(m_slopeCaption, "CROSSOVER");
 
     // What screen readers call the controls, and the order Tab takes through them: ON, AMOUNT, SPLIT, CHARACTER, TUNE,
     // then the TUNE controls left to right.
     m_onButton.setTitle("WELD");
     m_tuneButton.setTitle("WELD tune");
     if (m_character != nullptr) m_character->setTitle("WELD character");
-    if (m_slope != nullptr) m_slope->setTitle("WELD slope");
+    if (m_slope != nullptr) m_slope->setTitle("WELD crossover");
 
     int order = 0;
     for (juce::Component* c : std::initializer_list<juce::Component*> {
@@ -340,12 +356,14 @@ int WeldStrip::getWidthFor(bool tuneOpen)
     return closedWidth() + (tuneOpen ? tuneWidth() : 0);
 }
 
-void WeldStrip::setupKnob(Knob& knob, const juce::String& name, const juce::String& paramId, const juce::String& tooltip)
+void WeldStrip::setupKnob(Knob& knob, const juce::String& name, const juce::String& paramId, const juce::String& tooltip,
+                          int width)
 {
     auto& slider = knob.slider;
     knob.paramId = paramId;
+    knob.width = width > 0 ? width : c_knobWidth;
     slider.setSliderStyle(juce::Slider::RotaryVerticalDrag);
-    slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, c_knobWidth - c_knobHeight - 2, 18);
+    slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, knob.width - c_knobHeight - 2, 18);
     slider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
     slider.setColour(juce::Slider::rotarySliderFillColourId, Theme::Colours::weld);
     slider.setTooltip(tooltip);
@@ -509,13 +527,13 @@ void WeldStrip::resized()
     for (auto* knob : { &m_pushLow, &m_pushHigh, &m_levelLow, &m_levelHigh, &m_squeeze, &m_heat, &m_subGlue })
     {
         if (! first)
-            area.removeFromLeft(nextGap(c_knobGap));
+            area.removeFromLeft(nextGap(c_tuneGap));
         first = false;
-        layoutKnob(*knob, area.removeFromLeft(c_knobWidth));
+        layoutKnob(*knob, area.removeFromLeft(knob->width));
     }
 
-    area.removeFromLeft(nextGap(10));
-    captioned(area.removeFromLeft(c_slopeWidth), m_slopeCaption, m_slope.get());
+    area.removeFromLeft(nextGap(c_tuneGap));
+    captioned(area.removeFromLeft(c_crossoverWidth), m_slopeCaption, m_slope.get());
 }
 
 void WeldStrip::lookAndFeelChanged()

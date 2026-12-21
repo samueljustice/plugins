@@ -1,7 +1,7 @@
 <!-- The in-depth manual as it was before the shorter manual replaced it (README.md at a6a2366^1), kept as the source of docs/*-Reference-Manual.pdf. Regenerate with .github/pages/reference_pdf.py; picture paths are from the plug-in's folder. -->
 # SammyJs Subbertone
 
-A VST3/AU subharmonic generator by **Samuel Justice**, made mostly for cars and other engines. Subbertone tracks the pitch of an engine or exhaust, synthesises a clean sub one octave below it, and lets you build its harmonics bar by bar, so a thin recording gets weight that follows the revs. Engines are hard to track as they play, so LEARN works the pitch out from one pass of a loop, with hindsight, and the sub then follows that. It also works on voices, creature sounds, drones and bass, from a pure sub reinforcement, to the small-speaker "hear the bass on a phone" trick, to a growling, talking octave-down bass. WELD, a two-band saturator, can thicken the source and the sub together, and a mastering stage (Inflate and a brickwall limiter) finishes the output. See [Known limitations](#known-limitations) for what it does not do well yet.
+A VST3/AU subharmonic generator by **Samuel Justice**, made mostly for cars and other engines. Subbertone tracks the pitch of an engine or exhaust, synthesises a clean sub one octave below it, and lets you build its harmonics bar by bar, so a thin recording gets weight that follows the revs. Engines are hard to track as they play, so LEARN works the pitch out from one pass of a loop, with hindsight, and the sub then follows that. It also works on voices, creature sounds, drones and bass, from a pure sub reinforcement, to the small-speaker "hear the bass on a phone" trick, to a growling, talking octave-down bass. WELD, a two-band saturator, can thicken the source and the sub together, and a mastering stage (Density and a brickwall limiter) finishes the output. See [Known limitations](#known-limitations) for what it does not do well yet.
 
 It comes in [Sammy J's Plugins](https://github.com/samueljustice/plugins/releases/latest), one installer for all of these plug-ins.
 
@@ -13,7 +13,7 @@ The sub is a phase-continuous sine one octave below the input. It follows your p
 
 Learn is for what live tracking struggles with: loop a passage in your host, press LEARN and play it once. Subbertone works out the pitch of the whole pass with hindsight, and from then on, in that passage, the sub follows what it learned: no lag, short gaps bridged and every note starting on its own pitch. You can pick which line it follows, and what it learned is saved with the session. In tools without a timeline, such as a sound library's plug-in rack or Pro Tools' AudioSuite, LEARN learns a sound instead and follows it whenever it hears that sound again. See [Learn](#learn).
 
-The harmonic editor has 18 bars. H1 is the sub itself and H2–H16 are its harmonics; S3 and S2, left of H1, are deeper subs. Each bar has a live activity meter. Click to toggle, drag to set, drag across to draw, double-click to reset. The PATTERN menu has ready-made sets (even only, odd only, full series, small speaker, upper partials, sparkle), and "Sub off" leaves only the harmonics: the MaxxBass/RBass trick that makes a sub audible on speakers that cannot play it.
+The harmonic editor has 18 bars. H1 is the sub itself and H2–H16 are its harmonics; S3 and S2, left of H1, are deeper subs. Each bar has a live activity meter. Click to toggle, drag to set, drag across to draw, double-click to reset. The PATTERN menu has ready-made sets (even only, odd only, full series, small speaker, upper partials, sparkle), and "Sub off" leaves only the harmonics: the trick that makes a sub audible on speakers that cannot play it.
 
 The deeper subs, S2 and S3, are two more clean sines, two and three octaves below the input (a quarter and an eighth of its pitch). They come from the sub's own oscillator, so they glide and jump with it and stay locked to it and to each other. Like the sub, they fade as Drive rises; the overtone Amount doesn't change them. Nothing is made below 20 Hz, where a sub only uses up headroom: each one fades out over the last 3 semitones above 20 Hz. On bass guitar they mostly fall below that (S2 sounds for notes above about 95 Hz, S3 above about 190 Hz). On engines, whose tracked lines run from about 100 to 500 Hz, they land at about 12–130 Hz and add weight under the engine's own tone. Both are off by default.
 
@@ -30,13 +30,13 @@ There are six saturation types, each with its own harmonic recipe:
 | Rectifier | Even harmonics only, so every partial lines up with the input note's own harmonics (the cleanest "octave" sound) |
 | Wavefolder | Harmonics sweep upward as drive rises |
 
-A Driver-style resonant filter follows on the saturated harmonics: lowpass, bandpass or notch, with resonance driven into saturation and an envelope follower that sweeps the cutoff on every note. A steep low cut, 48 dB/oct on the generated sub, S2 and S3 included (10–80 Hz, 30 Hz by default), is for systems that can't play the lowest subs; the harmonic bars still carry the pitch of a sub it removes, and switching it on or off glides smoothly instead of clicking or dipping. The MASTER section has Inflate (Oxford Inflator-style density, with a Curve control) and a look-ahead brickwall limiter with a ceiling, a release and a gain-reduction meter.
+A resonant filter follows on the saturated harmonics: lowpass, bandpass or notch, with resonance driven into saturation and an envelope follower that sweeps the cutoff on every note. A steep low cut, 48 dB/oct on the generated sub, S2 and S3 included (10–80 Hz, 30 Hz by default), is for systems that can't play the lowest subs; the harmonic bars still carry the pitch of a sub it removes, and switching it on or off glides smoothly instead of clicking or dipping. The MASTER section has Density, which makes the sound louder and denser (with a Shape control to fine-tune it), and a look-ahead brickwall limiter with a ceiling, a release and a gain-reduction meter.
 
 WELD, in the strip along the bottom of the window, sits between OUTPUT and MASTER. It is a saturator for engines and voices: it thickens the harmonics of the source and the generated sub together, in two bands, and about as evenly when the source plays quietly as when it plays loud. It is off by default. See [WELD](#weld).
 
 There are 36 factory presets in five groups (Music, Character, Translation, Engines, Utility), including engine starting points from inline-4 to V12, V-twin and 2-stroke, and four with WELD on. SAVE stores your own as plain files that are easy to back up and share, and Subbertone always asks before replacing one. Every parameter, what LEARN learned, the preset name and the window size are saved with your session, and the factory presets are exposed to the host as programs, so VST racks and tools such as Soundminer recall Subbertone exactly.
 
-The window scales from 55% to 140% by dragging its corner, and each instance remembers its size. A 3D OpenGL visualiser shows the input, harmonics and sub output; when there's no signal it draws the Sweet Justice logo. Latency is about 2.5 ms at 48 kHz and 3.4 ms at 44.1 kHz (the limiter look-ahead, the Inflate oversampling and WELD's fixed delay), constant and reported to the host so it is compensated. Host bypass stays in time and switches without clicks, with full DAW automation.
+The window scales from 55% to 140% by dragging its corner, and each instance remembers its size. A 3D OpenGL visualiser shows the input, harmonics and sub output; when there's no signal it draws the Sweet Justice logo. Latency is about 2.5 ms at 48 kHz and 3.4 ms at 44.1 kHz (the limiter look-ahead, the Density oversampling and WELD's fixed delay), constant and reported to the host so it is compensated. Host bypass stays in time and switches without clicks, with full DAW automation.
 
 ## How it works
 
@@ -48,7 +48,7 @@ The window scales from 55% to 140% by dragging its corner, and each instance rem
 6. With PHASE ALIGN on, the phase of the bass's own harmonics is measured continuously over the last cycle of the sub, and each generated harmonic that lands on one of them is turned onto the same phase, so the two reinforce instead of cancelling. The Drive harmonics are lined up too. (The sub itself, H1, sits an octave below the bass, so it normally has nothing to line up with, and neither do S2 and S3; at each new note they start in step with the sub, so they too sound the same on every repeat of a hit.) Each harmonic keeps the level you set; only its phase turns, and the audio is not delayed. At a new note, a tail that is still sounding is faded out over 8 ms first, and the sub starts at the phase that lines up best, so repeats of the same hit sound the same. Switched on during playback, it listens for 0.1–0.3 s, then turns the harmonics into line over 50 ms. From 2% Reso up, the Drive harmonics keep their own phase and only the bars are lined up, so Phase Align does little on sounds whose harmonics come from resonant Drive.
 7. The clean sub (scaled by H1), S2, S3 and the filtered harmonics are blended by Drive, the overtones are added, and the result goes through the Lo Cut and Hi Cut. It is then mixed with the dry signal.
 8. WELD, when it is on, saturates the mix: the dry signal and the sub, each split at SPLIT into a low and a high band (see [WELD](#weld)). When it is off, the mix only passes through a delay of the same length.
-9. The MASTER stage inflates and limits the final output.
+9. The MASTER stage adds density and limits the final output.
 
 A note on harmonics: odd harmonics of the sub land a fifth and a third above the input note, while even harmonics land exactly on the input's own harmonic series (these are the ones Phase Align lines up). Use even harmonics, Rectifier or Valve when you want the sub to stay consonant with the bass; use odd harmonics, Tape, Console or Wavefolder for more edge. For engines, odd harmonics give the uneven "burble" of a cross-plane V8 or a boxer.
 
@@ -144,7 +144,7 @@ It splits the sound into a low and a high band at SPLIT and saturates each on it
 
 The strip along the bottom of the window holds:
 
-<img src="docs/weld.png" alt="The WELD strip with TUNE open: ON, AMOUNT, SPLIT, FLARE and WARM, the SHAPING meters for the low and high band, TUNE, and the push, level, Squeeze, Heat, Sub Glue and Slope controls" width="1568">
+<img src="docs/weld.png" alt="The WELD strip with TUNE open: ON, AMOUNT, SPLIT, FLARE and WARM, the SHAPING meters for the low and high band, TUNE, and LOW DRIVE, HIGH DRIVE, LOW TRIM, HIGH TRIM, SQUEEZE, HEAT, SUB GLUE and CROSSOVER" width="1568">
 
 - **ON** switches WELD on and off. Switching crossfades over 20 ms, so it doesn't click.
 - **AMOUNT** blends the saturated sound in. On most material the loudness stays about the same; loud material comes out a little quieter as it is held in.
@@ -153,7 +153,7 @@ The strip along the bottom of the window holds:
 - **SHAPING** shows, for each band, how much WELD is adding against the band's own level (LO below SPLIT, HI above it).
 - **TUNE** opens the finer controls to the right of the strip and closes them again. They keep their settings while they are hidden, and whether TUNE is open is saved with the session.
 
-With TUNE open, PUSH LO and PUSH HI set how hard each band is driven into the saturation, LEVEL LO and LEVEL HI set each band's level as it leaves WELD, and SLOPE sets how steeply the two bands part at SPLIT. SQUEEZE holds back how much the saturated sound grows as the input gets louder, so a run-up builds a little less; HEAT flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in; SUB GLUE sets how much of the generated sub goes through the saturation with the source.
+With TUNE open, LOW DRIVE and HIGH DRIVE set how hard each band is driven into the saturation, LOW TRIM and HIGH TRIM set each band's level as it leaves WELD, and CROSSOVER sets how steeply the two bands part at SPLIT: GENTLE (6 dB per octave), MEDIUM (12) or STEEP (24). SQUEEZE holds back how much the saturated sound grows as the input gets louder, so a run-up builds a little less; HEAT flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in; SUB GLUE sets how much of the generated sub goes through the saturation with the source.
 
 WELD runs its saturation at four times the sample rate at 44.1 and 48 kHz (twice at 88.2 and 96 kHz), so it sounds the same at every rate. That costs a small fixed delay: 43 samples at 44.1 kHz, 27 at 48 kHz, 7 at 96 kHz, and none at 176.4 kHz and above. The delay is there whether WELD is on or off and is reported to the host with the rest of the latency, so switching WELD never moves the timing. While WELD is off, the sound passes through unchanged apart from that delay, and WELD uses no CPU. While it is on, Subbertone uses about four times the CPU it uses with WELD off (in a test at 48 kHz, about 6% of one core instead of 1.6%).
 
@@ -251,9 +251,9 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 | **SPLIT** | 40 Hz to 8 kHz | 400 Hz | Where the low band ends and the high band starts. Each band is saturated on its own; lower it to saturate more of the body together with the top. |
 | **FLARE / WARM** | two-way | FLARE | FLARE: loud peaks pass, the hottest high-band peaks are thrown further out, a slightly brighter top. WARM: peaks rounded off, a slightly darker top. About the same loudness. |
 | **TUNE** | open / closed | closed | Shows or hides the controls below. |
-| **PUSH LO / PUSH HI** | 0 to 48 dB | 48 dB | How hard the low or high band is driven into the saturation. Less push gives fewer, softer harmonics; the level stays matched. |
-| **LEVEL LO / LEVEL HI** | -12 to +12 dB | 0 dB | Each band's level as it leaves WELD, its clean and saturated sound together. |
-| **SLOPE** | 6 / 12 / 24 dB/oct | 12 dB/oct | How steeply the bands part at SPLIT. 6 overlaps them the most; 24 keeps each band to itself. A change crossfades over about 30 ms. |
+| **LOW DRIVE / HIGH DRIVE** | 0 to 48 dB | 48 dB | How hard the low or high band is driven into the saturation. Less drive gives fewer, softer harmonics; the level stays matched. |
+| **LOW TRIM / HIGH TRIM** | -12 to +12 dB | 0 dB | Each band's level as it leaves WELD, its clean and saturated sound together. |
+| **CROSSOVER** | GENTLE / MEDIUM / STEEP | MEDIUM | How steeply the bands part at SPLIT: GENTLE is 6 dB per octave and overlaps them the most, MEDIUM is 12, and STEEP is 24 and keeps each band to itself. A change crossfades over about 30 ms. |
 | **SQUEEZE** | 0 to 100% | 100% | At 100% the saturated sound rises 0.8 dB for each dB the input rises, so a run-up builds a little less; at 0% it follows the input's level exactly. |
 | **HEAT** | 0 to 100% | 100% | Flattens a low band that runs louder than about -12 dBFS, which adds rasp and holds loud material in (it comes out a little quieter). Quieter material doesn't reach it. 0% is off. |
 | **SUB GLUE** | 0 to 100% | 100% | How much of the generated sub goes through the saturation with the source. At 0% the sub passes WELD clean. |
@@ -261,8 +261,8 @@ Subbertone is built around engines first, and LEARN is new. This is what to expe
 ### Master
 | Control | Range | Default | Description |
 |---|---|---|---|
-| **Inflate** | 0 to 100% | 0% | Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter. At 0 the stage is bit-transparent. |
-| **Curve** | -100 to +100 | 0 | Fine-tunes Inflate: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible with Inflate set high on loud material. |
+| **Density** | 0 to 100% | 0% | Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter. At 0 the stage is bit-transparent. |
+| **Shape** | -100 to +100 | 0 | Fine-tunes Density: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible with Density set high on loud material. |
 | **LIMIT** | on / off | off | Look-ahead brickwall limiter on the final output. Its gain reduction is shown in the MASTER header. |
 | **Ceiling** | -12 to 0 dB | -1.0 dB | Highest sample peak the limiter lets out. It doesn't push the sound into the limiter: raise Output for that. Bright sounds can read up to about 1 dB higher on a true-peak meter, so leave a margin for true-peak limits. |
 | **Release** | 1 ms to 1 s | 150 ms | How quickly the limiter lets go after a peak. Short times are louder but distort bass (below about 30 ms on subs); long times stay clean on bass but duck the tails of 808s and hits. 100–300 ms suits most bass. |
@@ -353,8 +353,7 @@ cmake -B build-standalone -DCMAKE_BUILD_TYPE=Release -DSUBBERTONE_FORMATS=Standa
 Created by Samuel Justice, Creative Sound Supervisor at [Sweet Justice](https://www.sweetjusticesound.com).
 
 - UI font: [Azeret Mono](https://github.com/displaay/Azeret), SIL Open Font License 1.1.
-- The filter section is inspired by the distortion-filter concept of effects such as Native Instruments Driver. No code from it is used.
-- Inflate and the limiter are original designs in the spirit of Sonnox Oxford Inflator and Waves L2. No code from either is used.
+- The filter, Density and the limiter are original designs.
 
 ## License
 

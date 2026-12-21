@@ -291,14 +291,14 @@ SubbertoneAudioProcessorEditor::SubbertoneAudioProcessorEditor(SubbertoneAudioPr
               Theme::Colours::output, Format::Decibels);
 
     // MASTER
-    setupKnob(m_inflateSlider, m_inflateLabel, "Inflate", "inflateEffect",
+    setupKnob(m_inflateSlider, m_inflateLabel, "Density", "inflateEffect",
               "Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but "
               "lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). "
               "Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter.",
               Theme::Colours::master, Format::Percent);
-    setupKnob(m_inflateCurveSlider, m_inflateCurveLabel, "Curve", "inflateCurve",
-              "Fine-tunes Inflate: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible "
-              "with Inflate set high on loud material.",
+    setupKnob(m_inflateCurveSlider, m_inflateCurveLabel, "Shape", "inflateCurve",
+              "Fine-tunes Density: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible "
+              "with Density set high on loud material.",
               Theme::Colours::master, Format::Signed);
     setupKnob(m_ceilingSlider, m_ceilingLabel, "Ceiling", "limiterCeiling",
               "Highest sample peak the limiter lets out. It does not push the sound into the limiter: raise Output for "

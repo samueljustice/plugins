@@ -23,10 +23,10 @@
  *
  *   wet = amplitude * voicingGate * equalPower(clean, harmonics, distortion)  --> post lowpass --> lo cut
  *
- * The filter section borrows the idea behind distortion-filter effects such as
- * NI Driver: resonance picks out individual partials and is then driven into
- * saturation, and an envelope follower sweeps the cutoff per note. It sits after
- * the shaper because filtering a pure sine only changes its level.
+ * The filter section is a resonant filter driven into saturation: resonance
+ * picks out individual partials, the saturation thickens them, and an envelope
+ * follower sweeps the cutoff per note. It sits after the shaper because
+ * filtering a pure sine only changes its level.
  *
  * The "harmonic residual" is computed exactly: for a memoryless shaper driven
  * by a sine, the DC and fundamental Fourier coefficients depend only on the
@@ -125,7 +125,7 @@ public:
         float thresholdDb = -40.0f;       // input level gate
         float maxFundamentalHz = 250.0f;  // ignore pitches above this
         float glideMs = 12.0f;            // how smoothly the sub follows pitch changes
-        float overtoneAmount = 0.0f;      // 0..1 master for H2..H16 (MaxxBass-style overtones of the sub)
+        float overtoneAmount = 0.0f;      // 0..1 master for H2..H16 (overtones that let a small speaker suggest the sub)
         // Harmonic editor levels, 0..1, index 1..16 (index 0 unused). H1 is the sub itself.
         // Hk (k >= 2) is the k-th harmonic of the sub, relative to the unit sub level BEFORE the
         // Drive crossfade and the H1 level: 1.0 is as loud as the sub at Drive 0 % and H1 100 %.
@@ -412,9 +412,9 @@ private:
     float m_modeWeights[3] { 1.0f, 0.0f, 0.0f };
 
     // Overtones: an exact harmonic series of the sub (sin(k*phase)), the
-    // psychoacoustic "missing fundamental" trick used by MaxxBass/RBass so the
-    // sub is heard on small speakers. Per-harmonic gains are smoothed so changing
-    // the range never clicks.
+    // psychoacoustic "missing fundamental": the ear hears the sub in its
+    // harmonics, so it is heard on small speakers. Per-harmonic gains are
+    // smoothed so changing the range never clicks.
     static constexpr int c_maxOvertone = 16;
     void updateOvertoneTargets(double subFrequency);
     float m_overtoneGain[c_maxOvertone + 1] {};
