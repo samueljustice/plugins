@@ -80,9 +80,9 @@ def main() -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix="video-"))
     poster, h264 = work / f"{name}_poster.jpg", work / f"{name}_h264.mp4"
     print("Making the poster and the H.264 copy...")
-    run("ffmpeg", "-v", "error", "-y", "-ss", poster_at, "-i", str(source), "-frames:v", "1",
+    run("ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", poster_at, "-i", str(source), "-frames:v", "1",
         "-vf", "scale='min(1920,iw)':-2", "-q:v", "3", str(poster))
-    run("ffmpeg", "-v", "error", "-y", "-i", str(source), "-vf", "scale='min(1920,iw)':-2", "-c:v", "libx264", "-preset", "slow", "-crf", "22",
+    run("ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source), "-vf", "scale='min(1920,iw)':-2", "-c:v", "libx264", "-preset", "slow", "-crf", "22",
         "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", str(h264))
 
     v = kinds["video"]
