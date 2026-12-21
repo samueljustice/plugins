@@ -16,6 +16,11 @@ int main(int argc, char** argv) {
     }
     if (std::getenv("JX_UPDATE") != nullptr) static_cast<JustexEditor*>(ed.get())->showUpdate({ "justex", JucePlugin_VersionString, "1.1.0", "https://github.com/" });   // the update box open, to look at it
     if (std::getenv("JX_ABOUT") != nullptr) static_cast<JustexEditor*>(ed.get())->showAbout();   // the About box open, to look at it
+    std::unique_ptr<NameBox> nb;
+    if (const char* q = std::getenv("JX_ASK")) {   // the question box open over the panel, to look at it (JX_ASK_TEXT=1: with a name field)
+        nb = std::make_unique<NameBox>(); nb->scale = (float) ed->getWidth() / 1040.0f; ed->addChildComponent(*nb); nb->setBounds(ed->getLocalBounds());
+        nb->ask(q, std::getenv("JX_ASK_TEXT") != nullptr ? "My louder gun" : "", "Delete", std::getenv("JX_ASK_TEXT") != nullptr, [](juce::String) {});
+    }
     auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
     if (const char* tip = std::getenv("JX_TIP")) {   // a tip drawn where it would come up, to look at it
         auto& lf = ed->getLookAndFeel(); const auto r = lf.getTooltipBounds(tip, { 330, 470 }, ed->getLocalBounds());
@@ -24,5 +29,6 @@ int main(int argc, char** argv) {
     juce::File f(juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "justex.png")); f.deleteFile();
     juce::FileOutputStream os(f); juce::PNGImageFormat().writeImageToStream(img, os);
     if (argc > 4) if (auto* je = dynamic_cast<JustexEditor*>(ed.get())) { juce::File lf(juce::File::getCurrentWorkingDirectory().getChildFile(argv[4])); lf.deleteFile(); juce::FileOutputStream os(lf); juce::PNGImageFormat().writeImageToStream(je->listPicture(scale), os); }
+    if (nb != nullptr) ed->removeChildComponent(nb.get());
     return 0;
 }
