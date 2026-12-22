@@ -8,12 +8,12 @@
       "draft": true
     },
     "subbertone": {
-      "id": "subbertone/overview",
+      "id": "subbertone/overview-151",
       "title": "Subbertone overview",
-      "poster": "subbertone/overview_thumb.jpg",
+      "poster": "subbertone/overview-151_thumb.jpg",
       "captions": [
         {
-          "src": "subbertone/overview_en.vtt",
+          "src": "subbertone/overview-151_en.vtt",
           "lang": "en",
           "label": "English"
         }
