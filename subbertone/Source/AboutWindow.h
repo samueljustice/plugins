@@ -15,6 +15,8 @@ class AboutWindow : public juce::DocumentWindow
 {
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AboutWindow)
 
+    friend struct AboutWindowInspector; // lets the tests lay the content out off screen; not defined in the plugin
+
 public:
     /** onClose is called when the user closes the window; it should delete the window.
         editorLookAndFeel (the editor's) must outlive the window. */
@@ -22,6 +24,9 @@ public:
     ~AboutWindow() override;
 
     void closeButtonPressed() override;
+
+    static constexpr int c_width = 500;
+    static constexpr int c_height = 650;
 
     /**
      * Looks up the latest Subbertone release on a worker thread.
@@ -71,6 +76,8 @@ private:
     {
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AboutContent)
 
+        friend struct AboutWindowInspector;
+
     public:
         explicit AboutContent(SubbertoneLookAndFeel& editorLookAndFeel);
         ~AboutContent() override;
@@ -88,6 +95,7 @@ private:
 
         juce::TextButton m_websiteButton;
         juce::TextButton m_emailButton;
+        juce::TextButton m_manualButton;
         juce::TextButton m_checkUpdatesButton;
         juce::Label m_updateStatusLabel;
         juce::TextEditor m_licenseText;

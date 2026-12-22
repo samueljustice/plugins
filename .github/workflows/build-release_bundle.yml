@@ -294,6 +294,12 @@ jobs:
           } else {
             Write-Host "   no signed AAX on $($r.tag) yet"
           }
+          # The reference manual, for a plug-in whose release has one (installer.iss installs it if it knows <Name>Manual).
+          if ($assets -match '-Reference-Manual\.pdf$') {
+            gh release download $r.tag -p '*-Reference-Manual.pdf' -D "$dest\manual"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $defines += "/D$($name -replace '[^A-Za-z]', '')Manual"
+          }
           # Inno Setup define names: "Sound Advice" -> SoundAdviceVersion (and SoundAdviceAAX)
           $defines += "/D$($name -replace '[^A-Za-z]', '')Version=$($r.version)"
         }

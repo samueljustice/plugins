@@ -7,7 +7,7 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(Subbertone VERSION 1.5.1)
+project(Subbertone VERSION 1.5.2)
 
 # The copyright year is the year it was built, so it never goes stale.
 string(TIMESTAMP COPYRIGHT_YEAR "%Y")
@@ -45,6 +45,9 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../SDK/JUCE ${CMAKE_CURRENT_BINARY_
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/AAX.cmake)
 sammyj_enable_aax(SUBBERTONE_FORMATS)
+
+# Offline tests (Tests/SubbertoneTests.cpp), run with ctest.
+option(SUBBERTONE_TESTS "Build the offline tests" OFF)
 
 # JUCE-native pitch detection using autocorrelation
 
@@ -144,3 +147,23 @@ juce_add_binary_data(SubbertoneBinaryData
     Resources/Fonts/AzeretMono-Bold.ttf
     Resources/sj-logo.svg
 )
+
+# Offline tests (Tests/SubbertoneTests.cpp): where the reference manual's link goes, the About window's layout and the
+# tooltips. Nothing opens on screen. They link the plug-in's shared code library, so they test the code that ships;
+# it links the JUCE modules privately, so their headers are added here by hand and no module is compiled twice.
+if(SUBBERTONE_TESTS)
+    enable_testing()
+    add_executable(SubbertoneTests Tests/SubbertoneTests.cpp)
+    target_include_directories(SubbertoneTests PRIVATE
+        Source
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common
+        "$<TARGET_PROPERTY:Subbertone,JUCE_GENERATED_SOURCES_DIRECTORY>"
+        "$<TARGET_PROPERTY:juce::juce_core,INTERFACE_INCLUDE_DIRECTORIES>"
+        "$<TARGET_PROPERTY:SubbertoneBinaryData,INTERFACE_INCLUDE_DIRECTORIES>")
+    target_compile_definitions(SubbertoneTests PRIVATE
+        JucePlugin_Build_VST=0 JucePlugin_Build_VST3=0 JucePlugin_Build_AU=0 JucePlugin_Build_AUv3=0
+        JucePlugin_Build_AAX=0 JucePlugin_Build_Standalone=0 JucePlugin_Build_Unity=0 JucePlugin_Build_LV2=0)
+    add_dependencies(SubbertoneTests Subbertone)
+    target_link_libraries(SubbertoneTests PRIVATE Subbertone SubbertoneBinaryData juce::juce_recommended_config_flags)
+    add_test(NAME SubbertoneTests COMMAND SubbertoneTests)
+endif()

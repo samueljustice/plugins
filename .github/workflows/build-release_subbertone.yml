@@ -304,12 +304,18 @@ jobs:
       run: |
         cd subbertone
         TIMESTAMP=$(date -u "+%Y-%m-%d %H:%M UTC")
-        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DBUILD_TIMESTAMP="$TIMESTAMP" -DSAMMYJ_AAX=ON -DAAX_SDK_PATH="${{ steps.aax.outputs.path }}"
+        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DBUILD_TIMESTAMP="$TIMESTAMP" -DSUBBERTONE_TESTS=ON -DSAMMYJ_AAX=ON -DAAX_SDK_PATH="${{ steps.aax.outputs.path }}"
 
-    - name: Build VST3 and AU
+    - name: Build VST3, AU and tests
       run: |
         cd subbertone
         cmake --build build --config Release
+
+    # Tests/SubbertoneTests.cpp: the manual link, the About window's layout and the tooltips, all off screen.
+    - name: Run tests
+      run: |
+        cd subbertone
+        ctest --test-dir build -C Release --output-on-failure
 
     # Unsigned AAX, for testing in Pro Tools Developer only (PACE wraptool signing comes later).
     # It is a build artifact: not signed, notarised, packaged or released with the VST3/AU.
@@ -425,10 +431,14 @@ jobs:
         # Create directory structure for installer
         mkdir -p installer/vst3
         mkdir -p installer/au
+        mkdir -p installer/manual
         
         # Copy notarized plugins to installer directories
         cp -R build/Subbertone_artefacts/Release/VST3/*.vst3 installer/vst3/
         cp -R build/Subbertone_artefacts/Release/AU/*.component installer/au/
+        
+        # The reference manual, which the About window's link opens (Source/ReferenceManual.h)
+        install -m 644 docs/Subbertone-Reference-Manual.pdf "installer/manual/Subbertone Reference Manual.pdf"
         
         # Verify plugins are signed and notarized
         echo "Verifying VST3 signature..."
@@ -451,7 +461,7 @@ jobs:
         # Extract version from tag or use default
         VERSION="${GITHUB_REF#refs/tags/subbertone-v}"
         if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then
-          VERSION="1.4.0"
+          VERSION=$(sed -nE 's/^project\(Subbertone VERSION ([0-9.]+)\).*/\1/p' CMakeLists.txt)
         fi
         
         pkgbuild --identifier "com.sweetjusticesound.subbertone.vst3" \
@@ -466,6 +476,12 @@ jobs:
           --version "$VERSION" \
           au.pkg
         
+        pkgbuild --identifier "com.sweetjusticesound.subbertone.manual" \
+          --install-location "/Library/Application Support/Sammy J/Subbertone" \
+          --root installer/manual \
+          --version "$VERSION" \
+          manual.pkg
+        
         # Create distribution XML
         cat > distribution.xml << EOF
         <?xml version="1.0" encoding="utf-8"?>
@@ -477,6 +493,7 @@ jobs:
             <choices-outline>
                 <line choice="com.sweetjusticesound.subbertone.vst3"/>
                 <line choice="com.sweetjusticesound.subbertone.au"/>
+                <line choice="com.sweetjusticesound.subbertone.manual"/>
             </choices-outline>
             <choice id="com.sweetjusticesound.subbertone.vst3" title="VST3 Plugin">
                 <pkg-ref id="com.sweetjusticesound.subbertone.vst3"/>
@@ -484,8 +501,12 @@ jobs:
             <choice id="com.sweetjusticesound.subbertone.au" title="Audio Unit">
                 <pkg-ref id="com.sweetjusticesound.subbertone.au"/>
             </choice>
+            <choice id="com.sweetjusticesound.subbertone.manual" title="Reference Manual">
+                <pkg-ref id="com.sweetjusticesound.subbertone.manual"/>
+            </choice>
             <pkg-ref id="com.sweetjusticesound.subbertone.vst3">vst3.pkg</pkg-ref>
             <pkg-ref id="com.sweetjusticesound.subbertone.au">au.pkg</pkg-ref>
+            <pkg-ref id="com.sweetjusticesound.subbertone.manual">manual.pkg</pkg-ref>
         </installer-gui-script>
         EOF
         
@@ -634,6 +655,14 @@ jobs:
         name: macos-installer
         path: subbertone/SammyJs_Subbertone_Installer.pkg
     
+    # On the release, so the combined installer can pick up the manual that belongs to this version.
+    - name: Upload reference manual
+      uses: actions/upload-artifact@v6
+      with:
+        name: reference-manual
+        path: subbertone/docs/Subbertone-Reference-Manual.pdf
+        if-no-files-found: error
+    
     - name: Upload macOS VST3
       uses: actions/upload-artifact@v6
       with:
@@ -689,6 +718,7 @@ jobs:
           Subbertone-macOS-AU.zip
           windows-installer/*.exe
           macos-installer/*.pkg
+          reference-manual/*.pdf
         generate_release_notes: true
         previous_tag: ${{ steps.previous.outputs.tag }}
       env:

@@ -252,44 +252,36 @@ WeldStrip::WeldStrip(juce::AudioProcessorValueTreeState& parameters, const Theme
 
     m_onButton.setButtonText("ON");
     m_onButton.setClickingTogglesState(true);
-    m_onButton.setTooltip("WELD: a saturator after OUTPUT and before MASTER. It thickens the sound and the generated sub "
-                          "together, in two bands, and keeps about the same density of harmonics whether the source plays "
-                          "quietly or loud. Off, the sound passes through as it was. WELD delays the sound by a small fixed "
-                          "amount, on or off, so switching it never moves the timing.");
+    m_onButton.setTooltip("Switches WELD on or off: a saturator after OUTPUT and before MASTER that thickens the "
+                          "sound and the generated sub together.");
     m_onButton.setColour(juce::TextButton::buttonOnColourId, weld.withAlpha(0.28f));
     m_onButton.setColour(juce::TextButton::textColourOnId, text);
     addAndMakeVisible(m_onButton);
     m_onAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(m_parameters, "weldOn", m_onButton);
 
     setupKnob(m_amount, "AMOUNT", "weldAmount",
-              "AMOUNT: how much of the saturated sound is blended in. On most material the loudness stays about the "
-              "same; loud material comes out a little quieter as it is held in.");
+              "How much of the saturated sound is blended in.");
     setupKnob(m_split, "SPLIT", "weldSplit",
-              "SPLIT: where the low band ends and the high band starts. Each band is saturated on its own, so the rumble "
-              "below SPLIT does not roughen the harmonics above it. Lower it to saturate more of the body together with "
-              "the top.");
+              "Where the low band ends and the high band starts. Lower it to saturate more of the body together "
+              "with the top.");
 
     if (auto* character = m_parameters.getParameter("weldCharacter"))
     {
         m_character = std::make_unique<WeldChoiceSwitch>(*character, juce::StringArray { "FLARE", "WARM" }, m_fonts, weld);
-        m_character->setTooltip("FLARE lets the loud peaks through and throws the hottest ones in the high band further "
-                                "out, with a slightly brighter top: the heavier sound. WARM rounds the peaks off, with a "
-                                "slightly darker top: the smoother sound. Both sit at about the same loudness, and a switch "
-                                "crossfades without a click.");
+        m_character->setTooltip("FLARE lets loud peaks through, with a brighter top: the heavier sound. WARM rounds "
+                                "them off, with a darker top: the smoother sound.");
         addAndMakeVisible(*m_character);
     }
 
     setupCaption(m_characterCaption, "CHARACTER");
     setupCaption(m_meterCaption, "SHAPING");
-    m_meters.setTooltip("How much WELD is shaping each band right now: the level of what it adds against the band's own "
-                        "level. LO is the band below SPLIT, HI the band above it.");
+    m_meters.setTooltip("How much WELD is shaping each band. LO is the band below SPLIT, HI the band above it.");
     addAndMakeVisible(m_meters);
 
     m_tuneButton.setButtonText("TUNE");
     m_tuneButton.setClickingTogglesState(true);
-    m_tuneButton.setTooltip("Shows the finer controls to the right: how hard each band is driven, each band's trim, how "
-                            "steeply the bands part at SPLIT, Squeeze, Heat and Sub Glue. Click again to hide them; they "
-                            "keep their settings.");
+    m_tuneButton.setTooltip("Shows or hides the finer controls: each band's drive and trim, Squeeze, Heat, Sub Glue "
+                            "and the crossover.");
     m_tuneButton.setColour(juce::TextButton::buttonOnColourId, weld.withAlpha(0.18f));
     m_tuneButton.setColour(juce::TextButton::textColourOnId, text);
     m_tuneButton.setToggleState(m_isTuneOpen != nullptr && m_isTuneOpen(), juce::dontSendNotification);
@@ -298,31 +290,28 @@ WeldStrip::WeldStrip(juce::AudioProcessorValueTreeState& parameters, const Theme
 
     // TUNE
     setupKnob(m_pushLow, "LOW DRIVE", "weldPushLow",
-              "How hard the band below SPLIT is driven into the saturation. Less drive gives fewer, softer harmonics; the "
-              "level stays matched either way.", c_tuneKnobWidths[0]);
+              "How hard the band below SPLIT is driven. Less gives fewer, softer harmonics at about the same level.", c_tuneKnobWidths[0]);
     setupKnob(m_pushHigh, "HIGH DRIVE", "weldPushHigh",
-              "How hard the band above SPLIT is driven into the saturation. Less drive gives fewer, softer harmonics; the "
-              "level stays matched either way.", c_tuneKnobWidths[1]);
+              "How hard the band above SPLIT is driven. Less gives fewer, softer harmonics at about the same level.", c_tuneKnobWidths[1]);
     setupKnob(m_levelLow, "LOW TRIM", "weldLevelLow",
-              "Level of the band below SPLIT as it leaves WELD, the clean and the saturated sound in it together.", c_tuneKnobWidths[2]);
+              "Level of the band below SPLIT as it leaves WELD.", c_tuneKnobWidths[2]);
     setupKnob(m_levelHigh, "HIGH TRIM", "weldLevelHigh",
-              "Level of the band above SPLIT as it leaves WELD, the clean and the saturated sound in it together.", c_tuneKnobWidths[3]);
+              "Level of the band above SPLIT as it leaves WELD.", c_tuneKnobWidths[3]);
     setupKnob(m_squeeze, "SQUEEZE", "weldSqueeze",
-              "Holds back how much the saturated sound grows as the input gets louder: at 100% it rises 0.8 dB for every "
-              "dB the input rises, so a run-up builds a little less. At 0% it follows the input's level exactly.", c_tuneKnobWidths[4]);
+              "Holds the saturated sound back a little as the input gets louder. At 0% it follows the input's level "
+              "exactly.", c_tuneKnobWidths[4]);
     setupKnob(m_heat, "HEAT", "weldHeat",
-              "Flattens the band below SPLIT where it runs louder than about -12 dBFS, which adds rasp and holds loud "
-              "material in, so it comes out a little quieter. Quieter material does not reach it. At 0% it is off.", c_tuneKnobWidths[5]);
+              "Adds rasp to the band below SPLIT when it is louder than about -12 dBFS, and holds it in. At 0% it "
+              "is off.", c_tuneKnobWidths[5]);
     setupKnob(m_subGlue, "SUB GLUE", "weldSubGlue",
-              "How much of the generated sub goes through the saturation together with the source. At 100% the two are "
-              "thickened as one sound; at 0% the sub passes WELD clean.", c_tuneKnobWidths[6]);
+              "How much of the generated sub is saturated with the source. At 100% they thicken as one sound; at 0% "
+              "the sub passes WELD clean.", c_tuneKnobWidths[6]);
 
     if (auto* slope = m_parameters.getParameter("weldSlope"))
     {
         m_slope = std::make_unique<WeldChoiceSwitch>(*slope, juce::StringArray { "GENTLE", "MEDIUM", "STEEP" }, m_fonts, weld);
-        m_slope->setTooltip("How steeply the two bands part at SPLIT. GENTLE (6 dB per octave) overlaps them the most "
-                            "and blends the smoothest; MEDIUM is 12 dB per octave; STEEP (24 dB per octave) keeps each "
-                            "band to itself. A change crossfades over about 30 ms.");
+        m_slope->setTooltip("How sharply the bands part at SPLIT. GENTLE overlaps them the most and blends the "
+                            "smoothest; STEEP keeps each band to itself.");
         addChildComponent(*m_slope);
     }
 

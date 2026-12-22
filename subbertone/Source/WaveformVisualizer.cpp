@@ -140,9 +140,8 @@ WaveformVisualizer::WaveformVisualizer(SubbertoneAudioProcessor& audioProcessor)
     m_linesButton.setToggleState(m_linesOn, juce::dontSendNotification);
     m_linesButton.setColour(juce::TextButton::buttonOnColourId, Theme::Colours::input.withAlpha(0.28f));
     m_linesButton.setColour(juce::TextButton::textColourOnId, Theme::Colours::text);
-    m_linesButton.setTooltip("Show what LEARN learned in place of the traces, while the playhead is in a learned passage "
-                             "or a learned sound plays: the line the sub follows, the sub, the other lines found with "
-                             "their ratios, what the live tracker hears, and in red where the audio no longer matches.");
+    m_linesButton.setTooltip("Show what LEARN learned in place of the traces, while a learned passage or sound "
+                             "plays. Red marks where the audio no longer matches.");
     m_linesButton.onClick = [this]
     {
         m_audioProcessor.setViewOption(c_viewShowLines, m_linesButton.getToggleState());

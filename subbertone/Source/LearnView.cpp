@@ -161,8 +161,8 @@ public:
                    + ". Click to follow it.";
         }
 
-        return "Click a line, or its tag on the right, to follow it. The wheel zooms the frequency axis; double-click "
-               "fits it again.";
+        return "Click a line, or its tag on the right, to follow it. The wheel zooms the frequency axis; "
+               "double-click fits it again.";
     }
 
     void resized() override
@@ -463,7 +463,6 @@ LearnView::LearnView(learn::Learner& learner, const Theme::Fonts& fonts)
     setWantsKeyboardFocus(true);
 
     m_regionButton = std::make_unique<MenuButton>();
-    m_regionButton->setTooltip("The learned region on show. Its menu lists every region learned here, and can forget this one.");
     m_regionButton->setColour(juce::PopupMenu::highlightedBackgroundColourId, input);   // its menu's accent
     m_regionButton->onClick = [this] { showRegionMenu(); };
     addAndMakeVisible(*m_regionButton);
@@ -479,11 +478,10 @@ LearnView::LearnView(learn::Learner& learner, const Theme::Fonts& fonts)
     m_methodLabel.setText("METHOD", juce::dontSendNotification);
     m_gapFillLabel.setText("GAP FILL", juce::dontSendNotification);
 
-    const juce::String again = " Choosing one analyses the region on show again (or, if its audio is no longer kept, "
-                               "learns the loop with it on its next pass).";
+    const juce::String again = " Choosing it works out the region on show again.";
     const std::array<std::pair<const char*, juce::String>, 3> methods {{
-        { "AUTO",   "Auto: the analysis tries both methods and keeps the one that fits the sound." + again },
-        { "ENGINE", "Engine: for sounds whose partials all move together, such as engines and drones." + again },
+        { "AUTO",   "Auto: tries both methods and keeps the one that fits the sound." + again },
+        { "ENGINE", "Engine: for sounds whose partials move together, such as engines and drones." + again },
         { "TONAL",  "Tonal: for notes, such as bass lines and melodies." + again } }};
 
     for (std::size_t k = 0; k < m_methodButtons.size(); ++k)
@@ -510,8 +508,8 @@ LearnView::LearnView(learn::Learner& learner, const Theme::Fonts& fonts)
     m_gapFillSlider.setValue(learn::c_defaultGapFillSeconds * 1000.0, juce::dontSendNotification);
     m_gapFillSlider.setColour(juce::Slider::rotarySliderFillColourId, input);
     m_gapFillSlider.textFromValueFunction = [](double v) { return millisecondsText(v); };
-    m_gapFillSlider.setTooltip("The longest stretch without a clear pitch that the learned curve bridges, joining the pitch "
-                               "either side. Silences are never bridged, so notes keep their ends.");
+    m_gapFillSlider.setTooltip("Bridges gaps in the learned pitch up to this long. Silences are never bridged, so "
+                               "notes keep their ends.");
     m_gapFillSlider.onValueChange = [this] { setGapFillFromSlider(false); };
     m_gapFillSlider.onDragEnd = [this] { setGapFillFromSlider(true); };
     addAndMakeVisible(m_gapFillSlider);
@@ -528,7 +526,8 @@ LearnView::LearnView(learn::Learner& learner, const Theme::Fonts& fonts)
     m_followButton.setToggleState(true, juce::dontSendNotification);
     m_followButton.setColour(juce::TextButton::buttonOnColourId, input.withAlpha(0.28f));
     m_followButton.setColour(juce::TextButton::textColourOnId, text);
-    m_followButton.setTooltip("Follow what was learned. Off, the pitch is tracked live everywhere, and what was learned is kept.");
+    m_followButton.setTooltip("Follow what was learned. Off, the pitch is tracked live, and what was learned is "
+                              "kept.");
     m_followButton.onClick = [this] { m_learner.setFollow(m_followButton.getToggleState()); };
     addAndMakeVisible(m_followButton);
 
@@ -543,7 +542,7 @@ LearnView::LearnView(learn::Learner& learner, const Theme::Fonts& fonts)
     addAndMakeVisible(m_undoButton);
 
     m_closeButton = std::make_unique<CloseButton>();
-    m_closeButton->setTooltip("Back to the scope (Esc). Double-clicking LEARN (or Shift-Return on it) opens this view again.");
+    m_closeButton->setTooltip("Back to the scope (Esc). Double-click LEARN to open this view again.");
     m_closeButton->onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible(*m_closeButton);
 
@@ -743,7 +742,7 @@ void LearnView::refreshControls()
                                                     : juce::String("NOTHING LEARNED YET"));
     m_regionButton->setTooltip(region != nullptr && region->isBySound() && ! m_status.bySound
                                    ? juce::String("Learned from a sound; followed only where there is no timeline.")
-                                   : juce::String());
+                                   : juce::String("The learned region on show. Its menu lists them all, and can forget this one."));
     m_regionButton->setEnabled(count > 0);
 
     // METHOD: what the capture or analysis under way uses, else what the region on show asked for.
