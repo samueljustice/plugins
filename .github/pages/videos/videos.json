@@ -6,18 +6,6 @@
       "id": "justex/overview",
       "title": "Overview",
       "draft": true
-    },
-    "subbertone": {
-      "id": "subbertone/overview-151",
-      "title": "Subbertone overview",
-      "poster": "subbertone/overview-151_thumb.jpg",
-      "captions": [
-        {
-          "src": "subbertone/overview-151_en.vtt",
-          "lang": "en",
-          "label": "English"
-        }
-      ]
     }
   }
 }
