@@ -1,4 +1,5 @@
 #include "AboutWindow.h"
+#include "ReferenceManual.h"
 #include <JuceHeader.h>
 
 namespace
@@ -12,7 +13,7 @@ namespace
     constexpr int c_headerBlockHeight = 66;  // mark + name, tagline, version
     constexpr int c_panelGap = 12;
     constexpr int c_panelHeaderHeight = 32;  // as the editor's sections
-    constexpr int c_creditsHeight = 98;
+    constexpr int c_creditsHeight = 122;
     constexpr int c_textInset = 26;          // body text lines up with the panel title, after its dot
     constexpr int c_linkHeight = 22;
 
@@ -42,7 +43,7 @@ AboutWindow::AboutWindow(SubbertoneLookAndFeel& editorLookAndFeel, std::function
     setUsingNativeTitleBar(true);
     setContentNonOwned(&m_content, false);
 
-    centreWithSize(500, 650);
+    centreWithSize(c_width, c_height);
     setVisible(true);
     setResizable(false, false);
     setAlwaysOnTop(true);
@@ -217,7 +218,7 @@ AboutWindow::AboutContent::AboutContent(SubbertoneLookAndFeel& editorLookAndFeel
 
     // Links: dim text, amber and underlined under the mouse (the LookAndFeel's link style for a text
     // button with a transparent fill).
-    for (auto* link : { &m_websiteButton, &m_emailButton })
+    for (auto* link : { &m_websiteButton, &m_emailButton, &m_manualButton })
     {
         link->setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
         link->setColour(juce::TextButton::textColourOffId, Theme::Colours::textDim);
@@ -237,6 +238,10 @@ AboutWindow::AboutContent::AboutContent(SubbertoneLookAndFeel& editorLookAndFeel
         juce::URL("mailto:sam@sweetjusticesound.com").launchInDefaultBrowser();
     };
     addAndMakeVisible(m_emailButton);
+
+    m_manualButton.setButtonText("Reference manual");
+    m_manualButton.onClick = [] { subbertone::manual::open(); };
+    addAndMakeVisible(m_manualButton);
 
     // A header-row switch like LIMIT; the label is drawn in capitals, its text is kept.
     m_checkUpdatesButton.setButtonText("Check for Updates");
@@ -364,6 +369,9 @@ void AboutWindow::AboutContent::resized()
     m_websiteButton.setBounds(linkRow.removeFromLeft(linkWidth(m_websiteButton)));
     linkRow.removeFromLeft(20);
     m_emailButton.setBounds(linkRow.removeFromLeft(linkWidth(m_emailButton)));
+
+    // The manual's link has the row below to itself.
+    m_manualButton.setBounds(m_websiteButton.getBounds().translated(0, c_linkHeight + 2).withWidth(linkWidth(m_manualButton)));
 
     // UPDATES header row: the title, the status, the button (as LIMIT in the editor's MASTER header).
     auto header = m_updatesPanel.reduced(8, 5);

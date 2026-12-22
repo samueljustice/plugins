@@ -162,28 +162,24 @@ SubbertoneAudioProcessorEditor::SubbertoneAudioProcessorEditor(SubbertoneAudioPr
     // HARMONICS header: the Phase Align switch, mint like the strip.
     m_phaseAlignButton.setButtonText("PHASE ALIGN");
     m_phaseAlignButton.setClickingTogglesState(true);
-    m_phaseAlignButton.setTooltip("Aligns the generated harmonics with the bass's own harmonics, so they add up instead of "
-                                  "cancelling: notes thin out far less, and repeats of the same hit come out at the same "
-                                  "level. Works best on bass lines and hits; it helps much less on engines.");
+    m_phaseAlignButton.setTooltip("Lines the generated harmonics up with the bass's own, so notes thin out less and "
+                                  "repeated hits come out even. Works best on bass lines and hits.");
     m_phaseAlignButton.setColour(juce::TextButton::buttonOnColourId, Theme::Colours::overtones.withAlpha(0.28f));
     m_phaseAlignButton.setColour(juce::TextButton::textColourOnId, Theme::Colours::text);
     m_content.addAndMakeVisible(m_phaseAlignButton);
 
     // DETECT
     setupKnob(m_pitchThresholdSlider, m_pitchThresholdLabel, "Threshold", "pitchThreshold",
-              "Level below which the sub stops. Set it about 10-25 dB under the IN level your notes reach. Lower lets "
-              "tails ring on and carries the sub through short gaps; higher separates notes, shortens tails and keeps "
-              "the sub off hum and noise between notes. At the notes' own level the sub drops out.",
+              "The input level below which the sub stops. Set it 10-25 dB under the IN level of your notes: lower "
+              "lets tails ring on, higher separates the notes.",
               Theme::Colours::input, Format::Decibels);
     setupKnob(m_fundamentalLimitSlider, m_fundamentalLimitLabel, "Max Pitch", "fundamentalLimit",
-              "Highest input pitch the sub follows; 250 Hz suits most bass and 808s. Notes above it are not ignored: "
-              "they get a sub an octave or more too low. On engines a higher setting also makes the sub louder.",
+              "Highest input pitch the sub follows; 250 Hz suits most bass and 808s. Notes above it get a sub an "
+              "octave or more too low.",
               Theme::Colours::input, Format::Hertz);
     setupKnob(m_glideSlider, m_glideLabel, "Glide", "pitchGlide",
-              "How quickly the sub follows pitch changes inside a note or a legato line. 5-15 ms keeps bass lines and "
-              "808 slides tight; 25-60 ms smooths the warble on engines; above about 150 ms the sub audibly trails "
-              "moving notes, which suits only steady drones and hum. Notes that start from silence always begin on "
-              "their own pitch.",
+              "How quickly the sub follows pitch changes within a note. 5-15 ms keeps bass lines and 808 slides "
+              "tight; 25-60 ms smooths the warble on engines.",
               Theme::Colours::input, Format::Milliseconds);
 
     // LEARN, in the middle of the header. The button, the prompt beside it and the glow in the editor's margins follow
@@ -207,54 +203,48 @@ SubbertoneAudioProcessorEditor::SubbertoneAudioProcessorEditor(SubbertoneAudioPr
 
     // DRIVE
     setupKnob(m_distortionSlider, m_distortionLabel, "Drive", "distortion",
-              "Blends the clean sub into its saturated harmonics and drives them harder. Most of the change in tone "
-              "happens below about 60%; above that Drive mainly lowers the sub (S2 and S3 with it), and at 100% only "
-              "the harmonics are left.",
+              "Blends the clean sub into its saturated harmonics and drives them harder. At 100% only the harmonics "
+              "are left.",
               Theme::Colours::harmonics, Format::Percent);
     setupChoice(m_distortionTypeCombo, "distortionType",
                 "Saturation character:\n"
                 "Tape - smooth, odd harmonics\n"
                 "Valve - warm, strong 2nd harmonic\n"
-                "Console - harder knee, brighter\n"
-                "Transformer - soft, mostly odd with a touch of 2nd\n"
-                "Rectifier - even harmonics only; with PHASE ALIGN on it reinforces the input note\n"
-                "Wavefolder - harmonics sweep upward as Drive rises; small Drive moves change it a lot "
-                "(Shift-drag Drive for fine steps)",
+                "Console - harder, brighter\n"
+                "Transformer - soft, with a touch of 2nd\n"
+                "Rectifier - even harmonics only\n"
+                "Wavefolder - harmonics sweep upward as Drive rises",
                 m_distortionTypeAttachment);
     m_distortionTypeCombo.setColour(juce::ComboBox::arrowColourId, Theme::Colours::harmonics);
     setupCaption(m_distortionTypeLabel, "TYPE");
 
     // FILTER
     setupKnob(m_toneSlider, m_toneLabel, "Cutoff", "distortionTone",
-              "Cutoff for the Drive harmonics. They sit between about twice and sixteen times the sub's pitch (roughly "
-              "50 Hz to 1 kHz for bass and 808s), so that is where the filter is heard. Env sweeps up or down from "
-              "here. At Drive 0% there are no harmonics to filter.",
+              "Cutoff of the filter on the Drive harmonics. On bass it is heard mostly between 50 Hz and 1 kHz; at "
+              "Drive 0% there is nothing to filter.",
               Theme::Colours::filter, Format::Hertz);
     setupKnob(m_resonanceSlider, m_resonanceLabel, "Reso", "filterResonance",
-              "Lifts the harmonics around the cutoff and drives them into saturation. Heard when Cutoff sits among the "
-              "harmonics; near the top it can turn grainy on high-pitched sources.",
+              "Lifts the harmonics around the cutoff and saturates them. Heard when Cutoff sits among the harmonics.",
               Theme::Colours::filter, Format::Percent);
     setupKnob(m_envAmountSlider, m_envAmountLabel, "Env", "filterEnvAmount",
-              "Moves the cutoff with the input level, by up to this many octaves at full level: about two thirds of it "
-              "on a typical bass, and little on quiet input (Threshold sets where it starts). Decaying notes get a "
-              "sweep, held notes a fixed shift; negative moves it down.",
+              "Moves the cutoff with the input level, by up to this many octaves: positive moves it up, negative "
+              "down.",
               Theme::Colours::filter, Format::Octaves);
     setupKnob(m_envReleaseSlider, m_envReleaseLabel, "Release", "filterEnvRelease",
-              "How slowly the cutoff falls back as a note fades. Heard on hits and plucks when Env sweeps the cutoff "
-              "through the harmonics; on held notes it only shapes the note's end.",
+              "How slowly the cutoff moves back as a note fades. Heard on hits and plucks when Env is above or "
+              "below 0.",
               Theme::Colours::filter, Format::Milliseconds);
     setupChoice(m_filterModeCombo, "filterMode",
-                "Filter response for the Drive harmonics: lowpass darkens them, bandpass keeps a band of them "
-                "(thinner, vocal), notch cuts a band out (hollow). Bandpass and notch are heard with the cutoff below "
-                "about 1 kHz.",
+                "Lowpass darkens the Drive harmonics, Bandpass keeps a band of them (thinner, vocal), Notch cuts a "
+                "band out (hollow).",
                 m_filterModeAttachment);
     m_filterModeCombo.setColour(juce::ComboBox::arrowColourId, Theme::Colours::filter);
     m_filterModeCombo.setColour(juce::ComboBox::focusedOutlineColourId, Theme::Colours::filter.withAlpha(0.6f));
 
     // OVERTONES
     setupKnob(m_overtoneAmountSlider, m_overtoneAmountLabel, "Amount", "overtoneAmount",
-              "Level of the harmonic bars H2-H16; at 0% they are off. Raise it, and the upper bars (H5 and up), when "
-              "the bass has to be heard on phones and laptops.",
+              "Level of the harmonic bars H2-H16; at 0% they are off. Raise it, and bars H5 and up, so the bass is "
+              "heard on phones and laptops.",
               Theme::Colours::overtones, Format::Percent);
     setupCaption(m_patternLabel, "PATTERN");
     m_patternButton.setButtonText("CHOOSE");
@@ -265,53 +255,48 @@ SubbertoneAudioProcessorEditor::SubbertoneAudioProcessorEditor(SubbertoneAudioPr
 
     // OUTPUT
     setupKnob(m_loCutSlider, m_loCutLabel, "Lo Cut", "loCutFreq",
-              "Steep low cut on the generated sub, S2 and S3 included (switch it on with LO CUT). Notes below about "
-              "twice this frequency lose their sub; the harmonic bars above the cut still carry their pitch. 30-40 Hz "
-              "suits most systems; above about 60 Hz only high-pitched sources keep a sub. It saves no headroom: "
-              "switching it on can raise peaks by a dB or two.",
+              "Where the low cut on the generated sub sits; switch it on with LO CUT. 30-40 Hz suits most systems; "
+              "notes below about twice this frequency lose their sub.",
               Theme::Colours::output, Format::Hertz);
     m_loCutButton.setButtonText("LO CUT");
     m_loCutButton.setClickingTogglesState(true);
-    m_loCutButton.setTooltip("Switch the 48 dB/oct low cut on the generated sub (S2 and S3 included) on or off");
+    m_loCutButton.setTooltip("Switches the low cut on the generated sub, S2 and S3 included, on or off.");
     m_loCutButton.setColour(juce::TextButton::buttonOnColourId, Theme::Colours::output.withAlpha(0.28f));
     m_loCutButton.setColour(juce::TextButton::textColourOnId, Theme::Colours::text);
     m_content.addAndMakeVisible(m_loCutButton);
 
     setupKnob(m_postDriveLowpassSlider, m_postDriveLowpassLabel, "Hi Cut", "postDriveLowpass",
-              "Low-pass on everything the plug-in generates (sub, drive and overtones), not on the dry input. Around "
-              "100-300 Hz only the sub is left; above about 2 kHz there is little left to cut.",
+              "Cuts the highs of everything Subbertone generates, not of the dry input. Around 100-300 Hz only the "
+              "sub is left.",
               Theme::Colours::output, Format::Hertz);
     setupKnob(m_mixSlider, m_mixLabel, "Mix", "mix",
-              "Crossfade between the input and the generated sound: at 50% both play 6 dB down, so the result is "
-              "quieter than the input; 100% is the generated sound alone.",
+              "Blends the input with the generated sound. At 50% both play 6 dB down; 100% is the generated sound "
+              "alone.",
               Theme::Colours::output, Format::Percent);
     setupKnob(m_outputGainSlider, m_outputGainLabel, "Output", "outputGain",
-              "Output level before the master stage, so it also drives the limiter. With LIMIT on, a few dB of gain "
-              "reduction stays clean on bass; beyond about 6 dB it adds distortion more than loudness.",
+              "Output level before WELD and MASTER. With LIMIT on, raising it pushes the limiter harder.",
               Theme::Colours::output, Format::Decibels);
 
     // MASTER
     setupKnob(m_inflateSlider, m_inflateLabel, "Density", "inflateEffect",
-              "Lifts the quieter parts so the sound gets louder and denser. Peaks at 0 dBFS stay where they are, but "
-              "lower peaks rise with the rest: on quieter material it is mostly a level boost (up to about +4.5 dB). "
-              "Densest with the peaks just under 0 dBFS; it does less once Output pushes into the limiter.",
+              "Lifts the quieter parts, so the sound gets louder and denser. Densest with the peaks just under 0 "
+              "dBFS.",
               Theme::Colours::master, Format::Percent);
     setupKnob(m_inflateCurveSlider, m_inflateCurveLabel, "Shape", "inflateCurve",
-              "Fine-tunes Density: negative lifts less, positive lifts more and adds a little 2nd harmonic. Only audible "
-              "with Density set high on loud material.",
+              "Fine-tunes Density: negative lifts less, positive lifts more. Only heard with Density set high on "
+              "loud material.",
               Theme::Colours::master, Format::Signed);
     setupKnob(m_ceilingSlider, m_ceilingLabel, "Ceiling", "limiterCeiling",
-              "Highest sample peak the limiter lets out. It does not push the sound into the limiter: raise Output for "
-              "that. Bright sounds can read up to about 1 dB higher on a true-peak meter, so leave a margin for "
-              "true-peak limits.",
+              "Highest peak the limiter lets out; to limit harder, raise Output. For true-peak limits, leave about "
+              "1 dB of margin.",
               Theme::Colours::master, Format::Decibels);
     setupKnob(m_limiterReleaseSlider, m_limiterReleaseLabel, "Release", "limiterRelease",
-              "How quickly the limiter lets go after a peak. Short times are louder but distort bass (below about 30 ms "
-              "on subs); long times stay clean on bass but duck the tails of 808s and hits. 100-300 ms suits most bass.",
+              "How quickly the limiter lets go after a peak. Short is louder but distorts bass, long is cleaner but "
+              "ducks the tails; 100-300 ms suits most bass.",
               Theme::Colours::master, Format::Milliseconds);
     m_limiterButton.setButtonText("LIMIT");
     m_limiterButton.setClickingTogglesState(true);
-    m_limiterButton.setTooltip("Look-ahead brickwall limiter on the final output");
+    m_limiterButton.setTooltip("Limits the final output to the Ceiling level.");
     m_limiterButton.setColour(juce::TextButton::buttonOnColourId, Theme::Colours::master.withAlpha(0.28f));
     m_limiterButton.setColour(juce::TextButton::textColourOnId, Theme::Colours::text);
     // Called for every toggle change (a click, automation, a preset load), so the readout follows LIMIT.

@@ -1,5 +1,5 @@
 #define MyAppName "SammyJs Subbertone"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.2"
 #define MyAppPublisher "Sammy J"
 #define MyAppURL "https://www.sweetjusticesound.com"
 
@@ -40,6 +40,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; Use the packaged VST3 from windows-vst3-package directory
 Source: "windows-vst3-package\SammyJs Subbertone.vst3\*"; DestDir: "{app}\SammyJs Subbertone.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The reference manual, which the About window's "Reference manual" link opens (Source/ReferenceManual.h)
+Source: "docs\Subbertone-Reference-Manual.pdf"; DestDir: "{commonappdata}\Sammy J\Subbertone"; DestName: "Subbertone Reference Manual.pdf"; Flags: ignoreversion
+
+[UninstallDelete]
+Type: dirifempty; Name: "{commonappdata}\Sammy J\Subbertone"
+Type: dirifempty; Name: "{commonappdata}\Sammy J"
 
 [Icons]
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"

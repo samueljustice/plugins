@@ -301,9 +301,9 @@ Each preset is a small `.subbertonepreset` XML file. Presets keep loading as new
 
 ## About and updates
 
-Click **?** at the top right to open the About window, with the credits, the version and the license. CHECK FOR UPDATES asks GitHub for the latest Subbertone release and tells you if a newer one is out. Subbertone only checks when you click it.
+Click **?** at the top right to open the About window, with the credits, the version and the license. CHECK FOR UPDATES asks GitHub for the latest Subbertone release and tells you if a newer one is out. Subbertone only checks when you click it. The Reference manual link opens this manual: the PDF the installer puts on your computer, or the copy on the website if the file isn't there.
 
-<img src="docs/about.png" alt="The About window: created by Samuel Justice, with the CHECK FOR UPDATES button" width="474">
+<img src="docs/about.png" alt="The About window: created by Samuel Justice, with the Reference manual link and the CHECK FOR UPDATES button" width="474">
 
 ## Quick start
 

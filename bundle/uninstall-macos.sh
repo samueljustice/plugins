@@ -43,12 +43,19 @@ case "$mode" in
     ;;
 
   system)
-    each_plugin | while IFS='|' read -r id _prefix _name bundle app; do
+    each_plugin | while IFS='|' read -r id _prefix name bundle app; do
       [[ -n "$bundle" ]] || continue
       remove "$root/Library/Audio/Plug-Ins/VST3/$bundle.vst3"
       remove "$root/Library/Audio/Plug-Ins/Components/$bundle.component"
       remove "$root/Library/Application Support/Avid/Audio/Plug-Ins/$bundle.aaxplugin"
       [[ -n "$app" ]] && remove "$root/Applications/$app.app"
+      # Its reference manual, if it installed one; the folders go only once nothing else is in them.
+      manuals="$root/Library/Application Support/Sammy J"
+      if [[ -d "$manuals/$name" ]]; then
+        remove "$manuals/$name/$name Reference Manual.pdf"
+        rm -f "$manuals/$name/.DS_Store" "$manuals/.DS_Store"
+        rmdir "$manuals/$name" "$manuals" 2>/dev/null
+      fi
       if [[ -z "$root" ]]; then
         # This installer's receipts, and the ones the plug-in's own stand-alone installer left.
         pkgutil --pkgs 2>/dev/null \

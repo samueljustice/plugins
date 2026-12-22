@@ -140,6 +140,15 @@ while IFS='|' read -r id prefix name bundle app; do
     echo "   no signed AAX on $tag yet"
   fi
 
+  # The reference manual, for a plug-in whose release has one: it goes where its About window looks for it.
+  if grep -q -- '-Reference-Manual\.pdf$' <<< "$assets"; then
+    gh release download "$tag" -p '*-Reference-Manual.pdf' -D "$dl"
+    mkdir -p "$r/manual"
+    install -m 644 "$(ls "$dl"/*-Reference-Manual.pdf)" "$r/manual/$name Reference Manual.pdf"
+    make_pkg "com.samueljustice.sammyj.$id.manual" "$r/manual" "/Library/Application Support/Sammy J/$name" "$name Reference Manual.pdf" "com.sweetjusticesound.$id.manual"
+    kinds="$kinds manual"
+  fi
+
   outline+="        <line choice=\"$id\">"$'\n'
   choices+="    <choice id=\"$id\" title=\"$name $ver\"/>"$'\n'
   for k in $kinds; do
@@ -148,6 +157,7 @@ while IFS='|' read -r id prefix name bundle app; do
       vst3) title="VST3 plug-in" ;;
       au) title="Audio Unit plug-in" ;;
       aax) title="AAX plug-in (Pro Tools)" ;;
+      manual) title="Reference manual" ;;
     esac
     pkgid="com.samueljustice.sammyj.$id.$k"
     outline+="            <line choice=\"$id.$k\"/>"$'\n'

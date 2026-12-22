@@ -7,6 +7,7 @@
 ;        /DRoarschachVersion=1.0.0 /DTonalRecallVersion=1.0.0 /DJustexVersion=1.0.0 installer.iss
 ; A plug-in with no release yet gets no <Name>Version define and is left out (Tonal Recall and Justex are wrapped for that).
 ; plus /D<Name>AAX for each plug-in whose release has a signed AAX (windows-package\<id>\aax\<Bundle>.aaxplugin).
+; and /DSubbertoneManual when its release has the reference manual (windows-package\subbertone\manual).
 ;
 ; Old versions: before installing a plug-in it silently runs that plug-in's own (stand-alone) uninstaller
 ; if one is registered, then deletes the old .vst3 folders, so no stale files or duplicate plug-ins are
@@ -95,6 +96,9 @@ Name: "subbertone"; Description: "Subbertone {#SubbertoneVersion}"; Types: full
 Name: "subbertone\vst3"; Description: "VST3 plug-in"; Types: full
 #ifdef SubbertoneAAX
 Name: "subbertone\aax"; Description: "AAX plug-in (Pro Tools)"; Types: full
+#endif
+#ifdef SubbertoneManual
+Name: "subbertone\manual"; Description: "Reference manual"; Types: full
 #endif
 Name: "pitchflattener"; Description: "Pitch Flattener {#PitchFlattenerVersion}"; Types: full
 Name: "pitchflattener\vst3"; Description: "VST3 plug-in"; Types: full
@@ -192,6 +196,8 @@ Type: filesandordirs; Name: "{#UserVST3Dir}\SammyJs Tonal Recall.vst3"
 #ifdef JustexVersion
 Type: filesandordirs; Name: "{#UserVST3Dir}\Justex.vst3"
 #endif
+Type: dirifempty; Name: "{commonappdata}\Sammy J\Subbertone"
+Type: dirifempty; Name: "{commonappdata}\Sammy J"
 Type: dirifempty; Name: "{app}\Swooshbuckler"
 Type: dirifempty; Name: "{app}\Sound Advice"
 Type: dirifempty; Name: "{app}"
@@ -219,6 +225,10 @@ Source: "windows-package\soundadvice\aax\Sound Advice.aaxplugin\*"; DestDir: "{#
 #endif
 #ifdef SubbertoneAAX
 Source: "windows-package\subbertone\aax\SammyJs Subbertone.aaxplugin\*"; DestDir: "{#AAXDir}\SammyJs Subbertone.aaxplugin"; Components: subbertone\aax; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+#ifdef SubbertoneManual
+; Where Subbertone's About window looks for it (subbertone/Source/ReferenceManual.h).
+Source: "windows-package\subbertone\manual\Subbertone-Reference-Manual.pdf"; DestDir: "{commonappdata}\Sammy J\Subbertone"; DestName: "Subbertone Reference Manual.pdf"; Components: subbertone\manual; Flags: ignoreversion
 #endif
 #ifdef PitchFlattenerAAX
 Source: "windows-package\pitchflattener\aax\SammyJs Pitch Flattener.aaxplugin\*"; DestDir: "{#AAXDir}\SammyJs Pitch Flattener.aaxplugin"; Components: pitchflattener\aax; Flags: ignoreversion recursesubdirs createallsubdirs
