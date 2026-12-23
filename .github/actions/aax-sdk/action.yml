@@ -26,6 +26,9 @@ runs:
         ssh-key: ${{ inputs.deploy-key }}
         path: .aax-sdk-download
         persist-credentials: false
+        # Only the SDK's zip: nothing else kept in that repository is needed here.
+        sparse-checkout: aax-sdk-2-10-0.zip
+        sparse-checkout-cone-mode: false
 
     - name: Unpack the AAX SDK
       id: unpack
