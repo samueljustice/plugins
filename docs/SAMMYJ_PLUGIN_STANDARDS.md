@@ -104,6 +104,7 @@ The released plug-ins with an About window (Subbertone, Pitch Flattener, Roarsch
 - [ ] Both `workflow_run` lists: `.github/workflows/build-release_bundle.yml` and `.github/workflows/aax-signing.yml` - names must match the workflow's `name:` line exactly.
 - [ ] The tag prefix list under "Making a release" in `README.md`.
 - [ ] A `THEMES` entry in `.github/pages/manuals.py` (section 7).
+- [ ] The tooltip check (section 8, "Tooltips"): run `bundle/check-tooltips.py` on its sources and read what it flags. This is done once, before a new plug-in's first release, not on every build.
 
 ## 6. Installers, uninstallers and user data
 
@@ -189,6 +190,17 @@ Each plug-in's picture on the landing page peels back to a step-by-step walkthro
 
 - [ ] Every control has a tooltip in plain words saying what it does (Swooshbuckler's tests check that its newest parameters each have one, with no "new", "now", "classic", "today" or "Sweet Justice" in it).
 - [ ] A `TooltipWindow` with a parent component is an opaque child: call `setOpaque(false)` if its tips have rounded corners.
+
+### Tooltips
+
+A tooltip names the control. The manual explains it. Check these once for every new plug-in, before its first release (and again after its window is reworked); existing plug-ins are brought in line when they are next touched.
+
+- [ ] One short sentence saying what the control is or does, about 90 characters at most.
+- [ ] A second short sentence only for a state the user cannot otherwise see ("A dot means it has been changed.").
+- [ ] Anything that could be in the manual goes in the manual: how-to steps, conditions and exceptions, caveats, why it works that way, which other controls it affects, and mouse or keyboard instructions (drag, click to type, double-click to reset).
+- [ ] No version history, no method, no product names (as for all window text, section 7).
+- [ ] Two-sided: whatever a shortened tooltip dropped is in the manual. Check the manual when you cut a tooltip.
+- [ ] How to check: `python3 bundle/check-tooltips.py <plug-in>/Source` lists every tooltip it finds and flags the ones over the limit, over two sentences, or using manual words (drag, double-click, unless, because, for example...). It reads the source text, so a tooltip built at run time shows as its pieces joined: read each flagged line yourself. The release manager runs it before a new plug-in's first tag.
 - [ ] Editors are resizable in most plug-ins (`setResizable(true, true)`; Tonal Recall is not). About windows are not.
 - [ ] A face rendered in Blender (Justex's panel): follow the Blender interface guide before starting. It is kept privately, not in this repository; ask Sam or the release manager for it.
 
