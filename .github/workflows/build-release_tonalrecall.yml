@@ -27,6 +27,9 @@ on:
   pull_request:
     paths:
       - 'tonalrecall/**'
+      # The manual's words and pictures are not built: a change to those alone starts no build.
+      - '!tonalrecall/docs/**'
+      - '!tonalrecall/**/*.md'
       - 'common/**'
       - 'cmake/**'
       - '.github/workflows/build-release_tonalrecall.yml'
