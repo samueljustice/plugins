@@ -53,6 +53,7 @@ import shutil
 import sys
 import urllib.request
 
+import covers
 import releases
 import shop
 
@@ -993,6 +994,19 @@ def build(pid: str, name: str, folder: str) -> str:
     described = text_of(first_p.group(1)) if first_p else f"The manual for {title}."
     described = described if len(described) <= 300 else described[:297].rsplit(" ", 1)[0] + "..."
 
+    buy = chr(10) + "    " + shop.buy(pid, sale) if sale else ""
+    if not SINGLE and covers.has(pid):
+        opening = covers.cover(pid, title, get_it) + buy + '\n<div class="shell">\n'
+    else:
+        strap = f'<p class="strap">{html.escape(theme["strap"])}</p>' if theme["strap"] else ""
+        opening = f'''<div class="shell">
+  <header class="title">
+    {strap}
+    <h1>{html.escape(title)}</h1>
+    <p class="version">{get_it}</p>{buy}
+  </header>
+'''
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1005,7 +1019,7 @@ def build(pid: str, name: str, folder: str) -> str:
   :root {{ {theme["vars"]} }}
   {f"@media (prefers-color-scheme: dark) {{ :root {{ {dark} }} }}" if dark else ""}
 {BASE}
-{theme["css"]}
+{theme["css"]}{"" if SINGLE else covers.css(pid)}
 </style>{shop.head('../', shop.MANUAL_CSS) if sale else ''}
 </head>
 <body>
@@ -1015,13 +1029,7 @@ def build(pid: str, name: str, folder: str) -> str:
   <a href="{html.escape(get_link)}">Get it</a>
   {"" if SINGLE else f'<a href="{BLOB}{folder}/README.md">On GitHub</a>'}
 </div>
-<div class="shell">
-  <header class="title">
-    {f'<p class="strap">{html.escape(theme["strap"])}</p>' if theme["strap"] else ""}
-    <h1>{html.escape(title)}</h1>
-    <p class="version">{get_it}</p>{chr(10) + '    ' + shop.buy(pid, sale) if sale else ''}
-  </header>
-  <nav class="toc" aria-label="Contents"><ol>{toc}</ol>{f'<p class="ref">{ref_link}</p>' if ref_link else ""}</nav>
+{opening}  <nav class="toc" aria-label="Contents"><ol>{toc}</ol>{f'<p class="ref">{ref_link}</p>' if ref_link else ""}</nav>
   <main class="doc">
 {doc}
   </main>

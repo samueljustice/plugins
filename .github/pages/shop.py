@@ -67,7 +67,7 @@ def by_name(name: str) -> tuple[str, dict] | None:
 
 
 def buy(pid: str, p: dict) -> str:
-    """The price, the Buy button, the launch price while it lasts and the trial. static/shop/shop.js makes
+    """The price, the Buy button, the launch price while it lasts and the trial. shop-pages/shop/shop.js makes
     the button work (it asks for the buyer's agreement, then opens Paddle's checkout)."""
     e = html.escape
     intro = (f'<p class="shop-intro" data-shop-intro data-ends="{e(p["introEnds"])}">Launch price {e(p["introPrice"])} '
