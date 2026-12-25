@@ -51,8 +51,8 @@ def strip(number: int, name: str, formats: str, version: str) -> str:
 
 
 def foot(words: str, links: str) -> str:
-    return (f'<div class="sx-foot"><div class="wrap">{wave("foot")}<p class="by">Made by Samuel <em>Justice</em></p>'
-            f'<footer><div>{words}</div><p class="small">{links}</p></footer></div></div>')
+    return (f'<div class="sx-foot"><div class="wrap"><footer><h3>Made by<br>Samuel Justice</h3>'
+            f'<div>{words}<p class="small">{links}</p></div></footer></div></div>')
 
 
 def head() -> str:

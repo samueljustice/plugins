@@ -77,7 +77,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 .shop-panel [role=status]:empty { display: none; }
 
 footer { padding: 48px 0 80px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; border-top: 2px solid var(--paper); }
-footer h3 { font: 900 44px/.85 var(--display); font-stretch: 62%; text-transform: uppercase; margin: 0; }
+footer h3 { font: 800 26px/1 var(--display); letter-spacing: -.02em; margin: 0; }
 footer .small { color: var(--dim); margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; }
 footer .small a { color: var(--paper); }
 
