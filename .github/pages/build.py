@@ -269,7 +269,7 @@ outdir = pathlib.Path(out)
 outdir.mkdir(parents=True, exist_ok=True)
 explainer_files = explainers.write(outdir)
 video_files = videos.write(outdir)   # the overview videos' player (videos.py), when a plug-in has one
-shop.copy_config(outdir)   # /shop/shop.json, read by the shop's script and the Licences page
+shop.write(outdir)   # the shop's pages, once it is open (shop.json)
 _families = {}
 for _f in ["Azeret+Mono:wght@400;500;700", "Archivo:wdth,wght@62,800;62,900;100,400;100,500;100,700"] + explainers.fonts():
     _name = _f.split(":")[0]   # one request per family: the fullest set of weights asked for
