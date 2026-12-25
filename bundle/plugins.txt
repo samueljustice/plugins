@@ -22,3 +22,4 @@ justex|justex-v|Justex|Justex|
 #test doomeq|doomeq-v|DOOM EQ|SammyJs DOOM EQ|SammyJs DOOM EQ
 #test body-language|body-language-v|Body Language|Body Language;Body Language Fingerprint||samueljustice/body-language
 #test mixchecker|mixchecker-v|Mix Checker|Mix Checker Offline=Mix Checker;Mix Checker Live|Mix Checker|samueljustice/mixchecker
+#test sweej-ltrt|sweej-ltrt-v|Sweej LtRt|Sweej LtRt Encoder;Sweej LtRt Decoder;Sweej LtRt Monitor||samueljustice/sweej-ltrt
