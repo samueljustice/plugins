@@ -86,17 +86,9 @@ The picture above the chain is an ink blot that forms out of cloud and moves wit
   <img src="swooshbuckler/docs/screenshot.png" alt="Swooshbuckler" width="820">
 </p>
 
-A whoosh maker. Drop in up to ten sounds and it sorts them onto two Doppler buses and a hits layer, then moves every fader by itself so the layers swell, pass and fall away. Hold Swell (or the space bar, or a MIDI note) to push it harder.
+A whoosh maker. Drop in up to ten sounds and it moves every fader by itself, so the layers swell, fly past and fall away. Hold Swell, or a MIDI note, to push it harder. Swirl, Filter and Rate change the character, and there is more behind each of them when you double-click.
 
-The quickest way to work is the renderer. Dial in a sound you like, then ask for a hundred variations of it, or a thousand. It renders them in the background, much faster than real time, as separate files or as one long file with a marker on each. You can also record by hand: a tape records every whoosh into one file and leaves out the silence, and Last 60 s saves the last minute if you weren't recording.
-
-It plays in mono, in stereo or in surround up to 7.1.4. In surround every pass flies through the room on a path you choose (across the front, past your head front to back, or overhead), each at a height of its own, and each hit lands where its whoosh is. Recordings and renders come out at any width, laid out as Pro Tools writes them or as one mono file per speaker.
-
-The faders can also ride together. In Faders Together every fader follows one repeating swell, each bus's doppler pass is closest at its top, and an aimed hit lands there, while Chaos still varies the size of each swell and how each pass flies.
-
-The front stays one knob for one idea, and four controls have more behind them: double-click Swirl, Filter or Rate (or click Swell's notch) and its panel turns over. Behind Swirl are a phaser, a flanger, a through-zero tape flanger with a varispeed you lean on, and a doubler; behind Filter, its type, slope and a rhythm of its own; behind Swell, a setting that fires it ahead of each of Bus A's passes or on a clock. While Filter or Swirl is turned over, a plate above the bus draws what it is doing as it plays: the filter's curve riding the whoosh, or the tape flanger's copy passing through zero. The output has an EQ with a graph. A Follower modulator can follow where a bus's whoosh is in time (all the way up at the middle of the whoosh, whatever else is loud) or how open its filter is, and the tape flanger can pass through zero on the middle of each whoosh or where the filter is most open.
-
-There is more in it: a spectral morph between the two buses, a third bus called Stowaway, and modulators you patch with cables. The manual covers all of it. It runs as an app as well as a plug-in.
+When you like what you hear, ask for a hundred variations, or a thousand, and it renders them while you carry on. It works in mono, stereo and surround up to 7.1.4, where every whoosh flies its own path through the room. It runs as an app as well as a plug-in.
 
 <details>
 <summary>More screenshots</summary>
@@ -119,7 +111,9 @@ There is more in it: a spectral morph between the two buses, a third bus called 
   <img src="subbertone/docs/screenshot.jpg" alt="Subbertone" width="820">
 </p>
 
-Made mostly for cars and other engines: it follows the pitch of an engine, and also of a voice, bass or drone, and adds a sub an octave below. You can then draw in its harmonics, up to the sixteenth, and add deeper subs two and three octaves down, which takes it from plain sub reinforcement to a bass you can hear on small speakers, or to a growl. Phase Align lines the added harmonics up with the ones already in the sound, so they add instead of cancelling. After that come saturation, a resonant filter and a limiter. WELD, a two-band saturator before the limiter, can thicken an engine or a voice together with its sub, evenly at every playing level. It has about 2.5 ms of latency, which it reports to the host. For passages that are hard to track as they play, such as engine run-ups, loop the passage in your host and press LEARN: Subbertone works out the pitch of the whole pass with hindsight, and the sub follows what it learned. LEARN is new and works best on close engine and exhaust recordings; the plug-in's [known limitations](subbertone/README.md#known-limitations) say what it doesn't handle well yet.
+Made mostly for cars and other engines. It follows the pitch of an engine, a voice, a bass or a drone and adds a sub an octave below. Draw in its harmonics and it goes from plain weight, to a bass you can hear on small speakers, to a growl. WELD thickens the sound and its sub together.
+
+For engine run-ups and anything else that is hard to follow as it plays, loop the passage and press LEARN. It is new and works best on close engine and exhaust recordings; the [known limitations](subbertone/README.md#known-limitations) say what it doesn't handle well yet.
 
 <details>
 <summary>More screenshots</summary>
@@ -172,9 +166,9 @@ It is an offline tool for Pro Tools AudioSuite, not a live effect. The VST3 and 
   <img src="pitchflattener/docs/screenshot.png" alt="Pitch Flattener" width="820">
 </p>
 
-Takes the pitch movement out of a sound: the sweep of a pass-by, a siren's wail, an engine's climb, vibrato. Press Learn and play the sound once. It reads the pitch of the whole sound three ways, for voices, engines and tones, uses the reading that flattens it best, and makes a flat version by speeding the playback up and slowing it down from moment to moment, so the pitch stays put however fast it bends. You can let the length change with the speed, or have the sound stretched back to its own timing and length, with a character for tone, hits or voices. Play the same recording again, at the same speed, and you hear the flat version from wherever you start; anything else, even another take of the same sound, passes through untouched.
+Takes the pitch movement out of a sound: the sweep of a pass-by, a siren's wail, an engine's climb, vibrato. Press Learn and play the sound once, then play it again and hear it hold still, at the top of its pitch, the bottom, the middle, where it starts, or on a note you type.
 
-It can hold the sound at the top of its pitch, the bottom, the middle, where it starts, or a note you type, and a recording of several sounds with short silences between them gets each one flattened to its own pitch. Where a reading goes wrong you can pull the line into place by hand, zoomed in as far as you need. It is made for a rack or a DAW (learn, then play or render), and adds a fixed delay, 0.4 seconds at ordinary block sizes, that the host makes up for. In its tests a 7-semitone pass-by and a siren wailing over 15 semitones both come out with no measurable movement.
+It can keep the sound's own timing or let the length change with the speed. Where it reads the pitch wrong you can pull the line into place by hand. It works on the recording it learned; anything else passes through untouched.
 
 <details>
 <summary>More screenshots</summary>

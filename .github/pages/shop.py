@@ -2,7 +2,8 @@
 licence pages. Everything comes from .github/pages/shop.json:
 
     service       the licence service's address (the Licences page talks to it)
-    footerLinks   true to link Licences, Terms, Refunds and Privacy from the homepage and manual footers
+    open          false while nothing is for sale: the site then has no shop at all. true publishes the pages in
+                  shop-pages/ (Licences, Terms, Refunds, Privacy, the shop) and links them from every footer
     paddle        environment ("sandbox" or "production") and the client-side token for Paddle.js
     products      one entry per paid plug-in, keyed by its id (its manual page's folder):
                   name (its homepage section heading), listed, priceId, discountId, price, introPrice,
@@ -10,9 +11,9 @@ licence pages. Everything comes from .github/pages/shop.json:
 
 A product with "listed": false gets nothing on the homepage or its manual page (the shop's test page at
 /shop/test/ still sells it). SHOP_CONFIG=<file> builds with another config (for trying a listing locally).
-With nothing listed and footerLinks false, every page this adds to is built
-exactly as it was without the shop. build.py copies shop.json to /shop/shop.json, where static/shop/shop.js
-and the Licences page read it.
+While the shop is not open, every page this adds to is built exactly as it was
+without the shop. When it is, build.py copies shop.json to /shop/shop.json, where shop-pages/shop/shop.js and the
+Licences page read it.
 """
 import datetime
 import html
@@ -34,13 +35,14 @@ def config() -> dict:
 
 CONFIG = config()
 PRODUCTS = CONFIG.get("products", {})
-LISTED = {pid: p for pid, p in PRODUCTS.items() if p.get("listed")}
-FOOTER_LINKS = bool(CONFIG.get("footerLinks"))
+OPEN = bool(CONFIG.get("open"))
+LISTED = {pid: p for pid, p in PRODUCTS.items() if p.get("listed")} if OPEN else {}
 
 
-def copy_config(outdir: pathlib.Path) -> None:
-    if CONFIG_FILE.exists():
-        (outdir / "shop").mkdir(parents=True, exist_ok=True)
+def write(outdir: pathlib.Path) -> None:
+    """The shop's pages and its config, when it is open."""
+    if OPEN:
+        shutil.copytree(HERE / "shop-pages", outdir, dirs_exist_ok=True)
         shutil.copyfile(CONFIG_FILE, outdir / "shop" / "shop.json")
 
 
@@ -112,7 +114,7 @@ def head(prefix: str, css: str) -> str:
 
 
 def footer_links(prefix: str, sep: str = "") -> str:
-    if not FOOTER_LINKS:
+    if not OPEN:
         return ""
     return "".join(f'{sep}<a href="{prefix}{path}/">{label}</a>'
                    for path, label in (("licences", "Licences"), ("terms", "Terms"), ("refunds", "Refunds"), ("privacy", "Privacy")))
