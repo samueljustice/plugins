@@ -10,13 +10,13 @@ it is, so a README edit can't break the site.
 """
 import html
 import json
-import math
 import os
 import pathlib
 import re
 import sys
 import urllib.request
 
+import brand
 import explainers
 import releases
 import shop
@@ -134,7 +134,7 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
                 # Each plug-in's manual is a page of this site (.github/pages/manuals.py builds <id>/ from its README).
                 page = re.match(r"^(?:https://[^/]+\.github\.io/[^/]+/)?([a-z0-9_-]+)/(?:README\.md)?$", html.unescape(manual.group(1)))
                 href = f"{page.group(1)}/" if page else absolute(manual.group(1), BLOB)
-                links = f'<a href="{html.escape(href)}">Manual</a>'
+                links = f'<a class="bt" href="{html.escape(href)}">Manual</a>'
             continue
         if text_of(inner):
             prose.append(f"<p>{fix_links(inner)}</p>")
@@ -143,20 +143,17 @@ def entry(number: int, name: str, body: str, group_wip: bool) -> str:
         return f'<section class="entry plain" id="{slug(name)}"><div class="wrap"><h2>{html.escape(name)}</h2>{fix_links(body)}</div></section>'
     tag = '<span class="wip">Work in progress</span>' if wip else ""
     version = VERSIONS.get(name)
-    version_html = (f'<p class="version" data-plugin="{html.escape(name)}">Version <span>{html.escape(version)}</span> in the installer</p>'
+    version_html = (f'<span class="ver" data-plugin="{html.escape(name)}">Version <span>{html.escape(version)}</span></span>'
                     if version else "")
     pid, look = explainers.theme(name)
     themed = f' themed t-{pid}" style="{html.escape(look)}' if look else ""
     return f"""
-<section class="entry{themed}" id="{slug(name)}">
+<section class="entry{themed}" id="{slug(name)}">{brand.strip(number, name, formats, version_html)}
  <div class="wrap">
   <header>
-    <span class="no">{number:02d}</span>
     <h2>{html.escape(name)}</h2>
-    {version_html}
     {tag}
-    <p class="formats">{html.escape(formats)}</p>
-    <p class="links"><a href="#get">Get it</a>{links}</p>{shop_buy(name)}
+    <p class="links"><a class="bt on" href="#get">Get it</a>{links}</p>{shop_buy(name)}
   </header>
   <div class="body">{explainers.cover(name, hero)}{videos.block(name)}
     <div class="prose">{''.join(prose)}</div>
@@ -267,15 +264,6 @@ def count_downloads() -> int | None:
 counted = count_downloads()
 downloads = f"{counted + retired:,}" if counted is not None else ""
 
-# A drawn waveform for the rule under the title: a few decaying bursts, the same every build.
-points = []
-for x in range(0, 1201, 4):
-    t = x / 1200
-    burst = sum(math.exp(-((t - c) ** 2) / w) * a for c, w, a in ((0.12, 0.002, 1.0), (0.38, 0.006, 0.7), (0.63, 0.0015, 0.9), (0.84, 0.004, 0.5)))
-    y = 30 + math.sin(x * 0.21) * math.sin(x * 0.017 + 1.3) * (4 + 24 * burst)
-    points.append(f"{x},{y:.1f}")
-wave = f'<svg class="wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><polyline points="{" ".join(points)}"/></svg>'
-
 # The explainers (explainers.py): their two files go into the site, and their themes' fonts join the page's own.
 outdir = pathlib.Path(out)
 outdir.mkdir(parents=True, exist_ok=True)
@@ -283,7 +271,7 @@ explainer_files = explainers.write(outdir)
 video_files = videos.write(outdir)   # the overview videos' player (videos.py), when a plug-in has one
 shop.copy_config(outdir)   # /shop/shop.json, read by the shop's script and the Licences page
 _families = {}
-for _f in ["Azeret+Mono:wght@400;500", "Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800"] + explainers.fonts():
+for _f in ["Azeret+Mono:wght@400;500;700", "Archivo:wdth,wght@62,800;62,900;100,400;100,500;100,700"] + explainers.fonts():
     _name = _f.split(":")[0]   # one request per family: the fullest set of weights asked for
     if len(_f) > len(_families.get(_name, "")):
         _families[_name] = _f
@@ -310,7 +298,7 @@ page = f"""<!doctype html>
 <title>Sammy J's Plugins: free audio plug-ins by Samuel Justice of Sweet Justice Sound Group</title>
 <meta name="description" content="{html.escape(described)}">
 <meta name="author" content="Samuel Justice">
-<meta name="theme-color" content="#0f0e0c">
+<meta name="theme-color" content="#0b0b0b">
 <link rel="canonical" href="{site_url}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sammy J's Plugins">
@@ -332,7 +320,7 @@ page = f"""<!doctype html>
 <style>
   :root {{
     --ink: #0f0e0c; --paper: #ece7dc; --dim: #9a9488; --rule: #2e2b26; --red: #e0183f;
-    --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
     --mono: "Azeret Mono", ui-monospace, Menlo, monospace;
   }}
   * {{ box-sizing: border-box; }}
@@ -473,13 +461,14 @@ page = f"""<!doctype html>
   }}
 </style>
 {explainer_files}{video_files}{shop.head('', shop.HOME_CSS) if shop.LISTED else ''}
+{brand.head()}
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
+{brand.ticker(len(_released))}<div class="sx-head"><div class="wrap">
+  <div class="top">{brand.plate(len(_released))}
     <p class="label">Samuel Justice · audio plug-ins · <a href="https://www.sweetjusticesound.com" target="_blank" rel="noopener">www.sweetjusticesound.com</a></p>
-    <h1>Sammy J's<br><em>Plugins</em></h1>
-    {wave}
+    <h1 aria-label="Sammy J's Plugins">Sammy J's<br><em><span class="kp">P</span><span class="kl">l</span>u<span class="kg">g</span></em><i>ins</i></h1>
+    {brand.wave("top")}
     <p class="tagline">{tagline_html}</p>
     {f'<p class="about">{fix_links(about_html)}</p>' if about_html else ''}
     <p class="tagline learn">Learn how they work below (turn the page on each one).</p>
@@ -498,21 +487,13 @@ page = f"""<!doctype html>
       {f'<p>If these get some use in your work and you would like to chip in, you can <a href="{html.escape(donate)}">toss a coin in the jar</a> on PayPal.</p>' if donate else ''}
     </div>
   </div>
-</div>
+</div></div>
 
 <nav><div class="wrap"><ol>{index}</ol></div></nav>
 
 {entries}
-<div class="wrap">
-{toys_html}
-  <footer>
-    <h3>Made by<br>Samuel Justice</h3>
-    <div>
-      {fix_links(footer_html)}
-      <p class="small"><a href="https://github.com/{repo}">Source code, manuals and every release on GitHub</a>{shop.footer_links('', ' · ')}</p>
-    </div>
-  </footer>
-</div>
+{f'<div class="toybox"><div class="wrap">{toys_html}</div></div>' if toys_html else ''}
+{brand.foot(fix_links(footer_html), f'<a href="https://github.com/{repo}">Source code, manuals and every release on GitHub</a>' + shop.footer_links('', ' · '))}
 
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Pictures">
   <button class="close" aria-label="Close">&times;</button>
@@ -627,6 +608,7 @@ page = f"""<!doctype html>
   }});
 }})();
 </script>
+{brand.script()}
 </body>
 </html>
 """

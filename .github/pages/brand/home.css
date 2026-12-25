@@ -1,0 +1,151 @@
+/* The homepage's look: the scrolling strip, the big title and its wave, the strip that opens every plug-in, Toys and
+   the foot. Read after the page's own rules in build.py, which lay it out. Each plug-in's section keeps its own
+   colours, typeface and learning panel (explainers.py); only the frame round it is shared. */
+:root {--acid:#d4ff1f;--blue:#2b3cff;--x:"Archivo",sans-serif;--mono:"Azeret Mono",ui-monospace,monospace;--display:"Archivo",sans-serif}
+body {font-family:"Archivo",sans-serif;font-stretch:100%}
+.sx-tick {background:var(--tk-bg);color:var(--tk-fg);font:500 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;padding:9px 0;white-space:nowrap;overflow:hidden}
+.sx-tick span {display:inline-block;animation:sx 40s linear infinite}
+@keyframes sx{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){
+  .sx-tick span {animation:none}
+}
+.sx-head {background:var(--top-bg);color:var(--top-fg);border-bottom:2px solid var(--top-fg);position:relative;overflow:hidden}
+.sx-head > .wrap {max-width:1320px}
+.top {position:relative;padding:20px 0 34px}
+.top .label {color:var(--top-fg);opacity:.75;border-bottom:2px solid var(--top-fg);padding-bottom:10px;margin-bottom:22px;font-weight:500;letter-spacing:.14em}
+.top .label a {color:inherit;border-bottom-color:var(--pop)}
+h1 {font:900 clamp(60px,22.6vw,300px)/.8 var(--x);font-stretch:62%;text-transform:uppercase;letter-spacing:-.012em;margin:0 0 0 -6px;color:var(--top-fg)}
+h1 em {color:var(--pop);font-style:normal}
+h1 i {font-style:normal}
+.wave {height:44px;margin:22px 0 18px}
+.wave polyline {stroke:var(--top-fg)}
+.tagline {font:500 clamp(20px,2.2vw,26px)/1.25 var(--x);max-width:21em}
+.tagline a {border-bottom-color:var(--pop)}
+.about {font:400 12px/1.7 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--top-fg);opacity:.8;max-width:52em}
+.tagline.learn {display:inline-block;margin-top:4px;padding:8px 12px 7px;background:var(--blue);color:#fff;font:700 12px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;transform:rotate(-1.2deg)}
+.count {margin-top:26px;gap:4px 14px}
+.count .n {font:900 clamp(44px,6vw,76px)/.9 var(--x);font-stretch:62%;letter-spacing:0;color:var(--pop)}
+.count .label {color:var(--top-fg);opacity:.75}
+.get {border-top:2px solid var(--top-fg);margin-top:0;padding:30px 0 36px}
+.button {font:900 22px/1 var(--x);font-stretch:62%;text-transform:uppercase;letter-spacing:.03em;border:2px solid var(--top-fg);border-radius:0;padding:14px 22px 13px;color:var(--top-fg)}
+.button.fill {background:var(--acid);color:#0b0b0b;border-color:#0b0b0b}
+.button:hover {background:var(--pop);border-color:var(--pop);color:#fff}
+.button small {font:500 10px/1 var(--mono);letter-spacing:.14em;opacity:.8}
+.inside {color:var(--top-fg);font-weight:500}
+.inside span {color:var(--pop)}
+.get p {color:var(--top-fg);opacity:.78;font-family:var(--x)}
+.get p a {color:inherit}
+nav {background:var(--nav-bg);border:0;border-bottom:2px solid var(--nav-line);backdrop-filter:none}
+nav > .wrap {max-width:1320px}
+nav a {color:var(--nav-fg);font-weight:500;letter-spacing:.12em}
+nav a:hover {color:var(--acid)}
+nav span {color:var(--acid)}
+.sx-foot {background:var(--top-bg);color:var(--top-fg);border-top:2px solid var(--top-fg)}
+.sx-foot > .wrap {max-width:1320px}
+footer h3 {font:900 44px/.85 var(--x);font-stretch:62%;text-transform:uppercase;letter-spacing:0}
+footer p, footer .small a {color:var(--top-fg)}
+footer sub, footer .small {color:var(--top-fg);opacity:.75}
+.toys {color:var(--paper)}
+:root {--top-bg:#0b0b0b;--top-fg:#f0ede4;--pop:#ff3b1f;--tk-bg:#d4ff1f;--tk-fg:#0b0b0b;--nav-bg:#151515;--nav-fg:#f0ede4;--nav-line:#f0ede4}
+.sx-head {background:radial-gradient(#fff2 1.2px,transparent 1.6px) 0 0/9px 9px,var(--top-bg)}
+.button.fill {border-color:var(--acid)}
+.wave {height:70px;margin:26px 0 6px}
+.wave polyline {stroke:var(--top-fg);stroke-width:2;stroke-linejoin:round}
+.ad-corner {position:absolute;right:0;bottom:36px;text-align:right;color:var(--top-fg)}
+.ad-corner small {display:block;margin-top:10px;font:500 10px/1.5 var(--mono);letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.ad-plate {display:grid;grid-template-columns:repeat(3,auto);gap:6px;justify-content:end}
+.ad-plate span {border:1.5px solid var(--top-fg);padding:7px 10px 6px;font:700 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.ad-plate span::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acid);margin-right:8px;box-shadow:0 0 8px var(--acid)}
+.top .label {padding-right:90px}
+@media (max-width:860px){
+  .ad-corner {position:static;text-align:left;margin-top:26px}
+  .ad-plate {justify-content:start}
+}
+h1 .kl {margin-right:-.03em}
+h1 .kg {margin-right:.028em}
+h1 .kp {margin-right:-.008em}
+.wave.u2 {height:auto;margin:22px 0 22px}
+.wave.u2 polyline {stroke-width:2.6;stroke-linecap:round}
+.wave.u2 .zero {stroke:var(--top-fg);stroke-width:1;opacity:.28}
+.wave.u2 .st line {stroke:var(--acid);stroke-width:1.5}
+.wave.u2 .st circle {fill:var(--acid)}
+.sx-tick span {animation-duration:70s;will-change:transform}
+.sx-tick:hover span {animation-play-state:paused}
+/* the strip that opens every plug-in: the brand's, so it is the same on all of them */
+.tg {background:#0b0b0b;color:#f0ede4;border-top:2px solid #f0ede4;border-bottom:2px solid #f0ede4;font:500 11px/1 "Azeret Mono",ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
+.tg .in {max-width:1320px;margin:0 auto;padding:0 28px;display:flex;align-items:stretch;flex-wrap:wrap}
+.tg .in > * {display:flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border-right:1px solid #f0ede440;margin:0;font:inherit;letter-spacing:inherit;color:inherit}
+.tg .num {background:#d4ff1f;color:#0b0b0b;border:0;font:900 25px/1 "Archivo",sans-serif;font-stretch:62%;letter-spacing:0;padding:2px 13px 0}
+.tg .nm {font:900 21px/1 "Archivo",sans-serif;font-stretch:62%;letter-spacing:.02em}
+.tg .ver {margin-left:auto;border-right:0;padding-right:0}
+.tg .ver span {color:#d4ff1f}
+.tg .f::before {content:"";width:6px;height:6px;border-radius:50%;background:#d4ff1f}
+@media (max-width:860px){
+  .tg .in {padding:0 20px}
+  .tg .in > * {padding:0 10px;min-height:38px;letter-spacing:.08em;font-size:10px}
+  .tg .num {font-size:22px;padding:2px 11px 0}
+  .tg .nm {font-size:18px}
+  .tg .f {display:none}
+}
+.bt {display:inline-block;padding:13px 18px 12px;font:900 18px/1 "Archivo",sans-serif;font-stretch:62%;letter-spacing:.03em;text-transform:uppercase;text-decoration:none;border:2px solid currentColor;border-radius:0}
+.bt.on {background:#d4ff1f;border-color:#d4ff1f;color:#0b0b0b}
+.bt:hover {background:#ff3b1f;border-color:#ff3b1f;color:#fff}
+/* the foot */
+.sx-foot {background:radial-gradient(#fff2 1.2px,transparent 1.6px) 0 0/9px 9px,#0b0b0b;color:#f0ede4;border-top:2px solid #f0ede4;padding:34px 0 0;overflow:hidden}
+.sx-foot .wrap {max-width:1320px;margin:0 auto;padding:0 28px}
+.sx-foot .wave {display:block;width:100%;height:auto;margin:0 0 30px;transform:scaleX(-1)}
+.wave.u2 polyline {fill:none;stroke:#f0ede4;stroke-width:2.6;stroke-linecap:round}
+.wave.u2 .zero {stroke:#f0ede4;stroke-width:1;opacity:.28}
+.wave.u2 .st line {stroke:#d4ff1f;stroke-width:1.5}
+.wave.u2 .st circle {fill:#d4ff1f}
+.sx-foot .by {font:900 clamp(44px,12.3vw,166px)/.82 "Archivo",sans-serif;font-stretch:62%;text-transform:uppercase;letter-spacing:-.01em;margin:0 0 0 -3px;color:#f0ede4}
+.sx-foot .by em {font-style:normal;color:#ff3b1f}
+.sx-foot footer {display:grid;grid-template-columns:1fr auto;gap:14px 48px;align-items:end;padding:26px 0 44px;border-top:2px solid #f0ede4;margin-top:26px;font:500 16px/1.5 "Archivo",sans-serif}
+.sx-foot footer p {margin:0 0 .4em;color:#f0ede4}
+.sx-foot footer .small {margin:0;font:400 11px/1.9 "Azeret Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#f0ede4;opacity:.8;text-align:right;max-width:44em}
+.sx-foot a {color:inherit}
+@media (max-width:860px){
+  .sx-foot .wrap {padding:0 20px}
+  .sx-foot footer {grid-template-columns:1fr}
+  .sx-foot footer .small {text-align:left}
+}
+nav ol {flex-wrap:nowrap;gap:8px 24px;overflow-x:auto;scrollbar-width:none}
+nav li {white-space:nowrap}
+nav a {letter-spacing:.07em!important;font-size:11.5px}
+.wrap {max-width:1320px!important}
+.entry {padding:0 0 76px}
+.entry > .wrap {padding-top:46px}
+.entry > .wrap {grid-template-columns:290px minmax(0,1fr)}
+.entry header {top:72px}
+.entry header h2 {margin:0 0 24px}
+.entry .links {gap:10px;font-family:inherit;letter-spacing:0;flex-wrap:wrap}
+.entry .links a.bt {border-bottom:2px solid currentColor;padding:13px 18px 12px}
+.entry .links a.bt.on {border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.entry .links a.bt:hover {background:#ff3b1f;border-color:#ff3b1f;color:#fff}
+.hero img, .gallery img {border-radius:0!important;border-width:2px!important}
+.prose {max-width:46em}
+.toybox {background:radial-gradient(#fff2 1.2px,transparent 1.6px) 0 0/9px 9px,#0b0b0b;color:#f0ede4}
+.toys {padding:46px 0 60px;border:0;grid-template-columns:290px minmax(0,1fr)}
+.toys h2 {font:900 clamp(74px,9vw,128px)/.8 var(--x);font-stretch:62%;text-transform:uppercase;letter-spacing:-.01em;color:#ff3b1f;margin-left:-3px}
+.toys p {color:#f0ede4;opacity:.85}
+.toys ul {max-width:none}
+.toys li {border-top:2px solid #f0ede4;grid-template-columns:150px minmax(0,1fr);padding:18px 0}
+.toys li a.name {font:900 28px/1 var(--x);font-stretch:62%;letter-spacing:.01em}
+.toys .thumb {width:300px;border:2px solid #f0ede4}
+.toylinks a {border-bottom-color:#d4ff1f}
+@media (max-width:860px){
+  nav {position:sticky;top:0}
+  .entry {padding-bottom:48px}
+  .entry > .wrap, .toys {grid-template-columns:1fr}
+  .entry > .wrap {padding-top:28px}
+  .entry header {margin-bottom:24px}
+  .toys li {grid-template-columns:1fr}
+  .toys .thumb {width:100%}
+  .top .label {padding-right:0!important}
+  .top {display:flex;flex-direction:column;align-items:flex-start}
+  .top > * {max-width:100%}
+  h1 {font-size:21vw!important;white-space:nowrap;max-width:none!important}
+  .top .label {width:100%}
+  .top .ad-corner {order:9}
+}
+.entry:first-of-type .tg {border-top:0}
