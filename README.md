@@ -16,12 +16,12 @@ I taught myself C++ during the mid-2010s whilst working on titles, but my knowle
 <!-- get-them-all:start (written by .github/workflows/build-release_bundle.yml; edits here are replaced) -->
 ### Get them all
 
-[![Get them all for macOS](https://img.shields.io/badge/Get_them_all-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.12.22.405/SammyJ-Plugins-2026-12-22-1643-macOS.dmg)
-[![Get them all for Windows](https://img.shields.io/badge/Get_them_all-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.12.22.405/SammyJ-Plugins-2026-12-22-1643-Windows-Installer.exe)
+[![Get them all for macOS](https://img.shields.io/badge/Get_them_all-macOS-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.12.26.412/SammyJ-Plugins-2026-12-26-0913-macOS.dmg)
+[![Get them all for Windows](https://img.shields.io/badge/Get_them_all-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/samueljustice/plugins/releases/download/bundle-v2026.12.26.412/SammyJ-Plugins-2026-12-26-0913-Windows-Installer.exe)
 
 <sub>One installer with the newest version of every plug-in: Swooshbuckler 2.4.0 · Sound Advice 1.1.1 · Subbertone 1.5.2 · Pitch Flattener 3.1.2 · Reversinator 2.1.1 · Roarschach 1.3.3 · Tonal Recall 0.2.3 · Justex 1.0.2.<br>
 Apps, VST3, AU and AAX. It replaces older copies, and comes with an uninstaller (macOS: on the disk image; Windows: Settings &gt; Apps).<br>
-Built 22 Dec 2026, 16:43 UTC. Older versions are on the <a href="https://github.com/samueljustice/plugins/releases">releases</a> page.</sub>
+Built 26 Dec 2026, 09:13 UTC. Older versions are on the <a href="https://github.com/samueljustice/plugins/releases">releases</a> page.</sub>
 <!-- get-them-all:end -->
 
 <sub>If these get some use in your work and you'd like to chip in, you can <a href="https://www.paypal.com/donate/?business=sam%40samueljustice.net&no_recurring=1&item_name=Sammy+J%27s+Plugins">toss a coin in the jar</a> on PayPal. Every bit goes towards more of them.</sub>
