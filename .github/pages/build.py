@@ -473,6 +473,7 @@ page = f"""<!doctype html>
     {f'<p class="about">{fix_links(about_html)}</p>' if about_html else ''}
     <p class="tagline learn">Learn how they work below (turn the page on each one).</p>
     <p class="count{' ready' if downloads else ''}" id="count" data-retired="{retired}"><span class="n">{downloads}</span><span class="label">downloads so far</span></p>
+    {brand.sticker(donate) if donate else ''}
   </div>
 
   <div class="get" id="get">
@@ -484,7 +485,6 @@ page = f"""<!doctype html>
       <ul class="inside">{inside_html}</ul>
       <p>One installer with the newest version of every plug-in: apps, VST3, AU and AAX. It replaces older copies and comes with an uninstaller. Older versions are on the <a href="https://github.com/{repo}/releases">releases page</a>.</p>
       <p class="built">{f"Built {html.escape(built)}. " if built else ""}Both installers are signed.</p>
-      {f'<p>If these get some use in your work and you would like to chip in, you can <a href="{html.escape(donate)}">toss a coin in the jar</a> on PayPal.</p>' if donate else ''}
     </div>
   </div>
 </div></div>
