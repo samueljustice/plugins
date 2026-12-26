@@ -133,3 +133,20 @@ nav a {letter-spacing:.07em!important;font-size:11.5px}
 @media (min-width:861px){
   footer {grid-template-columns:290px minmax(0,1fr)}
 }
+/* the sticker, in the space right of the downloads counter: it takes no height of its own */
+.stk-at {position:relative;width:100%;height:0}
+.stk {position:absolute;right:14px;bottom:104px;width:216px;border-radius:50%;transform:rotate(9deg);transition:transform .25s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 6px 10px #000a)}
+.stk svg {display:block;width:100%;height:auto}
+.stk circle {fill:#ff3b1f}
+.stk .in {fill:#0b0b0b}
+.stk text {font:900 27px/1 "Archivo",sans-serif;font-stretch:62%;text-transform:uppercase;letter-spacing:.01em;fill:#f0ede4;text-anchor:middle}
+.stk .ring {font:700 14.5px/1 "Azeret Mono",ui-monospace,monospace;font-stretch:100%;letter-spacing:0;fill:#0b0b0b;text-anchor:start}
+.stk:hover, .stk:focus-visible {transform:rotate(-4deg) scale(1.07)}
+.stk:hover circle, .stk:focus-visible circle {fill:#d4ff1f}
+.stk:hover .in, .stk:focus-visible .in {fill:#0b0b0b}
+@media (max-width:860px){
+  .stk {width:112px;right:-8px;bottom:-20px}
+}
+@media (prefers-reduced-motion:reduce){
+  .stk {transition:none}
+}
