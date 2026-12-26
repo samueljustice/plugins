@@ -983,7 +983,7 @@ def build(pid: str, name: str, folder: str) -> str:
                   f'<span>A toy: not in the installer</span>')
         get_link = "#download"
     else:
-        get_it = (f'<a class="button" href="../#get">Get it in the installer</a>'
+        get_it = (f'<a class="button" href="../#get">Get it from the installer</a>'
                   + (f"<span>Version {html.escape(version)} in the installer</span>" if version else "") + "<span>The manual</span>" + ref_link)
         get_link = "../#get"
     dark = theme.get("dark", "")
@@ -1012,8 +1012,8 @@ def build(pid: str, name: str, folder: str) -> str:
 <div class="bar">
   <a href="{html.escape(SINGLE.home) if SINGLE else "../"}">&larr; {html.escape(SINGLE.home_label) if SINGLE else "Sammy J's Plugins"}</a>
   <span class="mark">{html.escape(title)}</span>
-  <a href="{html.escape(get_link)}">Get it</a>
-  {"" if SINGLE else f'<a href="{BLOB}{folder}/README.md">On GitHub</a>'}
+  <a href="{html.escape(get_link)}">{"Get it from the installer" if get_link == "../#get" else "Get it"}</a>
+  {"" if SINGLE or get_link == "../#get" else f'<a href="{BLOB}{folder}/README.md">On GitHub</a>'}
 </div>
 <div class="shell">
   <header class="title">
