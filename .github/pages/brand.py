@@ -50,15 +50,6 @@ def strip(number: int, name: str, formats: str, version: str) -> str:
     return f'<div class="tg"><div class="in"><span class="num">{number:02d}</span><b class="nm">{html.escape(name)}</b>{kinds}{version}</div></div>'
 
 
-def sticker(href: str) -> str:
-    """The round sticker beside the downloads: the way to give something back."""
-    return (f'<a class="stk" href="{html.escape(href)}" target="_blank" rel="noopener" aria-label="Toss a coin in the jar, on PayPal">'
-            '<svg viewBox="0 0 200 200" aria-hidden="true"><defs><path id="stk-ring" d="M100 100m-80 0a80 80 0 1 1 160 0a80 80 0 1 1 -160 0"/></defs>'
-            '<circle cx="100" cy="100" r="98"/><circle class="in" cx="100" cy="100" r="66"/>'
-            '<text class="ring"><textPath href="#stk-ring" textLength="496">Getting some use out of these? ★ Chip in on PayPal ★ </textPath></text>'
-            '<g class="mid"><text x="100" y="83">Toss</text><text x="100" y="110">a coin in</text><text x="100" y="137">the jar</text></g></svg></a>')
-
-
 def foot(words: str, links: str) -> str:
     return (f'<div class="sx-foot"><div class="wrap"><footer><h3>Made by<br>Samuel Justice</h3>'
             f'<div>{words}<p class="small">{links}</p></div></footer></div></div>')
